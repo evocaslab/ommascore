@@ -27,13 +27,13 @@ jobs:
           # The gate diffs against origin/main.
           fetch-depth: 0
           persist-credentials: false
-      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
         with:
           # uv version from `required-version` in pyproject.toml.
           enable-cache: true
       # The compiler comes from rust-toolchain.toml; rustup installs it on first use.
       - run: rustup show
-      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
         with:
           tool: cargo-nextest@0.9.149,cargo-deny@0.20.2
       - run: uv sync --all-packages --all-groups --locked
