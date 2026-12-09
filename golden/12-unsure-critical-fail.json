@@ -1,0 +1,10 @@
+{
+  "name": "a critical fail the checker is only 60 % sure of neither caps nor rejects under standard@1: 10000 / 15700 = 63.7 -> 64",
+  "policy": "standard@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 100, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "outcome": "fail", "weight": 95, "confidence": 60 }
+  ],
+  "expect": { "health": 64, "uncapped": 64, "coverage": 100, "capped": false, "accept": true, "failed_rules": [] }
+}

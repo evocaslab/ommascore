@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
+versions follow [Semantic Versioning](https://semver.org/).
+
+## [0.1.1] - 2026-12-09
+
+First public tag. `0.1.0` was tagged before publication and is not part of this repository.
+
+### Added
+
+- `check-result/1` record types and the committed JSON Schema (`schema/check-result-1.schema.json`).
+- `aggregate()`: health 0-100 with coverage and the critical-cap rule, integer math.
+- `verdict()` with the built-in policies `strict@1` (default) and `standard@1`, policy files (TOML), policy hash.
+- `bands`: score levels and the alias table for foreign severity labels (moved here from a scanner).
+- Golden cases in `golden/` and a CLI (`ommascore verdict`, `ommascore schema`).
+- `ommascore --version` prints the version and the commit it was built from.
+- An agent skill (`skills/ommascore/SKILL.md`), user stories, a brand book and a security policy.
+- CI and release workflows on GitHub-hosted runners.
+- The `MIT OR Apache-2.0` licence; the name is reserved (`TRADEMARKS.md`).
+
+### Changed
+
+- `severity` is renamed `weight`; a stored `severity` is still read as an alias and never written.
+- Suppressions follow the design's section 12; new public items `SuppressionState`, `MAX_SUPPRESSION_DAYS`,
+  `Suppression::state()` and `MixedSubjects`.
+
+### Fixed
+
+- A suppression date or `--today` that is not a real `YYYY-MM-DD` date is an error (CLI exit 2) and never keeps a
+  suppression active; before, text such as `never` held forever.
+- A suppression without an expiry date no longer holds forever.
+- The JSON Schema and the record type agree on the legacy `severity` key, blank texts and impossible dates.
+- Records of different subjects are no longer pooled into one health value.
+- The CLI refuses a second input file instead of silently reading only the last one.
+- A loosened `[score]` table is marked "looser than default", not only a loosened `[accept]` table.
+
+### Not yet
+
+- Conversion table, per-part verdicts with next actions, the `new-only@1` policy, Python and Vue bindings.

@@ -1,0 +1,32 @@
+{
+  "name": "one fail of weight 95 (confidence 90) among 20 passes of weight 40: 80000 / 88550 = 90.3 -> 90, capped at 49 by critical-cap",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "secrets", "outcome": "fail", "weight": 95, "confidence": 90 },
+    { "subject": "repo:x", "check": "p01", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p02", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p03", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p04", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p05", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p06", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p07", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p08", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p09", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p10", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p11", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p12", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p13", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p14", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p15", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p16", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p17", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p18", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p19", "outcome": "pass", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "p20", "outcome": "pass", "weight": 40, "confidence": 100 }
+  ],
+  "expect": {
+    "health": 49, "uncapped": 90, "coverage": 100, "capped": true, "accept": false,
+    "failed_rules": ["no_fail_at", "min_health"]
+  }
+}

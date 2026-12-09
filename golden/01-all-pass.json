@@ -1,0 +1,11 @@
+{
+  "name": "three required passes: health 100, full coverage, accept",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "lockfile", "outcome": "pass", "weight": 50, "confidence": 100 },
+    { "subject": "repo:x", "check": "license", "outcome": "pass", "weight": 50, "confidence": 100 },
+    { "subject": "repo:x", "check": "readme", "outcome": "pass", "weight": 50, "confidence": 100 }
+  ],
+  "expect": { "health": 100, "uncapped": 100, "coverage": 100, "capped": false, "accept": true, "failed_rules": [] }
+}

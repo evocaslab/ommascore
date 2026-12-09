@@ -1,0 +1,278 @@
+//! The golden cases in `golden/` (the contract every binding must reproduce) and the committed JSON Schema.
+//!
+//! `UPDATE_SCHEMA=1 cargo test -p ommascore-core --test golden` rewrites `schema/check-result-1.schema.json`
+//! (the `just q-schema` recipe); without it the test fails when the file is stale.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use ommascore_core::{
+    CheckResult, Health, Policy, Verdict, aggregate, check_result_schema, is_calendar_date, verdict,
+};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+struct Case {
+    name: String,
+    policy: String,
+    today: String,
+    results: Vec<serde_json::Value>,
+    expect: Expect,
+}
+
+/// A case is either refused (a text the refusal must contain) or judged.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Expect {
+    Refused {
+        refused: String,
+    },
+    Judged {
+        health: Option<u8>,
+        uncapped: Option<u8>,
+        coverage: Option<u8>,
+        capped: bool,
+        accept: bool,
+        failed_rules: Vec<String>,
+    },
+}
+
+/// Read one record as a binding must: parse it, then validate it.
+fn read(value: &serde_json::Value) -> Result<CheckResult, String> {
+    let r: CheckResult = serde_json::from_value(value.clone()).map_err(|e| e.to_string())?;
+    r.validate().map_err(|e| e.to_string())?;
+    Ok(r)
+}
+
+/// Read and judge a whole case; the error is the first refusal.
+fn judge(case: &Case) -> Result<(Health, Verdict), String> {
+    let results = case
+        .results
+        .iter()
+        .map(read)
+        .collect::<Result<Vec<_>, _>>()?;
+    let policy = Policy::builtin(&case.policy).map_err(|e| e.to_string())?;
+    let h = aggregate(&results, &policy.score, &case.today).map_err(|e| e.to_string())?;
+    let v = verdict(&results, &policy, &case.today).map_err(|e| e.to_string())?;
+    Ok((h, v))
+}
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+type Failure = Box<dyn std::error::Error>;
+
+fn cases() -> Result<Vec<(String, Case)>, Failure> {
+    let mut files = Vec::new();
+    for entry in fs::read_dir(root().join("golden"))? {
+        let path = entry?.path();
+        if path.extension().is_some_and(|e| e == "json") {
+            files.push(path);
+        }
+    }
+    files.sort();
+    let mut out = Vec::new();
+    for p in files {
+        let case = serde_json::from_str(&fs::read_to_string(&p)?)
+            .map_err(|e| format!("{}: {e}", p.display()))?;
+        let name = p
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        out.push((name, case));
+    }
+    Ok(out)
+}
+
+#[test]
+fn every_golden_case_gives_the_expected_health_and_verdict() {
+    let all = cases().unwrap();
+    assert!(all.len() >= 15, "the golden set shrank to {}", all.len());
+    for (file, case) in all {
+        let ctx = format!("{file} ({})", case.name);
+        match &case.expect {
+            Expect::Refused { refused } => {
+                let why = judge(&case).map(|(_, v)| v.to_string()).unwrap_err();
+                assert!(why.contains(refused.as_str()), "refusal: {ctx}: {why}");
+            }
+            Expect::Judged {
+                health,
+                uncapped,
+                coverage,
+                capped,
+                accept,
+                failed_rules,
+            } => {
+                let (h, v) = judge(&case).unwrap_or_else(|e| panic!("{ctx}: {e}"));
+                assert_eq!(h.value, *health, "health: {ctx}");
+                assert_eq!(h.uncapped, *uncapped, "uncapped: {ctx}");
+                assert_eq!(h.coverage, *coverage, "coverage: {ctx}");
+                assert_eq!(h.cap.is_some(), *capped, "capped: {ctx}");
+                assert_eq!(v.accept, *accept, "accept: {ctx}: {v}");
+                let failed: Vec<&str> = v.failed().map(|r| r.rule).collect();
+                assert_eq!(failed, *failed_rules, "failed rules: {ctx}: {v}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_committed_schema_and_the_record_type_agree_on_every_golden_record() {
+    let schema: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(root().join("schema/check-result-1.schema.json")).unwrap(),
+    )
+    .unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    for (file, case) in cases().unwrap() {
+        for r in &case.results {
+            assert_eq!(
+                validator.is_valid(r),
+                read(r).is_ok(),
+                "{file}: the schema and the type disagree on {r}"
+            );
+        }
+    }
+}
+
+/// A valid record without the `drop` keys, with the keys of the object `changes` merged over it.
+fn with(changes: &serde_json::Value, drop: &[&str]) -> serde_json::Value {
+    let base = serde_json::json!(
+        {"subject": "r", "check": "c", "outcome": "fail", "weight": 50, "confidence": 100}
+    );
+    let kept = base
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(key, _)| !drop.contains(&key.as_str()));
+    let merged = kept.chain(changes.as_object().into_iter().flatten());
+    serde_json::Value::Object(merged.map(|(k, v)| (k.clone(), v.clone())).collect())
+}
+
+#[test]
+fn the_schema_and_the_record_type_accept_the_same_records() {
+    use serde_json::json;
+    let validator = jsonschema::validator_for(&check_result_schema()).unwrap();
+    let check = |r: &serde_json::Value, accepted: bool| {
+        assert_eq!(read(r).is_ok(), accepted, "type: {r}: {:?}", read(r).err());
+        assert_eq!(validator.is_valid(r), accepted, "schema: {r}");
+    };
+    check(&with(&json!({}), &[]), true);
+    // The legacy `severity` key stands in for `weight`, never beside it.
+    check(&with(&json!({"severity": 50}), &["weight"]), true);
+    check(&with(&json!({"severity": 101}), &["weight"]), false);
+    check(&with(&json!({"severity": null}), &["weight"]), false);
+    check(&with(&json!({"severity": 50}), &[]), false);
+    check(&with(&json!({}), &["weight"]), false);
+    check(&with(&json!({"weight": 101}), &[]), false);
+    check(&with(&json!({"confidence": 101}), &[]), false);
+    // `subject` and `check` hold more than white space.
+    for key in ["subject", "check"] {
+        let blanks = (0..=u32::from(char::MAX))
+            .filter_map(char::from_u32)
+            .filter(|c| c.is_whitespace())
+            .map(String::from)
+            .chain([String::new(), " \t\n".to_owned()]);
+        for text in blanks {
+            check(&with(&json!({ key: text }), &[]), false);
+        }
+        for text in ["a", " a ", "\u{200b}", "\u{feff}", "\u{180e}", "\n.\n"] {
+            check(&with(&json!({ key: text }), &[]), true);
+        }
+    }
+    // Suppressions.
+    for (suppression, accepted) in [
+        (json!(null), true),
+        (json!({}), true),
+        (json!({"who": "a", "why": "b", "state": "no-reason"}), true),
+        (
+            json!({"added": null, "until": null, "where": null, "state": null}),
+            true,
+        ),
+        (json!({"added": "2028-02-29", "until": "2026-12-31"}), true),
+        (json!({"added": "2026-02-30"}), false),
+        (json!({"until": "2026-02-30"}), false),
+        (json!({"until": "2027-02-29"}), false),
+        (json!({"until": "2026-12-01\n"}), false),
+        (json!({"until": "\u{662}026-12-01"}), false),
+        (json!({"where": "file:s.json"}), true),
+        (json!({"where": "file:\n"}), true),
+        (json!({"where": "file:"}), false),
+        (json!({"where": "elsewhere:x"}), false),
+        (json!({"state": "maybe"}), false),
+        (json!({"reason": "old name"}), false),
+        (json!({"expires": "2026-12-31"}), false),
+    ] {
+        check(&with(&json!({ "suppression": suppression }), &[]), accepted);
+    }
+}
+
+/// The two intended differences (`golden/README.md`, "Where the schema and the type differ"). A change here changes
+/// that section too.
+#[test]
+fn the_schema_and_the_record_type_differ_only_as_documented() {
+    use serde_json::json;
+    let validator = jsonschema::validator_for(&check_result_schema()).unwrap();
+    // A number with a zero fraction is an integer to JSON Schema, not to the type.
+    for key in ["weight", "confidence"] {
+        let r = with(&json!({ key: 50.0 }), &[]);
+        assert!(validator.is_valid(&r), "schema: {r}");
+        assert!(read(&r).is_err(), "type: {r}");
+        let r = with(&json!({ key: 50.5 }), &[]);
+        assert!(!validator.is_valid(&r), "schema: {r}");
+        assert!(read(&r).is_err(), "type: {r}");
+    }
+    // The type also reads a struct written as an array of its fields in order; the schema asks for an object.
+    for r in [
+        json!(["r", "c", null, "fail", 50, 100]),
+        with(&json!({"part": ["file", "a.rs"]}), &[]),
+        with(&json!({"suppression": ["ann", "why"]}), &[]),
+    ] {
+        assert!(!validator.is_valid(&r), "schema: {r}");
+        assert!(read(&r).is_ok(), "type: {r}: {:?}", read(&r).err());
+    }
+}
+
+#[test]
+fn the_schema_date_pattern_agrees_with_the_calendar_check() {
+    let validator = jsonschema::validator_for(&check_result_schema()).unwrap();
+    // Every leap rule (4, 100, 400) shows within 0000-0400; the rest are today's neighbours and the far end.
+    for year in (0..=400).chain([1900, 2000, 2026, 2027, 2028, 2100, 2400, 9999]) {
+        for month in 0..=13 {
+            for day in [0, 1, 27, 28, 29, 30, 31, 32] {
+                let date = format!("{year:04}-{month:02}-{day:02}");
+                let r = with(&serde_json::json!({"suppression": {"until": date}}), &[]);
+                assert_eq!(validator.is_valid(&r), is_calendar_date(&date), "{date}");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_schema_rejects_what_the_record_type_rejects() {
+    let validator = jsonschema::validator_for(&check_result_schema()).unwrap();
+    let ok = serde_json::json!({"subject": "r", "check": "c", "outcome": "pass", "weight": 50, "confidence": 100});
+    assert!(validator.is_valid(&ok));
+    for bad in [
+        serde_json::json!({"subject": "r", "check": "c", "outcome": "pass", "weight": 101, "confidence": 100}),
+        serde_json::json!({"subject": "r", "check": "c", "outcome": "maybe", "weight": 5, "confidence": 100}),
+        serde_json::json!({"subject": "r", "check": "c", "outcome": "pass", "weight": 5}),
+        serde_json::json!({"subject": "r", "check": "c", "outcome": "pass", "weight": 5, "confidence": 5, "polarity": "good"}),
+    ] {
+        assert!(!validator.is_valid(&bad), "{bad} should be invalid");
+    }
+}
+
+#[test]
+fn the_committed_schema_is_current() {
+    let path = root().join("schema/check-result-1.schema.json");
+    let mut want = serde_json::to_string_pretty(&check_result_schema()).unwrap();
+    want.push('\n');
+    if std::env::var_os("UPDATE_SCHEMA").is_some() {
+        fs::write(&path, &want).unwrap();
+    }
+    let have = fs::read_to_string(&path).unwrap_or_default();
+    assert_eq!(
+        have, want,
+        "schema/check-result-1.schema.json is stale: run `just q-schema`"
+    );
+}

@@ -1,0 +1,10 @@
+{
+  "name": "records that still say severity are read as weight: pass 80 and fail 80 give 50; standard@1 accepts (50 >= 50, fail under 90)",
+  "policy": "standard@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "severity": 80, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "outcome": "fail", "severity": 80, "confidence": 100 }
+  ],
+  "expect": { "health": 50, "uncapped": 50, "coverage": 100, "capped": false, "accept": true, "failed_rules": [] }
+}

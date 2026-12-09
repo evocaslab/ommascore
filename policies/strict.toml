@@ -1,0 +1,16 @@
+# strict@1: the default when no policy is named (the strictest policy is the default).
+name = "strict"
+version = 1
+
+[score]                       # how health is computed (same in every built-in policy)
+warn_credit = 0.5
+confidence_weighting = true
+critical_cap = { health_max = 49, min_severity = 90, min_confidence = 70 }
+
+[accept]                      # every rule must hold for accept
+no_fail_at = { min_severity = 40, min_confidence = 0 }    # no active fail from medium up, however sure
+min_health = 90               # the "good" band
+min_coverage = 80             # percent of the weight that was really checked
+required_members = "all-ran"  # a checker that did not run (error) rejects: fail closed
+suppressions = "unexpired"    # an expired or reasonless suppression counts as an active fail
+unknown_health = "reject"     # no counted result: no evidence, so no accept

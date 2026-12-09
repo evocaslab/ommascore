@@ -1,0 +1,50 @@
+# Architecture
+
+Not yet reviewed.
+
+`ommascore` is a library: other tools (scanners, later Python and Vue bindings) pass it `check-result/1` records and get
+a health number and an accept/reject verdict back. It has no IO, no clock and no state.
+
+## Context
+
+```mermaid
+flowchart LR
+    accTitle: Context
+    accDescr: Scanners produce records; the library turns them into health and a verdict; the CLI wraps it for shells.
+    scanner["Scanner or checker [service]"] -->|"calls [Rust crate]"| core["ommascore-core [library]"]
+    cli["ommascore CLI [binary]"] -->|"calls [Rust crate]"| core
+    user(["User [person]"]) -->|"runs [CLI]"| cli
+    classDef person fill:#F2E6ED,stroke:#A8558A,stroke-width:2px,color:#1B1F24
+    classDef service fill:#D9EAF3,stroke:#0072B2,stroke-width:2px,color:#1B1F24
+    class user person
+    class scanner,core,cli service
+```
+
+## Containers
+
+| Container | What |
+| --- | --- |
+| `crates/core` (`ommascore-core`) | the library: pure domain, no IO, no clock, no async |
+| `crates/app` (`ommascore`) | the CLI: reads JSON lines, prints one verdict line, exit 0, 1 or 2 |
+| `policies/*.toml` | the built-in policies, compiled into the core crate |
+| `golden/`, `schema/` | the contract: golden cases and the committed JSON Schema |
+
+## Codemap
+
+- `crates/core/src/record.rs`: `CheckResult` and its parts, validation, derived polarity and severity label.
+- `crates/core/src/health.rs`: `aggregate()`, health, coverage, critical-cap, the one-subject check.
+- `crates/core/src/date.rs`: strict `YYYY-MM-DD` and the day count behind the suppression cap.
+- `crates/core/src/verdict.rs`: `Policy` (parse, built-ins, hash), `verdict()`, the one-line report.
+- `crates/core/src/bands.rs`: score levels, severity aliases (`data/severity-aliases.toml`).
+- `crates/core/tests/golden.rs`: runs `golden/*.json` and checks the schema file is current.
+
+## Invariants
+
+- The core does no IO and reads no clock: `today` is an argument.
+- Integer math only in health, so every binding gets the same number.
+- A `severity` label exists only on bad results; `severity` as an input key is read, never written.
+- Health and a verdict are about one subject: `aggregate()` and `verdict()` refuse a mixed set, they never pool it.
+- A suppression fails closed: no reason, no `added` date or a bad date means it does not hold; none outlives 90 days.
+- The schema and the record type (parse, then `validate()`) accept the same records, except the two differences
+  stated in `golden/README.md`; `tests/golden.rs` compares them.
+- A change to a record or a rule changes `golden/` and `schema/` in the same commit (`just q-schema`).

@@ -1,0 +1,42 @@
+# T4 of the dev flow (docs/architecture/dev-flow/): the full gate, `just q-check`, once a night on `main` and on
+# request. A red night blocks a release, never a landing.
+# GitHub-hosted runners only: a public repo takes pull requests from anyone.
+# No secrets. Actions are pinned by commit SHA, the cargo tools by version.
+name: nightly
+
+on:
+  schedule:
+    - cron: "17 1 * * *" # 01:17 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The gate diffs against origin/main.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          # uv version from `required-version` in pyproject.toml.
+          enable-cache: true
+      # The compiler comes from rust-toolchain.toml; rustup installs it on first use.
+      - run: rustup show
+      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+        with:
+          tool: cargo-nextest@0.9.149,cargo-deny@0.20.2
+      - run: uv sync --all-packages --all-groups --locked
+      - run: uv run just q-check
+      # Fixers must not change anything in CI: a diff means someone skipped the hooks.
+      - run: git diff --exit-code

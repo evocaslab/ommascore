@@ -1,0 +1,45 @@
+# The gate on a GitHub-hosted runner: the same `just q-check` as local, on every push to `main` and pull request.
+# The job name `gate` is the status check a ruleset on `main` can require.
+# Rules: no permissions by default and `contents: read` on the job, actions pinned by full commit SHA with the version
+# in a comment (Dependabot updates both), no `pull_request_target`, GitHub-hosted runners only, no secrets in this job
+# (a fork pull request gets none anyway).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+
+permissions: {}
+
+# A newer push to a pull request cancels its older run; runs on `main` and in the merge queue always finish.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    # Longer than a pure Python gate: the Rust tools below build from source.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The gate diffs against origin/main.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          # uv version from `required-version` in pyproject.toml.
+          enable-cache: true
+      # The compiler comes from rust-toolchain.toml; rustup installs it on first use.
+      - run: rustup show
+      # The same versions as `.github/workflows/nightly.yml` (a test compares them).
+      - run: cargo install --locked cargo-nextest@0.9.149 cargo-deny@0.20.2
+      - run: uv sync --all-packages --all-groups --locked
+      - run: uv run just q-check
+      # Fixers must not change anything in CI: a diff means someone skipped the hooks.
+      - run: git diff --exit-code

@@ -1,0 +1,10 @@
+# Backup manifest (shared practice backup-and-restore.md#the-backup-manifest), checked by `just repos-conformance`
+# (`backup-manifest`, `backup-drill-age`). A repo with no state keeps `stateless: true` and its reason. A repo that
+# runs a database, a named volume or a data directory replaces the two lines below with `services:` (one entry per
+# service, each with `state:` entries: name, kind, where, class, backup, schedule, offhost, encrypted, restore or
+# recreate, check), an `ignore:` list for volumes that hold nothing worth keeping, and `drills:` rows
+# ({date, state, from: local|offhost, restore_seconds, result}).
+# A new volume or database gets its entry in the same change. A secret entry names where it is kept, never its value.
+version: 1
+stateless: true
+reason: "a library and a CLI that keep no data; replace this line with `services:` once the repo runs a stateful service"

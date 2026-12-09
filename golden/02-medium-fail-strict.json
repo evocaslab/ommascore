@@ -1,0 +1,15 @@
+{
+  "name": "three passes of weight 60 and one fail of weight 40: 18000 / 22000 = 81.8 -> 82; strict rejects on the fail and on health",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo:x", "check": "c", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo:x", "check": "d", "outcome": "fail", "weight": 40, "confidence": 100 }
+  ],
+  "expect": {
+    "health": 82, "uncapped": 82, "coverage": 100, "capped": false, "accept": false,
+    "failed_rules": ["no_fail_at", "min_health"]
+  }
+}

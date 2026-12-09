@@ -1,0 +1,6 @@
+# This repo's development flow (shared practice dev-flow.md, "dev-flow.toml").
+
+kind = "library" # `ommascore-core`, consumed by git tag; `crates/app` is a small CLI over it
+
+# `repos-prepare` also compiles the workspace, so the first commit in a new worktree starts with a built `target/`.
+prepare = ["cargo check --workspace --all-targets --all-features --locked"]

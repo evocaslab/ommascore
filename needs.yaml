@@ -1,0 +1,37 @@
+# needs.yaml: what this repo needs, by context. Convention: shared practice needs-by-context.md (v1).
+# contexts: run | develop | test | ci | release.  level: required | optional.  Never a secret value.
+# A template: nothing to run, no display, no service. ci: the nightly workflow (.github/workflows/nightly.yml) runs the
+# full gate. This file is the variant rust-workspace's copy of the template's, plus the Rust needs.
+version: 1
+needs:
+  - {kind: tool, name: git, contexts: [develop, ci, release], level: required, why: version control and worktrees,
+     check: command, fix: install git}
+  - {kind: tool, name: uv, pinned_by: "pyproject.toml#tool.uv.required-version", contexts: [develop, test, ci],
+     level: required, why: "runs the Python tools, helper scripts and the hooks", check: command,
+     fix: "install uv: https://docs.astral.sh/uv/getting-started/installation/"}
+  - {kind: tool, name: python, pinned_by: .python-version, contexts: [develop, test, ci], level: required,
+     why: the interpreter uv installs for the packages and scripts, check: command, fix: installed by uv sync}
+  - {kind: tool, name: just, min: "1.40", contexts: [develop, test, ci, release], level: required,
+     why: every command is a recipe, check: command, fix: "just setup-just (or: bash scripts/setup/setup-just.sh)"}
+  - {kind: tool, name: prek, contexts: [develop], level: required, why: runs the gate hooks (.pre-commit-config.yaml),
+     check: command, fix: just setup-hooks}
+  - {kind: tool, name: gh, contexts: [develop, release], level: required,
+     why: "pull requests, issues and the template clones", check: command,
+     fix: "install GitHub CLI, then: gh auth login && gh auth setup-git"}
+  - {kind: tool, name: node, contexts: [develop], level: optional, fallback: skip the markdownlint hook locally,
+     why: the markdownlint hook runs on Node, check: command, fix: install Node (fnm)}
+  - {kind: tool, name: tmux, contexts: [develop], level: optional, fallback: run Claude Code in a plain terminal,
+     why: hosts the Claude Code sessions (just cc-1), check: command, fix: install tmux}
+  - {kind: tool, name: claude, contexts: [develop], level: optional, fallback: edit by hand without agent sessions,
+     why: Claude Code is the agent that works in this repo, check: command, fix: "https://claude.com/claude-code"}
+  - {kind: tool, name: cargo, pinned_by: rust-toolchain.toml, contexts: [develop, test, ci, release], level: required,
+     why: builds and checks the Rust workspace, check: command, fix: install rustup (https://rustup.rs)}
+  - {kind: tool, name: cargo-nextest, contexts: [develop, test, ci], level: required,
+     why: runs the Rust tests (just q-test), check: command, fix: "cargo install --locked cargo-nextest"}
+  - {kind: tool, name: cargo-deny, contexts: [develop, ci, release], level: required,
+     why: "advisories, licenses, bans and sources of the Rust dependencies (just q-deny)", check: command,
+     fix: "cargo install --locked cargo-deny"}
+  - {kind: network, hosts: [pypi.org, files.pythonhosted.org, github.com, index.crates.io, static.crates.io],
+     contexts: [develop, test, ci, release], level: required,
+     why: "uv sync, cargo fetch, the hook repos and the cargo-deny advisory database are fetched on first use",
+     check: none}

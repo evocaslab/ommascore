@@ -1,0 +1,6 @@
+id: main
+kind: component
+name: "main"
+tags: [tier, final]
+lane: Main
+description: "Takes only a branch with a green land gate. A library and CLI: no deploy and no registry publish."

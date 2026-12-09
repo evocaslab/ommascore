@@ -1,0 +1,36 @@
+# Core just recipe vocabulary: recipe name -> group (HQ practices/just-recipe-vocabulary.md).
+# Owned by repo-template; `scripts/quality/recipe-vocabulary.py` checks every repo's justfile against it.
+# q-architecture and q-type-hatches are extras (a gate stage each), not core.
+q-check: quality
+q-fast: quality
+q-test: quality
+q-lint: quality
+q-types: quality
+q-passed: quality
+q-integrity: quality
+q-secrets: quality
+setup-all: setup
+setup-check: setup
+setup-hooks: setup
+setup-just: setup
+setup-shortcuts: setup
+setup-upgrade: setup
+docs-backlog: docs
+docs-backlog-check: docs
+docs-questions: docs
+docs-questions-ask: docs
+docs-actions: docs
+docs-actions-add: docs
+docs-chores: docs
+cc-1: claude
+cc-2: claude
+cc-up: claude
+cc-down: claude
+cc-ls: claude
+cc-rc: claude
+cc-rc-down: claude
+cc-rc-autostart: claude
+git-cleanup: git
+release-check: release
+dev-run: dev
+dev-build: dev

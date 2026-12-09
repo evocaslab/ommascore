@@ -1,0 +1,13 @@
+{
+  "name": "a checker that errored rejects under strict (fail closed): coverage 5000 / 6000 = 83 % is enough, required_members is not",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 50, "confidence": 100 },
+    { "subject": "repo:x", "check": "scanner", "outcome": "error", "weight": 10, "confidence": 100, "evidence": "timeout" }
+  ],
+  "expect": {
+    "health": 100, "uncapped": 100, "coverage": 83, "capped": false, "accept": false,
+    "failed_rules": ["required_members"]
+  }
+}

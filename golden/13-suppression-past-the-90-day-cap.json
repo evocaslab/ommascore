@@ -1,0 +1,21 @@
+{
+  "name": "added 2026-09-01 with until 2027-12-31: the 90-day cap ends it on 2026-11-30, so the numbers equal case 08",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo:x", "check": "c", "outcome": "pass", "weight": 60, "confidence": 100 },
+    {
+      "subject": "repo:x", "check": "d", "outcome": "fail", "weight": 60, "confidence": 100,
+      "suppression": {
+        "who": "maintainer", "why": "accepted for a while", "added": "2026-09-01", "until": "2027-12-31",
+        "where": "file:suppressions.json", "state": "active"
+      }
+    }
+  ],
+  "expect": {
+    "health": 75, "uncapped": 75, "coverage": 100, "capped": false, "accept": false,
+    "failed_rules": ["no_fail_at", "min_health", "suppressions"]
+  }
+}

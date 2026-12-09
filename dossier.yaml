@@ -1,0 +1,24 @@
+# OmmaScore is a checking score: an open standard for quality assurance.
+# The repo dossier: which documents explain this repo. Checked by `dossier check`.
+# Each part: `present` with its paths, or `exempt` with a reason. `dossier new <part>` writes a template.
+schema: 1
+kind: library
+parts:
+  identity:
+    present: [brand/brand.yaml, docs/brand.md]
+  purpose:
+    present: [README.md]
+  reasoning:
+    present: [docs/decisions/]
+  design:
+    present: [ARCHITECTURE.md, docs/user-stories.md]
+  contract:
+    present: [README.md, CHANGELOG.md, schema/check-result-1.schema.json, golden/README.md]
+  trust:
+    present: [LICENSE, LICENSE-MIT, LICENSE-APACHE, TRADEMARKS.md, SECURITY.md]
+  help:
+    exempt: a small library; the README, the user stories and the golden cases are the help
+  agents:
+    present: [AGENTS.md, skills/ommascore/SKILL.md]
+boundaries: # no network and no async runtime: cargo-deny bans those crates (deny.toml)
+  cmd: [cargo, deny, --locked, check, bans]

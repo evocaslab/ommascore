@@ -1,0 +1,9 @@
+# evocaslab/ommascore's path of a change as an Atlas model (shared practice dev-flow.md). Hand-written until the
+# generator of B-261206-dev-flow-atlas-diagram-dast-changelog exists.
+format: atlas/0
+workspace: dev-flow
+title: "ommascore dev flow: tiers and release check"
+sources:
+  - {repo: evocaslab/ommascore, path: ., model: docs/architecture/dev-flow/}
+imports: []
+exports: []

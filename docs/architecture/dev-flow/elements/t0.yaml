@@ -1,0 +1,6 @@
+id: t0
+kind: component
+name: "T0 commit"
+tags: [tier]
+lane: Commit
+description: "prek pre-commit hooks on the staged files: file checks, shellcheck, markdownlint, ruff, gitleaks, needs, backlog, cargo fmt and clippy. Remote hook repos are pinned by commit SHA. Needs no network after repos-prepare. Blocks the commit."

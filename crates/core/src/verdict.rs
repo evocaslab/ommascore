@@ -1,0 +1,610 @@
+//! One verdict, accept or reject, from a named and versioned policy file.
+//!
+//! A policy is a TOML file with a `[score]` table (how health is computed, see [`ScoreParams`]) and an `[accept]`
+//! table (rules that must all hold). The built-in policies are `strict@1` (the default), `standard@1`; each verdict
+//! carries the policy name, version and the SHA-256 of the file text, so an old result can be re-judged and compared.
+//! A looser policy says so: "looser than default strict@1".
+
+use std::fmt;
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+use crate::health::{Health, MixedSubjects, ScoreParams, aggregate};
+use crate::record::{CheckResult, Outcome, Polarity};
+
+const STRICT_TOML: &str = include_str!("../../../policies/strict.toml");
+const STANDARD_TOML: &str = include_str!("../../../policies/standard.toml");
+
+/// The default policy name and version.
+pub const DEFAULT_POLICY: &str = "strict@1";
+
+/// "No active fail from this weight and confidence up."
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FailBound {
+    /// The lowest weight of a fail that rejects.
+    pub min_severity: u8,
+    /// The lowest confidence of a fail that rejects.
+    pub min_confidence: u8,
+}
+
+/// What `required_members` asks of the checkers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum RequiredMembers {
+    /// Every checker ran: an `error` record rejects (fail closed).
+    AllRan,
+    /// Errors do not reject.
+    Any,
+}
+
+/// What `suppressions` asks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SuppressionRule {
+    /// An expired or reasonless suppression on a bad result rejects (the record counts as its outcome too).
+    Unexpired,
+    /// Suppressions are not judged.
+    Ignore,
+}
+
+/// What a set with no counted result does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum UnknownHealth {
+    /// No evidence, no accept.
+    Reject,
+    /// Accept.
+    Accept,
+}
+
+/// The `[accept]` table: every rule must hold.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AcceptRules {
+    /// No active fail at or above this bound; none switches the rule off.
+    #[serde(default)]
+    pub no_fail_at: Option<FailBound>,
+    /// The lowest health that accepts.
+    pub min_health: u8,
+    /// The lowest coverage (percent) that accepts.
+    pub min_coverage: u8,
+    /// Whether an `error` record rejects.
+    pub required_members: RequiredMembers,
+    /// How suppressions are judged.
+    pub suppressions: SuppressionRule,
+    /// What no counted result does.
+    pub unknown_health: UnknownHealth,
+}
+
+/// Why a policy file is not usable.
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum PolicyError {
+    /// The TOML did not parse into a policy.
+    #[error("policy file is invalid: {0}")]
+    Parse(String),
+    /// `warn_credit` outside 0.0 to 1.0.
+    #[error("warn_credit {0} is outside 0.0 to 1.0")]
+    WarnCredit(String),
+    /// A threshold above 100.
+    #[error("{0} is above 100")]
+    Threshold(&'static str),
+    /// `name@version` names no built-in policy.
+    #[error("unknown policy {0:?}; built in: strict@1, standard@1")]
+    Unknown(String),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PolicyFile {
+    name: String,
+    version: u32,
+    score: ScoreParams,
+    accept: AcceptRules,
+}
+
+/// A named, versioned policy.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Policy {
+    /// The policy name (`strict`).
+    pub name: String,
+    /// The policy version (`1`).
+    pub version: u32,
+    /// SHA-256 of the file text, lowercase hex.
+    pub hash: String,
+    /// How health is computed.
+    pub score: ScoreParams,
+    /// The rules that must all hold.
+    pub accept: AcceptRules,
+}
+
+impl Policy {
+    /// Parse a policy file's text.
+    ///
+    /// # Errors
+    /// [`PolicyError`] for invalid TOML, a `warn_credit` outside 0..=1 or a threshold above 100.
+    pub fn parse(text: &str) -> Result<Self, PolicyError> {
+        let f: PolicyFile = toml::from_str(text).map_err(|e| PolicyError::Parse(e.to_string()))?;
+        if !(0.0..=1.0).contains(&f.score.warn_credit) {
+            return Err(PolicyError::WarnCredit(f.score.warn_credit.to_string()));
+        }
+        let over = |v: u8| v > 100;
+        if over(f.accept.min_health) {
+            return Err(PolicyError::Threshold("min_health"));
+        }
+        if over(f.accept.min_coverage) {
+            return Err(PolicyError::Threshold("min_coverage"));
+        }
+        if f.accept
+            .no_fail_at
+            .is_some_and(|b| over(b.min_severity) || over(b.min_confidence))
+        {
+            return Err(PolicyError::Threshold("no_fail_at"));
+        }
+        if f.score
+            .critical_cap
+            .is_some_and(|c| over(c.health_max) || over(c.min_severity) || over(c.min_confidence))
+        {
+            return Err(PolicyError::Threshold("critical_cap"));
+        }
+        let digest = Sha256::digest(text.as_bytes());
+        let hash = digest.iter().fold(String::with_capacity(64), |mut s, b| {
+            s.push(hex_digit(b >> 4));
+            s.push(hex_digit(b & 0x0f));
+            s
+        });
+        Ok(Self {
+            name: f.name,
+            version: f.version,
+            hash,
+            score: f.score,
+            accept: f.accept,
+        })
+    }
+
+    /// A built-in policy by `name@version` (`strict@1`, `standard@1`).
+    ///
+    /// # Errors
+    /// [`PolicyError::Unknown`] for any other name.
+    pub fn builtin(id: &str) -> Result<Self, PolicyError> {
+        let text = match id {
+            "strict@1" => STRICT_TOML,
+            "standard@1" => STANDARD_TOML,
+            other => return Err(PolicyError::Unknown(other.to_owned())),
+        };
+        Self::parse(text)
+    }
+
+    /// The default policy, `strict@1`.
+    ///
+    /// # Panics
+    /// Never in practice: a unit test parses the same file.
+    #[must_use]
+    pub fn strict() -> Self {
+        #[expect(
+            clippy::expect_used,
+            reason = "the built-in file is parsed by a unit test"
+        )]
+        Self::builtin(DEFAULT_POLICY).expect("strict@1 is built in and valid")
+    }
+
+    /// `name@version`.
+    #[must_use]
+    pub fn id(&self) -> String {
+        format!("{}@{}", self.name, self.version)
+    }
+
+    /// True when some setting of this policy, in `[accept]` or `[score]`, is looser than the default policy's:
+    /// it can accept, or score higher, what `strict@1` would not.
+    #[must_use]
+    pub fn is_looser_than_default(&self) -> bool {
+        let default = Self::strict();
+        self.accept_is_looser(default.accept) || self.score_is_looser(&default.score)
+    }
+
+    /// `[score]`: more credit for a warn, confidence weighting off, or a critical cap that is missing, higher or
+    /// triggered by fewer fails.
+    fn score_is_looser(&self, base: &ScoreParams) -> bool {
+        let mine = &self.score;
+        let cap_looser = match (mine.critical_cap, base.critical_cap) {
+            (None, Some(_)) => true,
+            (Some(own), Some(base)) => {
+                own.health_max > base.health_max
+                    || own.min_severity > base.min_severity
+                    || own.min_confidence > base.min_confidence
+            }
+            _ => false,
+        };
+        cap_looser
+            || mine.warn_credit_permille() > base.warn_credit_permille()
+            || (base.confidence_weighting && !mine.confidence_weighting)
+    }
+
+    /// `[accept]`: a rule that is off, lower or more forgiving.
+    fn accept_is_looser(&self, strict: AcceptRules) -> bool {
+        let mine = &self.accept;
+        let fail_bound_looser = match (mine.no_fail_at, strict.no_fail_at) {
+            (None, Some(_)) => true,
+            (Some(own), Some(base)) => {
+                own.min_severity > base.min_severity || own.min_confidence > base.min_confidence
+            }
+            _ => false,
+        };
+        fail_bound_looser
+            || mine.min_health < strict.min_health
+            || mine.min_coverage < strict.min_coverage
+            || (mine.required_members == RequiredMembers::Any
+                && strict.required_members == RequiredMembers::AllRan)
+            || (mine.suppressions == SuppressionRule::Ignore
+                && strict.suppressions == SuppressionRule::Unexpired)
+            || (mine.unknown_health == UnknownHealth::Accept
+                && strict.unknown_health == UnknownHealth::Reject)
+    }
+}
+
+/// One lowercase hex digit of a nibble (0..=15).
+fn hex_digit(nibble: u8) -> char {
+    char::from_digit(u32::from(nibble), 16).unwrap_or('0')
+}
+
+/// The result of one accept rule.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct RuleResult {
+    /// The rule name as in the policy file.
+    pub rule: &'static str,
+    /// Whether the rule holds.
+    pub ok: bool,
+    /// The numbers behind it, for a person.
+    pub detail: String,
+}
+
+/// Which policy judged: name, version and file hash.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct PolicyRef {
+    /// The policy name.
+    pub name: String,
+    /// The policy version.
+    pub version: u32,
+    /// SHA-256 of the policy file text.
+    pub hash: String,
+    /// The policy accepts something the default policy rejects.
+    pub looser_than_default: bool,
+}
+
+/// The answer: accept or reject, with the rules and the health behind it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Verdict {
+    /// True for accept.
+    pub accept: bool,
+    /// The policy that judged.
+    pub policy: PolicyRef,
+    /// Every rule, in policy order.
+    pub rules: Vec<RuleResult>,
+    /// The health the rules read.
+    pub health: Health,
+}
+
+impl Verdict {
+    /// The rules that did not hold.
+    pub fn failed(&self) -> impl Iterator<Item = &RuleResult> {
+        self.rules.iter().filter(|r| !r.ok)
+    }
+
+    /// `0` for accept, `1` for reject (`2`, undecidable, is the caller's: bad input or a missing policy).
+    #[must_use]
+    pub const fn exit_code(&self) -> u8 {
+        if self.accept { 0 } else { 1 }
+    }
+}
+
+impl fmt::Display for Verdict {
+    /// One line: the verdict, the policy, the failed rules, health and coverage.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let p = &self.policy;
+        write!(
+            f,
+            "verdict: {} (policy {}@{}",
+            if self.accept { "accept" } else { "reject" },
+            p.name,
+            p.version
+        )?;
+        if p.looser_than_default {
+            write!(f, ", looser than default {DEFAULT_POLICY}")?;
+        }
+        let failed: Vec<String> = self
+            .failed()
+            .map(|r| format!("{} - {}", r.rule, r.detail))
+            .collect();
+        if !failed.is_empty() {
+            write!(f, "; failed: {}", failed.join("; "))?;
+        }
+        match self.health.value {
+            Some(v) => {
+                write!(f, "; health {v}")?;
+                if let Some(c) = &self.health.cap {
+                    write!(f, " (capped by rule {}: {} critical fail)", c.rule, c.fails)?;
+                }
+            }
+            None => write!(f, "; health unknown")?,
+        }
+        match self.health.coverage {
+            Some(c) => write!(
+                f,
+                "; coverage {c} %{})",
+                if self.health.partial { " partial" } else { "" }
+            ),
+            None => write!(f, "; coverage unknown)"),
+        }
+    }
+}
+
+/// Judge `results` (one subject) with `policy`. `today` (`YYYY-MM-DD`) decides which suppressions still hold.
+///
+/// # Errors
+/// [`MixedSubjects`] when the records name more than one subject: there is no verdict, accept or reject.
+pub fn verdict(
+    results: &[CheckResult],
+    policy: &Policy,
+    today: &str,
+) -> Result<Verdict, MixedSubjects> {
+    let health = aggregate(results, &policy.score, today)?;
+    let a = &policy.accept;
+    let mut rules = Vec::with_capacity(6);
+
+    if let Some(b) = a.no_fail_at {
+        let hits: Vec<&CheckResult> = results
+            .iter()
+            .filter(|r| {
+                r.outcome == Outcome::Fail
+                    && !r.is_suppressed(today)
+                    && r.weight >= b.min_severity
+                    && r.confidence >= b.min_confidence
+            })
+            .collect();
+        let first = hits
+            .first()
+            .map_or_default(|r| format!(" [check {}]", r.check));
+        rules.push(RuleResult {
+            rule: "no_fail_at",
+            ok: hits.is_empty(),
+            detail: format!(
+                "{} active fail at weight >= {} and confidence >= {}{first}",
+                hits.len(),
+                b.min_severity,
+                b.min_confidence
+            ),
+        });
+    }
+
+    // With no counted result the number is unknown: `unknown_health` decides, not this rule.
+    let (health_ok, health_detail) = match health.value {
+        Some(v) => (v >= a.min_health, format!("health {v} >= {}", a.min_health)),
+        None => (true, "health unknown, see unknown_health".to_owned()),
+    };
+    rules.push(RuleResult {
+        rule: "min_health",
+        ok: health_ok,
+        detail: health_detail,
+    });
+
+    let cov = health.coverage.unwrap_or(0);
+    rules.push(RuleResult {
+        rule: "min_coverage",
+        ok: cov >= a.min_coverage,
+        detail: format!("coverage {cov} % >= {}", a.min_coverage),
+    });
+
+    let errors = results
+        .iter()
+        .filter(|r| r.outcome == Outcome::Error)
+        .count();
+    rules.push(RuleResult {
+        rule: "required_members",
+        ok: a.required_members == RequiredMembers::Any || errors == 0,
+        detail: format!("{errors} checker(s) did not run"),
+    });
+
+    let (valid, bad) =
+        results
+            .iter()
+            .filter(|r| r.suppression.is_some())
+            .fold((0_usize, 0_usize), |(v, b), r| {
+                if r.is_suppressed(today) {
+                    (v + 1, b)
+                } else if r.outcome.polarity() == Polarity::Bad {
+                    (v, b + 1)
+                } else {
+                    (v, b)
+                }
+            });
+    rules.push(RuleResult {
+        rule: "suppressions",
+        ok: a.suppressions == SuppressionRule::Ignore || bad == 0,
+        detail: format!("{valid} valid, {bad} expired or without a reason"),
+    });
+
+    rules.push(RuleResult {
+        rule: "unknown_health",
+        ok: health.value.is_some() || a.unknown_health == UnknownHealth::Accept,
+        detail: if health.value.is_some() {
+            "health known".to_owned()
+        } else {
+            "no counted result".to_owned()
+        },
+    });
+
+    Ok(Verdict {
+        accept: rules.iter().all(|r| r.ok),
+        policy: PolicyRef {
+            name: policy.name.clone(),
+            version: policy.version,
+            hash: policy.hash.clone(),
+            looser_than_default: policy.is_looser_than_default(),
+        },
+        rules,
+        health,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rec(outcome: Outcome, weight: u8, confidence: u8) -> CheckResult {
+        CheckResult {
+            subject: "s".into(),
+            check: "c".into(),
+            checker: None,
+            outcome,
+            weight,
+            confidence,
+            evidence: None,
+            part: None,
+            suppression: None,
+        }
+    }
+
+    /// `verdict` over records of one subject.
+    fn verdict(results: &[CheckResult], policy: &Policy, today: &str) -> Verdict {
+        super::verdict(results, policy, today).unwrap()
+    }
+
+    #[test]
+    fn records_of_different_subjects_get_no_verdict() {
+        let mut other = rec(Outcome::Pass, 50, 100);
+        other.subject = "t".into();
+        let rs = [rec(Outcome::Pass, 50, 100), other];
+        let e = super::verdict(&rs, &Policy::strict(), "2026-12-06").unwrap_err();
+        assert_eq!((e.first.as_str(), e.other.as_str()), ("s", "t"));
+    }
+
+    #[test]
+    fn the_built_in_policies_parse_and_strict_is_the_default() {
+        let s = Policy::builtin("strict@1").unwrap();
+        assert_eq!(s, Policy::strict());
+        assert_eq!(s.id(), DEFAULT_POLICY);
+        assert_eq!(s.hash.len(), 64);
+        assert!(!s.is_looser_than_default());
+        assert_eq!(
+            Policy::builtin("nope@1"),
+            Err(PolicyError::Unknown("nope@1".into()))
+        );
+    }
+
+    #[test]
+    fn standard_is_looser_and_says_so_in_the_line() {
+        let standard = Policy::builtin("standard@1").unwrap();
+        assert!(standard.is_looser_than_default());
+        let v = verdict(&[rec(Outcome::Pass, 50, 100)], &standard, "2026-12-06");
+        assert!(v.accept);
+        assert!(
+            v.to_string().contains("looser than default strict@1"),
+            "{v}"
+        );
+        let strict = verdict(
+            &[rec(Outcome::Pass, 50, 100)],
+            &Policy::strict(),
+            "2026-12-06",
+        );
+        assert!(!strict.to_string().contains("looser"), "{strict}");
+    }
+
+    #[test]
+    fn a_loosened_score_section_is_looser_than_default() {
+        let strict = include_str!("../../../policies/strict.toml");
+        let cap = "critical_cap = { health_max = 49, min_severity = 90, min_confidence = 70 }";
+        let looser = |from: &str, to: &str| {
+            assert!(strict.contains(from), "{from}");
+            Policy::parse(&strict.replace(from, to))
+                .unwrap()
+                .is_looser_than_default()
+        };
+        assert!(looser("warn_credit = 0.5", "warn_credit = 0.9"));
+        assert!(looser(
+            "confidence_weighting = true",
+            "confidence_weighting = false"
+        ));
+        assert!(looser(cap, ""));
+        assert!(looser("health_max = 49", "health_max = 89"));
+        assert!(looser("min_severity = 90", "min_severity = 95"));
+        assert!(looser("min_confidence = 70", "min_confidence = 80"));
+        // Tightening the same settings is not looser.
+        assert!(!looser("warn_credit = 0.5", "warn_credit = 0.2"));
+        assert!(!looser("health_max = 49", "health_max = 20"));
+        assert!(!looser("min_severity = 90", "min_severity = 80"));
+        assert!(!looser("min_confidence = 70", "min_confidence = 50"));
+    }
+
+    #[test]
+    fn a_checker_that_did_not_run_rejects_under_strict() {
+        let rs = [rec(Outcome::Pass, 50, 100), rec(Outcome::Error, 10, 100)];
+        let v = verdict(&rs, &Policy::strict(), "2026-12-06");
+        assert!(!v.accept);
+        assert!(v.failed().any(|r| r.rule == "required_members"));
+        assert_eq!(v.exit_code(), 1);
+    }
+
+    #[test]
+    fn no_counted_result_rejects_under_strict() {
+        let v = verdict(
+            &[rec(Outcome::Info, 50, 100)],
+            &Policy::strict(),
+            "2026-12-06",
+        );
+        assert!(!v.accept);
+        assert!(v.failed().any(|r| r.rule == "unknown_health"));
+    }
+
+    #[test]
+    fn an_expired_suppression_counts_as_an_active_fail() {
+        let mut f = rec(Outcome::Fail, 60, 100);
+        f.suppression = Some(crate::record::Suppression {
+            why: Some("r".into()),
+            added: Some("2026-11-01".into()),
+            until: Some("2026-12-01".into()),
+            ..Default::default()
+        });
+        let rs = [
+            rec(Outcome::Pass, 60, 100),
+            rec(Outcome::Pass, 60, 100),
+            rec(Outcome::Pass, 60, 100),
+            f,
+        ];
+        let v = verdict(&rs, &Policy::strict(), "2026-12-06");
+        assert!(v.failed().any(|r| r.rule == "no_fail_at"));
+        assert!(v.failed().any(|r| r.rule == "suppressions"));
+        // The same records with a suppression that still holds accept.
+        let v = verdict(&rs, &Policy::strict(), "2026-11-30");
+        assert!(v.accept, "{v}");
+    }
+
+    #[test]
+    fn rejudging_with_the_same_policy_gives_the_same_answer_and_hash() {
+        let rs = [rec(Outcome::Pass, 50, 100), rec(Outcome::Fail, 50, 100)];
+        let a = verdict(&rs, &Policy::strict(), "2026-12-06");
+        let b = verdict(&rs, &Policy::strict(), "2026-12-06");
+        assert_eq!(a, b);
+        assert_eq!(a.policy.hash, Policy::strict().hash);
+    }
+
+    #[test]
+    fn a_bad_policy_file_is_refused() {
+        assert!(matches!(
+            Policy::parse("name = 1"),
+            Err(PolicyError::Parse(_))
+        ));
+        let text = include_str!("../../../policies/strict.toml")
+            .replace("warn_credit = 0.5", "warn_credit = 1.5");
+        assert!(matches!(
+            Policy::parse(&text),
+            Err(PolicyError::WarnCredit(_))
+        ));
+        let text = include_str!("../../../policies/strict.toml")
+            .replace("min_health = 90", "min_health = 190");
+        assert_eq!(
+            Policy::parse(&text),
+            Err(PolicyError::Threshold("min_health"))
+        );
+    }
+}

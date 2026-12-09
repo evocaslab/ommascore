@@ -1,0 +1,13 @@
+{
+  "name": "2026-02-30 is not a calendar date: the whole set is refused, not judged without the suppression",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 60, "confidence": 100 },
+    {
+      "subject": "repo:x", "check": "d", "outcome": "fail", "weight": 60, "confidence": 100,
+      "suppression": { "why": "accepted for a while", "added": "2026-02-01", "until": "2026-02-30" }
+    }
+  ],
+  "expect": { "refused": "suppression.until" }
+}

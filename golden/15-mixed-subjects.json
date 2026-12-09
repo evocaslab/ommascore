@@ -1,0 +1,10 @@
+{
+  "name": "two subjects in one set: refused, never pooled into one health value",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo:y", "check": "a", "outcome": "fail", "weight": 60, "confidence": 100 }
+  ],
+  "expect": { "refused": "different subjects" }
+}

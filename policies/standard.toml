@@ -1,0 +1,16 @@
+# standard@1: opt-in. A first scan of an old repo, a lab target. Looser than strict@1 on three rules.
+name = "standard"
+version = 1
+
+[score]
+warn_credit = 0.5
+confidence_weighting = true
+critical_cap = { health_max = 49, min_severity = 90, min_confidence = 70 }
+
+[accept]
+no_fail_at = { min_severity = 90, min_confidence = 70 }   # only a sure critical fail rejects
+min_health = 50
+min_coverage = 50
+required_members = "all-ran"
+suppressions = "unexpired"
+unknown_health = "reject"

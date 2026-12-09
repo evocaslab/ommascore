@@ -1,0 +1,12 @@
+{
+  "name": "only an observation: health and coverage are unknown, and no evidence is no accept",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "version", "outcome": "info", "weight": 0, "confidence": 100, "evidence": "v1.2.3" }
+  ],
+  "expect": {
+    "health": null, "uncapped": null, "coverage": null, "capped": false, "accept": false,
+    "failed_rules": ["min_coverage", "unknown_health"]
+  }
+}

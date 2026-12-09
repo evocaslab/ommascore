@@ -1,0 +1,10 @@
+{
+  "name": "a warn earns half a pass (warn_credit 0.5): (2000 + 1000) / 4000 = 75; a warn is not a fail, so no_fail_at holds",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 20, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "outcome": "warn", "weight": 20, "confidence": 100 }
+  ],
+  "expect": { "health": 75, "uncapped": 75, "coverage": 100, "capped": false, "accept": false, "failed_rules": ["min_health"] }
+}

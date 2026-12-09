@@ -1,0 +1,6 @@
+id: t4
+kind: component
+name: "T4 nightly"
+tags: [tier]
+lane: Nightly
+description: "Workflow nightly: just q-check on main every night (01:17 UTC) and on request; a red night blocks a release, never a landing. Plus Dependabot version and security pull requests."

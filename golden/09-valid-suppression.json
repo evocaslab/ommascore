@@ -1,0 +1,15 @@
+{
+  "name": "the same records as 08 with a suppression that holds until 2026-12-31: the fail is left out, health 100, accept",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo:x", "check": "c", "outcome": "pass", "weight": 60, "confidence": 100 },
+    {
+      "subject": "repo:x", "check": "d", "outcome": "fail", "weight": 60, "confidence": 100,
+      "suppression": { "why": "false positive, tracked in the tracker", "added": "2026-11-01", "until": "2026-12-31" }
+    }
+  ],
+  "expect": { "health": 100, "uncapped": 100, "coverage": 100, "capped": false, "accept": true, "failed_rules": [] }
+}

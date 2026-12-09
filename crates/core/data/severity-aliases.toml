@@ -1,0 +1,62 @@
+# Foreign severity labels -> one of critical, high, medium, low, info.
+# Every row names its source; keep labels lowercase. An unknown label is never mapped to info (see severity.rs).
+
+[[alias]]
+label = "moderate"
+level = "medium"
+source = "https://docs.github.com/en/code-security/dependabot/dependabot-alerts/viewing-and-updating-dependabot-alerts"
+
+[[alias]]
+label = "important"
+level = "high"
+source = "https://access.redhat.com/security/updates/classification"
+
+[[alias]]
+label = "blocker"
+level = "critical"
+source = "https://docs.sonarsource.com/sonarqube-server/latest/user-guide/rules/overview/"
+
+[[alias]]
+label = "major"
+level = "high"
+source = "https://docs.sonarsource.com/sonarqube-server/latest/user-guide/rules/overview/"
+
+[[alias]]
+label = "minor"
+level = "low"
+source = "https://docs.sonarsource.com/sonarqube-server/latest/user-guide/rules/overview/"
+
+[[alias]]
+label = "warn"
+level = "medium"
+source = "https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html#_Toc34317648"
+
+[[alias]]
+label = "warning"
+level = "medium"
+source = "https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html#_Toc34317648"
+
+[[alias]]
+label = "error"
+level = "high"
+source = "https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html#_Toc34317648"
+
+[[alias]]
+label = "note"
+level = "low"
+source = "https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html#_Toc34317648"
+
+[[alias]]
+label = "none"
+level = "info"
+source = "https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html#_Toc34317648"
+
+[[alias]]
+label = "informational"
+level = "info"
+source = "https://www.first.org/cvss/v3.1/specification-document#Qualitative-Severity-Rating-Scale"
+
+[[alias]]
+label = "negligible"
+level = "low"
+source = "https://ubuntu.com/security/cves/about#priority"

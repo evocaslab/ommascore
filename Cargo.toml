@@ -1,0 +1,115 @@
+# Cargo workspace of a small service (shared practice rust-service.md, rust-service-tooling.md).
+# Versions and features live here only; members write `anyhow.workspace = true`.
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.1"
+edition = "2024"
+# Equals the pinned toolchain's minor (rust-toolchain.toml): an unpublished workspace has no older consumer.
+rust-version = "1.100"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/evocaslab/ommascore"
+publish = false
+
+[workspace.dependencies]
+ommascore_core = { package = "ommascore-core", path = "crates/core" }
+thiserror = "2.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+schemars = "1"
+toml = "1"
+sha2 = "0.11"
+jsonschema = { version = "0.63", default-features = false }
+
+[profile.release]
+# An overflow panics instead of wrapping: the cheap stand-in for clippy::arithmetic_side_effects.
+overflow-checks = true
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+
+# Less debug info in dev and test builds: line tables for our crates (backtraces keep file:line), none for
+# dependencies (shared practice rust-build-times.md).
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+# Every member has `[lints] workspace = true`. Lints are `warn` here and the gate runs clippy with `-D warnings`,
+# so an edit still builds while the gate stays strict (shared practice lint-strictness.md).
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unnameable_types = "warn"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+meta_variable_misuse = "warn"
+redundant_lifetimes = "warn"
+single_use_lifetimes = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unit_bindings = "warn"
+unused_lifetimes = "warn"
+unused_macro_rules = "warn"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "warn"
+missing_crate_level_docs = "warn"
+private_doc_tests = "warn"
+private_intra_doc_links = "warn"
+unescaped_backticks = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+nursery = { level = "warn", priority = -1 }
+cargo = { level = "warn", priority = -1 }
+# restriction: no panics or debug leftovers in production code (tests are exempt in clippy.toml)
+dbg_macro = "warn"
+expect_used = "warn"
+panic = "warn"
+print_stderr = "warn"
+print_stdout = "warn"
+string_slice = "warn"
+todo = "warn"
+unimplemented = "warn"
+unreachable = "warn"
+unwrap_used = "warn"
+# restriction: suppressions stay visible and explained (`#[expect(lint, reason = "...")]` only)
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+# restriction: clearer code, cheap to follow
+as_underscore = "warn"
+assertions_on_result_states = "warn"
+clone_on_ref_ptr = "warn"
+create_dir = "warn"
+empty_drop = "warn"
+empty_structs_with_brackets = "warn"
+error_impl_error = "warn"
+exit = "warn"
+format_push_string = "warn"
+get_unwrap = "warn"
+if_then_some_else_none = "warn"
+infinite_loop = "warn"
+let_underscore_must_use = "warn"
+mem_forget = "warn"
+rc_mutex = "warn"
+redundant_test_prefix = "warn"
+renamed_function_params = "warn"
+str_to_string = "warn"
+string_add = "warn"
+try_err = "warn"
+undocumented_unsafe_blocks = "warn"
+unseparated_literal_suffix = "warn"
+unused_result_ok = "warn"
+# group lints off for the whole workspace, one reason each
+missing_errors_doc = "allow" # pedantic: each crate's Error enum documents the failures
+multiple_crate_versions = "allow" # cargo: duplicates are deny.toml's job ([bans]), with reasons there
+future_not_send = "allow" # nursery: handlers are checked for Send where they are routed
+missing_const_for_fn = "allow" # nursery: const on every small fn is churn with no caller that needs it
+option_if_let_else = "allow" # nursery: map_or_else chains read worse than if let / else
+redundant_pub_crate = "allow" # nursery: pub(crate) in private modules says the intent
+significant_drop_tightening = "allow" # nursery: false positives on guards used to the end of the block
+too_long_first_doc_paragraph = "allow" # nursery: the first doc paragraph is a full sentence on purpose

@@ -1,0 +1,6 @@
+id: rel
+kind: component
+name: "Release"
+tags: [tier, final]
+lane: Release
+description: "just release <version> [push]: release-check (clean main, tag free and equal to the Cargo.toml version), a recorded gate pass for the tree, a CHANGELOG.md section, then the annotated tag. It does not run the gate; releasing is the maintainer's step. The pushed tag starts the workflow release, which checks the tag against Cargo.toml and creates the GitHub release."

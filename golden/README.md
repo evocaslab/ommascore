@@ -1,0 +1,35 @@
+# Golden cases
+
+One JSON file per case. Every binding of OmmaScore (Rust, Python, Vue) must give the same numbers.
+
+```json
+{
+  "name": "what the case shows",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [ { "subject": "...", "check": "...", "outcome": "pass", "weight": 50, "confidence": 100 } ],
+  "expect": { "health": 100, "uncapped": 100, "coverage": 100, "capped": false, "accept": true, "failed_rules": [] }
+}
+```
+
+`health`, `uncapped` and `coverage` are `null` when unknown. `failed_rules` lists the policy rules that did not hold, in
+policy order. The numbers are worked out by hand in each case's `name` or in the test that reads the case; change one
+only together with the rule it shows, never just to make a test pass.
+
+A case that must not be judged at all has `"expect": { "refused": "<text>" }` instead: a binding reads each record
+(parse and validate), then aggregates, and the first refusal must contain that text (a field name or the reason).
+
+`crates/core/tests/golden.rs` runs every file and checks that `schema/check-result-1.schema.json` and the record type
+accept and refuse the same records, apart from the two differences below.
+
+## Where the schema and the type differ
+
+Both are intended, and neither form is part of the contract: a producer writes every record, `part` and `suppression`
+as a JSON object, and `weight` and `confidence` without a fraction.
+
+| Input | JSON Schema | Rust type | Why it stays |
+| --- | --- | --- | --- |
+| `"weight": 50.0` (also `confidence`) | accepts | refuses | JSON Schema counts a zero fraction as an integer and has no keyword that refuses it |
+| a record, `part` or `suppression` as an array of its fields in order | refuses | accepts | the derived reader does this; refusing it needs hand-written readers, and a checked object is what producers write |
+
+A binding may refuse either input. A consumer that must reject arrays validates against the schema first.

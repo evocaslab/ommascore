@@ -1,0 +1,6 @@
+id: t3
+kind: component
+name: "T3 after merge"
+tags: [tier]
+lane: "After merge"
+description: "Workflow ci: just q-check on a GitHub-hosted runner on every push to main and every pull request. A red run blocks a release, never a landing."

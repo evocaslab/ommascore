@@ -1,0 +1,287 @@
+{
+  "$defs": {
+    "Outcome": {
+      "description": "What happened when the check ran.",
+      "oneOf": [
+        {
+          "const": "pass",
+          "description": "A required check ran and found no problem.",
+          "type": "string"
+        },
+        {
+          "const": "good",
+          "description": "An optional good practice was found (a fuzz target, signed releases).",
+          "type": "string"
+        },
+        {
+          "const": "fail",
+          "description": "A problem was found.",
+          "type": "string"
+        },
+        {
+          "const": "warn",
+          "description": "A minor or advisory problem: worth fixing, not blocking.",
+          "type": "string"
+        },
+        {
+          "const": "info",
+          "description": "An observation with no judgment (a version, a count).",
+          "type": "string"
+        },
+        {
+          "const": "n-a",
+          "description": "The check does not apply to this subject.",
+          "type": "string"
+        },
+        {
+          "const": "unknown",
+          "description": "It ran but could not decide (no data, no network, no access).",
+          "type": "string"
+        },
+        {
+          "const": "error",
+          "description": "The checker itself broke (crash, timeout).",
+          "type": "string"
+        }
+      ]
+    },
+    "Part": {
+      "additionalProperties": false,
+      "description": "The piece of the subject a record is about.",
+      "properties": {
+        "id": {
+          "description": "Its id (a path, a package name with version).",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/PartKind",
+          "description": "What kind of piece it is."
+        },
+        "parent": {
+          "description": "The id of the part that contains it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "id"
+      ],
+      "type": "object"
+    },
+    "PartKind": {
+      "description": "The kind of piece of the subject a record is about.",
+      "oneOf": [
+        {
+          "const": "component",
+          "description": "A workspace member or crate.",
+          "type": "string"
+        },
+        {
+          "const": "package",
+          "description": "A package.",
+          "type": "string"
+        },
+        {
+          "const": "directory",
+          "description": "A directory.",
+          "type": "string"
+        },
+        {
+          "const": "service",
+          "description": "A service (compose, unit).",
+          "type": "string"
+        },
+        {
+          "const": "dependency",
+          "description": "A dependency.",
+          "type": "string"
+        },
+        {
+          "const": "file",
+          "description": "A file.",
+          "type": "string"
+        }
+      ]
+    },
+    "Suppression": {
+      "additionalProperties": false,
+      "description": "A suppression on a record: a reasoned, expiring decision to look away (design section 12).\n\nIt holds from `added` to `until`, both inclusive, and never longer than [`MAX_SUPPRESSION_DAYS`] days after\n`added`. One that does not hold does not hide anything: the record counts as its outcome.",
+      "properties": {
+        "added": {
+          "description": "The day (`YYYY-MM-DD`) it was added; without it the suppression never holds, as the cap has no start.",
+          "pattern": "^([0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[048]|[2468][048]|[13579][26])00)-02-29)$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SuppressionState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The state the writing tool saw. It can end a suppression, never revive one: [`Suppression::state`] decides."
+        },
+        "until": {
+          "description": "The last day (`YYYY-MM-DD`, inclusive) it holds; none means the cap alone ends it.",
+          "pattern": "^([0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[048]|[2468][048]|[13579][26])00)-02-29)$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "where": {
+          "description": "The `where` key: `file:<path>`, `inline:<path:line>` or `baseline:<file>`.",
+          "pattern": "^(file|inline|baseline):[\\s\\S]",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "who": {
+          "description": "Who decided.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "why": {
+          "description": "The reason; without one the suppression never holds.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "SuppressionState": {
+      "description": "Where a suppression stands.",
+      "oneOf": [
+        {
+          "const": "active",
+          "description": "It holds: the record does not count.",
+          "type": "string"
+        },
+        {
+          "const": "expired",
+          "description": "It does not hold on this day: past its end, not yet added, or without a usable `added` date.",
+          "type": "string"
+        },
+        {
+          "const": "unused",
+          "description": "The tool that wrote the record says it matched nothing.",
+          "type": "string"
+        },
+        {
+          "const": "no-reason",
+          "description": "It gives no reason.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "One result of one check on one subject (`check-result/1`).",
+  "oneOf": [
+    {
+      "required": [
+        "weight"
+      ]
+    },
+    {
+      "required": [
+        "severity"
+      ]
+    }
+  ],
+  "properties": {
+    "check": {
+      "description": "The check id.",
+      "pattern": "[^\\t\\n\\u000B\\f\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]",
+      "type": "string"
+    },
+    "checker": {
+      "description": "The tool and version that ran it.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "confidence": {
+      "description": "How sure the checker is of the outcome, 0-100.",
+      "format": "uint8",
+      "maximum": 100,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "evidence": {
+      "description": "Why, in one line.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "outcome": {
+      "$ref": "#/$defs/Outcome",
+      "description": "What happened."
+    },
+    "part": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Part"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The piece of the subject it is about."
+    },
+    "severity": {
+      "description": "The old name of `weight`, read for one minor release.",
+      "format": "uint8",
+      "maximum": 100,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "subject": {
+      "description": "The repo, scan or thing that was checked.",
+      "pattern": "[^\\t\\n\\u000B\\f\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]",
+      "type": "string"
+    },
+    "suppression": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Suppression"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A suppression, when the record was looked away from on purpose."
+    },
+    "weight": {
+      "description": "How much the check counts in health, 0-100 (the harm if it fails; a pass of weight 80 earns what a fail costs).\nRead from `severity` too, for one minor release.",
+      "format": "uint8",
+      "maximum": 100,
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "subject",
+    "check",
+    "outcome",
+    "confidence"
+  ],
+  "title": "CheckResult",
+  "type": "object"
+}
