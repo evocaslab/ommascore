@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="OmmaScore">
+  <title>OmmaScore</title>
+  <style>
+    .track, .health { stroke: #0a6b4a; }
+    .verdict { stroke: #13201b; }
+    @media (prefers-color-scheme: dark) {
+      .track, .health { stroke: #4fd1a5; }
+      .verdict { stroke: #e6efeb; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .health { stroke-dasharray: 1 2; animation: os-draw 0.9s ease-out both; }
+      .verdict { stroke-dasharray: 1 2; animation: os-draw 0.4s ease-out 1s both; }
+      @keyframes os-draw {
+        from { stroke-dashoffset: 1.2; }
+        to { stroke-dashoffset: 0; }
+      }
+    }
+  </style>
+  <g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path class="track" stroke-opacity=".25" d="M8.6 18.5L32 5"/>
+    <path class="health" pathLength="1" d="M32 5l23.4 13.5v27L32 59 8.6 45.5v-27"/>
+    <path class="verdict" pathLength="1" d="M21 33l8 8 15-17"/>
+  </g>
+</svg>

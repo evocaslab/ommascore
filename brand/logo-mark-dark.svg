@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="OmmaScore">
+  <title>OmmaScore</title>
+  <g fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke="#4fd1a5" stroke-opacity=".25" d="M8.6 18.5L32 5"/>
+    <path stroke="#4fd1a5" d="M32 5l23.4 13.5v27L32 59 8.6 45.5v-27"/>
+    <path stroke="#e6efeb" d="M21 33l8 8 15-17"/>
+  </g>
+</svg>

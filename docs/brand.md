@@ -1,7 +1,7 @@
 # Brand book: ommascore
 
-ommascore is a library of EvoCASLab. It has no logo of its own: it carries the lab's umbrella colours and is written as
-the plain word **ommascore**. Colours, name and tagline live in [`brand/brand.yaml`](../brand/brand.yaml); no other
+ommascore is a library of EvoCASLab. It carries the lab's umbrella colours and has a **draft** mark of its own
+([decision 0002](decisions/0002-own-mark.md), proposed). Colours, name and tagline live in [`brand/brand.yaml`](../brand/brand.yaml); no other
 file defines them.
 
 ## Name
@@ -61,8 +61,23 @@ endorsement (see [TRADEMARKS.md](../TRADEMARKS.md)).
 [![uses OmmaScore](https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg)](https://github.com/evocaslab/ommascore)
 ```
 
+## Logo
+
+![OmmaScore mark (draft)](../brand/logo-mark.svg)
+
+A draft, not accepted yet ([decision 0002](decisions/0002-own-mark.md)). A hexagon is one cell of an eye (Greek
+*omma*). Five of its six sides are filled, the level of a health number; the check inside is the verdict. The picture is
+not a real score: write the number and the word "accept" or "reject" in text.
+
+| File | Use |
+| --- | --- |
+| [`logo-mark.svg`](../brand/logo-mark.svg) | default; follows the light or dark colour scheme |
+| [`logo-mark-light.svg`](../brand/logo-mark-light.svg) | light backgrounds, where a colour scheme rule is not read |
+| [`logo-mark-dark.svg`](../brand/logo-mark-dark.svg) | dark backgrounds, same |
+| [`logo-mark-animated.svg`](../brand/logo-mark-animated.svg) | draws the ring, then the check, once; still under reduced motion |
+
 ## Logo rules
 
-- ommascore has no mark. Where a picture is needed, use the EvoCASLab mark unchanged with the word "ommascore" next to
-  it in the body font.
-- Do not draw an ommascore-specific logo in this repo without a brand decision recorded in `docs/decisions/`.
+- Do not recolour, rotate or fill the mark further, and do not put a number inside it.
+- Write the name next to it as text in the body font.
+- A change to the mark needs a brand decision recorded in `docs/decisions/`.
