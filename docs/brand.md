@@ -7,7 +7,15 @@ file defines them.
 ## Name
 
 **ommascore**, lower-case for the package, the command and in code; **OmmaScore** names the standard (the record, the
-health number and the verdict rules). Use of the name: [TRADEMARKS.md](../TRADEMARKS.md).
+health number and the verdict rules). Use of the name: [TRADEMARKS.md](../TRADEMARKS.md). There is no short form:
+write **OmmaScore** in full.
+
+**Family:** Omma is the umbrella, OmmaScore the standard, `ommascore-core` the library, `ommascore` the command, and
+ommascan a scanner that builds on it.
+
+**Specification:** the record format is `check-result/1`
+([JSON Schema](../schema/check-result-1.schema.json)); the calculation is fixed by the golden cases in `golden/`. A
+link that must not move points at a release tag, not at `main`.
 
 ## Audience
 
@@ -40,6 +48,18 @@ Plain and exact, short sentences, no hype. Name the field, the rule and the numb
 | --- | --- |
 | "`strict@1` rejects a fail of weight 40 or more" | "enterprise-grade risk scoring" |
 | Say what is unknown | Call a missing result a pass |
+
+## Badge
+
+![uses OmmaScore](../brand/badges/uses-ommascore.svg)
+
+[`brand/badges/uses-ommascore.svg`](../brand/badges/uses-ommascore.svg) is for a README of a project that uses the
+record format, the severity bands or the verdict rules. It says "uses", not "scored by" or "certified": it is not an
+endorsement (see [TRADEMARKS.md](../TRADEMARKS.md)).
+
+```markdown
+[![uses OmmaScore](https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg)](https://github.com/evocaslab/ommascore)
+```
 
 ## Logo rules
 

@@ -65,6 +65,16 @@ The machine-readable contract is the record schema ([schema/check-result-1.schem
 also `ommascore schema`) and the exit codes of `verdict`: 0 accept, 1 reject, 2 undecidable. `verdict` prints one line
 of text; there is no `--json` output yet.
 
+## Badge
+
+A project that uses the record format, the severity bands or the verdict rules may show it:
+
+![uses OmmaScore](brand/badges/uses-ommascore.svg)
+
+```markdown
+[![uses OmmaScore](https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg)](https://github.com/evocaslab/ommascore)
+```
+
 ## Upgrading
 
 `v0.1.1` is the first public tag; pin a tag, not a `rev`. See [CHANGELOG.md](CHANGELOG.md): `weight` replaces `severity`
