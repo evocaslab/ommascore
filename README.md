@@ -9,6 +9,8 @@ every binding (Rust, Python, Vue) must reproduce.
 
 Crates: `crates/core` (`ommascore-core`, the library) and `crates/app` (`ommascore`, a small CLI).
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
+Docs site: `docs/site/`, published by `.github/workflows/pages.yml` at <https://docs.evocaslab.com/ommascore/>.
+The `scan` workflow runs the ommascan static scan on every push and pull request.
 
 ## Quick start
 

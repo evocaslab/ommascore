@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>OmmaScore</title>
+<meta name="description" content="An open standard for quality assurance: check results, a health score from 0 to 100 and accept/reject verdicts.">
+<link rel="canonical" href="https://docs.evocaslab.com/ommascore/">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>OmmaScore</h1>
+<p>A checking score: an open standard for quality assurance. This is the standard as a Rust library: the
+<code>check-result/1</code> record and its JSON Schema, health 0-100 with coverage and the critical-cap rule, and
+accept/reject verdicts from named, versioned policies (<code>strict@1</code>, <code>standard@1</code>). Pure code, no
+IO, no clock.</p>
+
+<h2>Try it</h2>
+<pre><code>echo '{"subject":"r","check":"c","outcome":"fail","weight":80,"confidence":100}' \
+  | cargo run -q -p ommascore -- verdict</code></pre>
+<p><code>verdict</code> prints one line and exits 0 (accept), 1 (reject) or 2 (undecidable).</p>
+
+<h2>Links</h2>
+<ul>
+<li><a href="https://github.com/evocaslab/ommascore">Source and README</a></li>
+<li><a href="schemas/check-result-1.schema.json">check-result/1 JSON Schema</a></li>
+<li><a href="https://github.com/evocaslab/ommascore/blob/main/SECURITY.md">Security policy</a></li>
+</ul>
+
+<p class="small">Dual licensed under MIT or Apache-2.0, at your option.</p>
+</main>
+</body>
+</html>
