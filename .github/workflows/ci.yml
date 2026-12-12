@@ -37,6 +37,9 @@ jobs:
           enable-cache: true
       # The compiler comes from rust-toolchain.toml; rustup installs it on first use.
       - run: rustup show
+      # Caches ~/.cargo (the two tools below) and `target/`, so a run builds only what changed
+      # (B-261212-tier-budget-ommascore-landing: the checks took a median 406 s, the tools built from source).
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # The same versions as `.github/workflows/nightly.yml` (a test compares them).
       - run: cargo install --locked cargo-nextest@0.9.149 cargo-deny@0.20.2
       - run: uv sync --all-packages --all-groups --locked
