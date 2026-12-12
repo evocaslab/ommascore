@@ -190,3 +190,11 @@ from the text above, this section wins.
   with `[workspace.package] version` in `Cargo.toml`, a recorded gate pass and a `CHANGELOG.md` section.
 - Run the gate as a background job with `just q-gate-bg` and read it with `just q-gate-result`, never a hand-rolled
   `just q-check > log; tail` chain (shared practice `prepared-commands.md`).
+
+## Tasks live in HQ
+
+This repo keeps no `docs/backlog/B-*.md` files: its tasks live in HQ's backlog (`backlog_repo.source = hub`,
+exported at `e9def6a4c0c314c8c9df6772f762ae5ae96b2d96`). Pick, claim, note, file and close them with the `hq` MCP (`backlog_next`,
+`backlog_file`, `backlog_done`) or `hq backlog`; the `no-backlog-files` hook refuses an item file. The old
+text of an item: `git show e9def6a4c0c314c8c9df6772f762ae5ae96b2d96:docs/backlog/<id>.md`. Practice:
+[tasks-in-hq](https://github.com/evocaslab/hq/blob/main/practices/tasks-in-hq.md).
