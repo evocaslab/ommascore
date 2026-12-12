@@ -66,7 +66,7 @@ This file holds only what is specific to this repo; it wins where the two differ
   denies them and every denial costs a turn. For a change in many files, Write a script and run it. Reasons:
   shared practice `agent-instructions.md`.
 - Conformance: edit-rule-present
-- Development flow: this repo follows the shared practice `dev-flow.md`:
+- Development flow ([HQ dev-flow](https://github.com/evocaslab/hq/blob/main/practices/dev-flow.md)): this repo follows the shared practice `dev-flow.md`:
   every change lands through its tiers (commit hooks, push hooks, `just q-check` on the merge result, release check).
   What runs where today is the Atlas model `docs/architecture/dev-flow/`; update it in the commit that changes a tier.
 - Conformance: dev-flow
