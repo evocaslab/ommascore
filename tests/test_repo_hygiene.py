@@ -17,6 +17,13 @@ _WORKFLOWS: Final[tuple[str, ...]] = (
 )
 
 
+_MATRIX_RUNNER: Final[str] = "${{ matrix.runner }}"
+# The GitHub-hosted labels a matrix may name; the release binaries need one runner per platform.
+_HOSTED_MATRIX_RUNNERS: Final[frozenset[str]] = frozenset(
+    {"ubuntu-24.04", "ubuntu-24.04-arm", "macos-15", "windows-2025"},
+)
+
+
 def _workflow(name: str) -> str:
     return (_ROOT / ".github" / name).read_text(encoding="utf-8")
 
@@ -24,6 +31,18 @@ def _workflow(name: str) -> str:
 def _runners(text: str) -> list[str]:
     """Return the value of every `runs-on` key; the multi-line form gives an empty value."""
     return re.findall(r"^[ \t]*runs-on:[ \t]*(.*?)[ \t]*$", text, flags=re.MULTILINE)
+
+
+def _not_hosted(text: str) -> list[str]:
+    """Return the runners that are not GitHub-hosted; a matrix runner counts by every `runner:` label it names."""
+    matrix: list[str] = re.findall(r"\brunner:[ \t]*([^\s,}]*)", text)
+    bad: list[str] = []
+    for runner in _runners(text):
+        if runner == _MATRIX_RUNNER and matrix:
+            bad.extend(label for label in matrix if label not in _HOSTED_MATRIX_RUNNERS)
+        elif runner != "ubuntu-latest":
+            bad.append(runner)
+    return bad
 
 
 def test_every_workflow_is_checked() -> None:
@@ -34,9 +53,16 @@ def test_every_workflow_is_checked() -> None:
 
 @pytest.mark.parametrize("name", _WORKFLOWS)
 def test_workflow_runs_on_a_github_hosted_runner(name: str) -> None:
-    runners = _runners(_workflow(name))
-    assert runners
-    assert set(runners) == {"ubuntu-latest"}
+    text = _workflow(name)
+    assert _runners(text)
+    assert _not_hosted(text) == []
+
+
+def test_a_matrix_runner_is_judged_by_its_labels() -> None:
+    job = "    runs-on: ${{ matrix.runner }}\n"
+    assert _not_hosted("          - { runner: macos-15 }\n" + job) == []
+    assert _not_hosted("          - { runner: macos-15 }\n          - runner: self-hosted\n" + job) == ["self-hosted"]
+    assert _not_hosted(job) == ["${{ matrix.runner }}"]
 
 
 def test_a_multi_line_runner_is_not_taken_for_a_hosted_one() -> None:

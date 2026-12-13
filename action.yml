@@ -1,0 +1,56 @@
+# The OmmaScore verdict as a CI step: download the release binary, check its build provenance, judge a records file.
+# The job fails on reject (1) and on undecidable (2). Pin the action by commit SHA. Usage: README.md, "In CI".
+name: OmmaScore verdict
+description: Judge check-result/1 records and fail the job on reject. No Rust toolchain needed.
+
+inputs:
+  records:
+    description: The JSON Lines file of records to judge.
+    required: true
+  baseline:
+    description: An earlier run's records; then only what is new rejects (`ommascore diff`).
+    default: ""
+  policy:
+    description: A built-in policy, strict@1 (default) or standard@1.
+    default: ""
+  policy-file:
+    description: A policy file instead of a built-in policy.
+    default: ""
+  by:
+    description: "`part` or `subject` (not with a baseline)."
+    default: ""
+  today:
+    description: The day to judge on, YYYY-MM-DD (default, the runner's UTC day).
+    default: ""
+  version:
+    description: The ommascore release to run.
+    default: v0.3.0
+
+outputs:
+  verdict:
+    description: accept, reject or undecidable.
+    value: ${{ steps.judge.outputs.verdict }}
+  exit-code:
+    description: 0 accept, 1 reject, 2 undecidable.
+    value: ${{ steps.judge.outputs.exit-code }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install ommascore
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        OMMASCORE_VERSION: ${{ inputs.version }}
+      run: '"$GITHUB_ACTION_PATH/scripts/action/install.sh"'
+    - name: Judge the records
+      id: judge
+      shell: bash
+      env:
+        RECORDS: ${{ inputs.records }}
+        BASELINE: ${{ inputs.baseline }}
+        POLICY: ${{ inputs.policy }}
+        POLICY_FILE: ${{ inputs.policy-file }}
+        BY: ${{ inputs.by }}
+        TODAY: ${{ inputs.today }}
+      run: '"$GITHUB_ACTION_PATH/scripts/action/judge.sh"'
