@@ -3,4 +3,4 @@ kind: component
 name: "T0 commit"
 tags: [tier]
 lane: Commit
-description: "prek pre-commit hooks on the staged files: file checks, shellcheck, markdownlint, ruff, gitleaks, needs, backlog, cargo fmt and clippy. Remote hook repos are pinned by commit SHA. Needs no network after repos-prepare. Blocks the commit."
+description: "prek pre-commit hooks on the staged files: file checks, uv-lock, shellcheck, markdownlint, justfile format and vocabulary, ruff, gitleaks, needs, backlog, docs page and site, dev-flow (tierline check), cargo fmt and clippy. Remote hook repos are pinned by commit SHA. Needs no network after repos-prepare. Blocks the commit."
