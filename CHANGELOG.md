@@ -17,6 +17,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   reports nothing is `error` or `unknown`, never a pass.
 - [`docs/spec.md`](docs/spec.md): the specification in no programming language (record, health, coverage, policies,
   suppressions, report), tied to the schema, the built-in policies and the golden cases by tests.
+- A docs page (`docs/site/`, not published yet): paste records and see the verdict, health and coverage; it computes in
+  the browser and is tested against every golden case.
 
 ### Changed
 

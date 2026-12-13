@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="canonical" href="https://docs.evocaslab.com/ommascore/">
+    <link rel="stylesheet" href="style.css">
+    <title>OmmaScore: try it</title>
+  </head>
+  <body>
+    <main>
+      <h1>OmmaScore</h1>
+      <p>OmmaScore is a checking score: an open standard for quality assurance. Tools write one record per check; the
+        records give a health number, a coverage and an accept or reject verdict.</p>
+      <p><a href="https://github.com/evocaslab/ommascore/blob/main/docs/spec.md">Specification</a> |
+        <a href="https://github.com/evocaslab/ommascore">Source and command line</a></p>
+
+      <h2>Try it</h2>
+      <p>Edit the records and watch the answer. Everything runs in this page; nothing is sent anywhere.</p>
+      <div class="row" id="examples" role="group" aria-label="Examples"></div>
+      <label for="records">Records, one <code>check-result/1</code> per line</label>
+      <textarea id="records" rows="14" spellcheck="false" wrap="off"></textarea>
+      <div class="row">
+        <label>Policy
+          <select id="policy">
+            <option value="strict@1">strict@1 (default)</option>
+            <option value="standard@1">standard@1</option>
+          </select>
+        </label>
+        <label>Today <input id="today" type="text" size="10" inputmode="numeric" placeholder="YYYY-MM-DD"></label>
+      </div>
+      <p id="error" role="alert"></p>
+
+      <section id="result" aria-labelledby="result-title">
+        <h2 id="result-title">Answer</h2>
+        <div class="numbers" aria-live="polite">
+          <div>Verdict <strong id="verdict"></strong><span id="looser"></span></div>
+          <div>Health <strong id="health"></strong><span id="health-note"></span></div>
+          <div>Coverage <strong id="coverage"></strong></div>
+        </div>
+        <h3>Rules</h3>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Rule</th>
+                <th scope="col">Result</th>
+                <th scope="col">Numbers</th>
+              </tr>
+            </thead>
+            <tbody id="rules"></tbody>
+          </table>
+        </div>
+        <details>
+          <summary>The whole <code>verdict-report/1</code></summary>
+          <pre id="report" tabindex="0"></pre>
+        </details>
+      </section>
+      <noscript><p>This page needs JavaScript. The specification and the command line work without it.</p></noscript>
+
+      <h2>The record</h2>
+      <p>One JSON object per check, one per line. These three lines give health 76 and, under
+        <code>strict@1</code>, the verdict reject. Schema:
+        <a href="https://github.com/evocaslab/ommascore/blob/main/schema/check-result-1.schema.json">check-result-1</a>.</p>
+      <pre id="example">{"subject":"repo:demo","check":"tests","outcome":"pass","weight":80,"confidence":100}
+{"subject":"repo:demo","check":"lint","outcome":"pass","weight":50,"confidence":100}
+{"subject":"repo:demo","check":"readme","outcome":"fail","weight":40,"confidence":100}</pre>
+
+      <h2>Policies</h2>
+      <p>A verdict is always read with a named, versioned policy. All of a policy's rules must hold.</p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Policy</th>
+              <th scope="col">No fail at weight</th>
+              <th scope="col">Health at least</th>
+              <th scope="col">Coverage at least</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">strict@1 (default)</th><td>40 or more</td><td>90</td><td>80 %</td></tr>
+            <tr>
+              <th scope="row">standard@1 (looser)</th>
+              <td>90 or more, confidence 70 or more</td>
+              <td>50</td>
+              <td>50 %</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Badge</h2>
+      <p>A project that uses the record format or the verdict rules may show it:</p>
+      <pre tabindex="0">[![uses OmmaScore](https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg)](https://github.com/evocaslab/ommascore)</pre>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

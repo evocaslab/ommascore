@@ -146,6 +146,13 @@ repos:
         files:
           ^(justfile|just/.*|\.repo-template\.yaml|scripts/(claude|git|docs|setup|release)/.*)$
         pass_filenames: false
+    -   id: docs-page
+        # The docs page (docs/site/) computes verdicts in the browser: it must answer every golden case like the crate.
+        name: docs page golden cases
+        entry: node --test docs/site-test/golden.test.mjs
+        language: system
+        files: ^(docs/(site|site-test)/|docs/package\.json$|golden/|crates/core/policies/)
+        pass_filenames: false
     -   id: basedpyright
         # Static type checker for Python.
         name: basedpyright

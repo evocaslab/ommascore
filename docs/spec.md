@@ -37,8 +37,9 @@ ignored. The machine-readable form of this section is
 | `suppression` | no | a decision to look away, see [Suppressions](#suppressions) |
 
 An optional field may be left out or be `null`. An unknown key is refused, in the record, in `part` and in
-`suppression`. A key written twice is refused. `severity` is the old name of `weight`: a reader accepts it instead of
-`weight` (never beside it) for one minor release, and a writer writes `weight`.
+`suppression`. A producer never writes a key twice; a reader may refuse one that is (the Rust crate does).
+`severity` is the old name of `weight`: a reader accepts it instead of `weight` (never beside it) for one minor
+release, and a writer writes `weight`.
 
 | `outcome` | Meaning | In health | In coverage |
 | --- | --- | --- | --- |

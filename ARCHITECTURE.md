@@ -14,12 +14,13 @@ flowchart LR
     scanner["Scanner or checker [service]"] -->|"calls [Rust crate]"| core["ommascore-core [library]"]
     cli["ommascore CLI [binary]"] -->|"calls [Rust crate]"| core
     user(["User [person]"]) -->|"runs [CLI]"| cli
+    user -->|"tries records on [browser]"| page["Docs page [static files]"]
     log["SARIF log [file]"] -->|"is read by [file or stdin]"| sarif["ommascore-sarif [binary]"]
     sarif -->|"builds records with [Rust crate]"| core
     classDef person fill:#F2E6ED,stroke:#A8558A,stroke-width:2px,color:#1B1F24
     classDef service fill:#D9EAF3,stroke:#0072B2,stroke-width:2px,color:#1B1F24
     class user person
-    class scanner,core,cli,sarif,log service
+    class scanner,core,cli,sarif,log,page service
 ```
 
 ## Containers
@@ -31,6 +32,7 @@ flowchart LR
 | `crates/sarif` (`ommascore-sarif`) | the converter: a SARIF 2.1.0 log in, `check-result/1` JSON lines out; does not judge |
 | `crates/core/policies/*.toml` | the built-in policies, compiled into the core crate |
 | `golden/`, `schema/` | the contract: golden cases and the committed JSON Schema |
+| `docs/site/` | the docs page: static files with their own JavaScript verdict (`ommascore.js`), held to the golden cases by `docs/site-test/`; not published |
 
 ## Codemap
 
