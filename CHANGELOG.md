@@ -5,8 +5,13 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
 ### Added
 
+- A GitHub Action (`uses: evocaslab/ommascore@<sha>`) that judges a records file, or diffs it against a baseline,
+  and fails the job on reject or undecidable; releases carry attested binaries for Linux (x64, arm64), macOS (arm64)
+  and Windows (x64), so CI needs no Rust toolchain.
 - `ommascore diff OLD NEW` compares two runs: new failures and warnings, fixed, unverified and newly unchecked records,
   health and coverage of both, and a "nothing new" verdict (exit 0, 1 or 2), so known debt does not block a pipeline.
   `--json` prints `diff-report/1` (`ommascore schema diff`); golden cases in `golden/diff/`.

@@ -100,7 +100,7 @@ Otherwise the record counts as its outcome, and a bad one fails the `suppression
 By git tag:
 
 ```toml
-ommascore-core = { git = "https://github.com/evocaslab/ommascore", tag = "v0.1.1" }
+ommascore-core = { git = "https://github.com/evocaslab/ommascore", tag = "v0.3.0" }
 ```
 
 The command:
@@ -108,6 +108,25 @@ The command:
 ```bash
 cargo install --locked --git https://github.com/evocaslab/ommascore ommascore
 ```
+
+## In CI
+
+The [action](action.yml) downloads the release binary (Linux x64 and arm64, macOS arm64, Windows x64), checks its
+build provenance and judges a records file; no Rust toolchain. The job fails on reject and on undecidable:
+
+```yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ./my-checker > results.jsonl
+      - uses: evocaslab/ommascore@<full commit SHA> # v0.3.0
+        with:
+          records: results.jsonl
+          # baseline: baseline.jsonl  # then only what is new rejects
+```
+
+Other inputs: `policy`, `policy-file`, `by`, `today`, `version`. Outputs: `verdict` (`accept`, `reject`,
+`undecidable`) and `exit-code`. The line also goes to the job summary, and `ommascore` and `ommascore-sarif` stay on
+`PATH` for later steps.
 
 ## Use with AI agents
 
@@ -150,10 +169,10 @@ just docs-site   # rewrite the docs site after a change to its sources, this REA
 just docs-site-diagrams  # redraw its diagram after a change in docs/architecture/score/ (needs evocaslab-atlas)
 just docs-site-check     # the site is current and axe finds no WCAG 2.2 AA fault (Node, Chrome or Chromium)
 just release-check   # on a clean main: the tag equals the `version` in Cargo.toml
-just release 0.2.0   # tag v0.2.0 locally (maintainer's step); add `push` to push main and the tag
+just release 0.3.0   # tag v0.3.0 locally (maintainer's step); add `push` to push main and the tag
 ```
 
-`just release` needs a clean `main`, that version in `Cargo.toml`, a `## [0.2.0]` section in `CHANGELOG.md` and a gate
+`just release` needs a clean `main`, that version in `Cargo.toml`, a `## [0.3.0]` section in `CHANGELOG.md` and a gate
 pass for the tree (`just q-check`). With `push` it also pushes the tag.
 
 In a new worktree, run the maintainer's `repos-prepare <worktree path>` before the first commit, where you have it:
@@ -163,7 +182,7 @@ network. Hook revisions are updated by hand (`just setup-upgrade`), never by a c
 Workflows, all on GitHub-hosted runners with actions pinned by commit SHA: `ci` runs `just q-check` on pushes to `main`
 and on pull requests; `dev-flow` checks the development-flow rules (`tierline check`) on the same events; `scan` runs the ommascan static scan on pushes to `main` and on pull requests (it skips with a
 notice while the hosted runner has no ommascan); `nightly` runs `just q-check` on `main` every night at 01:17 UTC (`gh workflow run nightly.yml` starts it by
-hand); `release` turns a pushed `vX.Y.Z` tag into a GitHub release and, once the maintainer has set up trusted
+hand); `release` turns a pushed `vX.Y.Z` tag into a GitHub release with the attested binaries the action downloads and, once the maintainer has set up trusted
 publishing, uploads the crates to crates.io.
 
 Security reports: [SECURITY.md](SECURITY.md).
