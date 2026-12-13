@@ -1,13 +1,14 @@
 //! The golden cases in `golden/` (the contract every binding must reproduce) and the committed JSON Schema.
 //!
-//! `UPDATE_SCHEMA=1 cargo test -p ommascore-core --test golden` rewrites `schema/check-result-1.schema.json`
-//! (the `just q-schema` recipe); without it the test fails when the file is stale.
+//! `UPDATE_SCHEMA=1 cargo test -p ommascore-core --test golden` rewrites the two files in `schema/`
+//! (the `just q-schema` recipe); without it the test fails when a file is stale.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use ommascore_core::{
-    CheckResult, Health, Policy, Verdict, aggregate, check_result_schema, is_calendar_date, verdict,
+    CheckResult, Health, Policy, Verdict, aggregate, check_result_schema, is_calendar_date, report,
+    verdict, verdict_report_schema,
 };
 use serde::Deserialize;
 
@@ -264,15 +265,81 @@ fn the_schema_rejects_what_the_record_type_rejects() {
 
 #[test]
 fn the_committed_schema_is_current() {
-    let path = root().join("schema/check-result-1.schema.json");
-    let mut want = serde_json::to_string_pretty(&check_result_schema()).unwrap();
-    want.push('\n');
-    if std::env::var_os("UPDATE_SCHEMA").is_some() {
-        fs::write(&path, &want).unwrap();
+    for (file, schema) in [
+        ("schema/check-result-1.schema.json", check_result_schema()),
+        (
+            "schema/verdict-report-1.schema.json",
+            verdict_report_schema(),
+        ),
+    ] {
+        let path = root().join(file);
+        let mut want = serde_json::to_string_pretty(&schema).unwrap();
+        want.push('\n');
+        if std::env::var_os("UPDATE_SCHEMA").is_some() {
+            fs::write(&path, &want).unwrap();
+        }
+        let have = fs::read_to_string(&path).unwrap_or_default();
+        assert_eq!(have, want, "{file} is stale: run `just q-schema`");
     }
-    let have = fs::read_to_string(&path).unwrap_or_default();
-    assert_eq!(
-        have, want,
-        "schema/check-result-1.schema.json is stale: run `just q-schema`"
-    );
+}
+
+/// One report case in `golden/report/`: the input and the whole expected `verdict-report/1`.
+#[derive(Deserialize)]
+struct ReportCase {
+    name: String,
+    policy: String,
+    today: String,
+    results: Vec<serde_json::Value>,
+    report: serde_json::Value,
+}
+
+#[test]
+fn every_report_case_gives_exactly_the_expected_report() {
+    let validator = jsonschema::validator_for(&verdict_report_schema()).unwrap();
+    let mut seen = 0;
+    for entry in fs::read_dir(root().join("golden/report")).unwrap() {
+        let path = entry.unwrap().path();
+        let case: ReportCase = serde_json::from_str(&fs::read_to_string(&path).unwrap())
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let ctx = format!("{} ({})", path.display(), case.name);
+        let results: Vec<CheckResult> = case.results.iter().map(|r| read(r).unwrap()).collect();
+        let policy = Policy::builtin(&case.policy).unwrap();
+        let got = serde_json::to_value(report(&results, &policy, &case.today).unwrap()).unwrap();
+        assert_eq!(got, case.report, "{ctx}");
+        assert!(validator.is_valid(&case.report), "schema: {ctx}");
+        seen += 1;
+    }
+    assert!(seen >= 3, "the report cases shrank to {seen}");
+}
+
+#[test]
+fn every_judged_golden_case_has_a_report_that_agrees_and_matches_the_schema() {
+    let validator = jsonschema::validator_for(&verdict_report_schema()).unwrap();
+    for (file, case) in cases().unwrap() {
+        let Expect::Judged {
+            accept,
+            ref failed_rules,
+            ..
+        } = case.expect
+        else {
+            continue;
+        };
+        let results: Vec<CheckResult> = case.results.iter().map(|r| read(r).unwrap()).collect();
+        let policy = Policy::builtin(&case.policy).unwrap();
+        let r = report(&results, &policy, &case.today).unwrap();
+        assert_eq!(r.exit_code() == 0, accept, "{file}");
+        let failed: Vec<&str> = r.failed.iter().map(|f| f.rule).collect();
+        assert_eq!(failed, *failed_rules, "{file}");
+        for f in &r.failed {
+            assert!(
+                !f.records.is_empty()
+                    || results.is_empty()
+                    || (f.rule == "min_coverage" && r.coverage.is_none()),
+                "{file}: {} names no record",
+                f.rule
+            );
+        }
+        let value = serde_json::to_value(&r).unwrap();
+        assert!(validator.is_valid(&value), "schema: {file}: {value}");
+    }
 }

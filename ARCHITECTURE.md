@@ -25,8 +25,8 @@ flowchart LR
 | Container | What |
 | --- | --- |
 | `crates/core` (`ommascore-core`) | the library: pure domain, no IO, no clock, no async |
-| `crates/app` (`ommascore`) | the CLI: reads JSON lines, prints one verdict line, exit 0, 1 or 2 |
-| `policies/*.toml` | the built-in policies, compiled into the core crate |
+| `crates/app` (`ommascore`) | the CLI: reads JSON lines, prints a verdict line or report (`--json`), exit 0, 1 or 2 |
+| `crates/core/policies/*.toml` | the built-in policies, compiled into the core crate |
 | `golden/`, `schema/` | the contract: golden cases and the committed JSON Schema |
 
 ## Codemap
@@ -35,8 +35,9 @@ flowchart LR
 - `crates/core/src/health.rs`: `aggregate()`, health, coverage, critical-cap, the one-subject check.
 - `crates/core/src/date.rs`: strict `YYYY-MM-DD` and the day count behind the suppression cap.
 - `crates/core/src/verdict.rs`: `Policy` (parse, built-ins, hash), `verdict()`, the one-line report.
+- `crates/core/src/report.rs`: `report()`, the verdict as data (`verdict-report/1`) with the records behind it.
 - `crates/core/src/bands.rs`: score levels, severity aliases (`data/severity-aliases.toml`).
-- `crates/core/tests/golden.rs`: runs `golden/*.json` and checks the schema file is current.
+- `crates/core/tests/golden.rs`: runs `golden/**/*.json` and checks the schema files are current.
 
 ## Invariants
 

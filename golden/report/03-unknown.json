@@ -1,0 +1,94 @@
+{
+  "name": "one unknown: no health, coverage 0, so min_coverage and unknown_health reject",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    {
+      "subject": "repo",
+      "check": "audit",
+      "outcome": "unknown",
+      "weight": 70,
+      "confidence": 100,
+      "evidence": "no network"
+    }
+  ],
+  "report": {
+    "schema": "verdict-report/1",
+    "verdict": "reject",
+    "subject": "repo",
+    "today": "2026-12-06",
+    "policy": {
+      "name": "strict",
+      "version": 1,
+      "hash": "fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5",
+      "looser_than_default": false
+    },
+    "health": null,
+    "health_uncapped": null,
+    "coverage": 0,
+    "partial": true,
+    "cap": null,
+    "rules": [
+      {
+        "rule": "no_fail_at",
+        "ok": true,
+        "detail": "0 active fail at weight >= 40 and confidence >= 0"
+      },
+      {
+        "rule": "min_health",
+        "ok": true,
+        "detail": "health unknown, see unknown_health"
+      },
+      {
+        "rule": "min_coverage",
+        "ok": false,
+        "detail": "coverage 0 % >= 80"
+      },
+      {
+        "rule": "required_members",
+        "ok": true,
+        "detail": "0 checker(s) did not run"
+      },
+      {
+        "rule": "suppressions",
+        "ok": true,
+        "detail": "0 valid, 0 expired or without a reason"
+      },
+      {
+        "rule": "unknown_health",
+        "ok": false,
+        "detail": "no counted result"
+      }
+    ],
+    "failed": [
+      {
+        "rule": "min_coverage",
+        "detail": "coverage 0 % >= 80",
+        "records": [
+          {
+            "subject": "repo",
+            "check": "audit",
+            "outcome": "unknown",
+            "weight": 70,
+            "confidence": 100,
+            "evidence": "no network"
+          }
+        ]
+      },
+      {
+        "rule": "unknown_health",
+        "detail": "no counted result",
+        "records": [
+          {
+            "subject": "repo",
+            "check": "audit",
+            "outcome": "unknown",
+            "weight": 70,
+            "confidence": 100,
+            "evidence": "no network"
+          }
+        ]
+      }
+    ]
+  }
+}

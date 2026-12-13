@@ -5,7 +5,7 @@ OmmaScore is a checking score: an open standard for quality assurance.
 This repository is the standard as a Rust library: the `check-result/1` record and its JSON Schema, health 0-100 with
 coverage and the critical-cap rule, and accept/reject verdicts from named, versioned policies (`strict@1`,
 `standard@1`). Pure code, no IO, no clock (`today` is an argument). The golden cases in `golden/` are the contract
-every binding (Rust, Python, Vue) must reproduce.
+every implementation must reproduce; the Rust crate is the only one today, Python and Vue bindings are planned.
 
 Crates: `crates/core` (`ommascore-core`, the library) and `crates/app` (`ommascore`, a small CLI).
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
@@ -15,6 +15,7 @@ Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md)
 ```bash
 echo '{"subject":"r","check":"c","outcome":"fail","weight":80,"confidence":100}' | cargo run -q -p ommascore -- verdict
 cargo run -q -p ommascore -- schema     # JSON Schema of one record
+cargo run -q -p ommascore -- schema verdict  # JSON Schema of the report `verdict --json` prints
 cargo run -q -p ommascore -- --version  # ommascore X.Y.Z (commit[-dirty])
 ```
 
@@ -23,6 +24,19 @@ All records must have the same `subject`: health is one number per subject, so a
 pooled; group by subject before calling. `--today`, `suppression.added` and `suppression.until` must be real
 `YYYY-MM-DD` dates, else the exit code is 2. A policy file with any looser `[accept]` or `[score]` setting than
 `strict@1` is marked "looser than default".
+
+## Machine-readable output
+
+`verdict --json` prints one JSON object (`verdict-report/1`) instead of the line, with the same exit code:
+
+```bash
+echo '{"subject":"r","check":"c","outcome":"fail","weight":80,"confidence":100}' | cargo run -q -p ommascore -- verdict --json
+```
+
+It holds `verdict` (`accept` or `reject`), `subject`, `today`, the `policy` (name, version, SHA-256, looser than
+default), `health`, `health_uncapped`, `coverage`, `partial`, `cap`, every rule in `rules`, and in `failed` each rule
+that did not hold with the records behind it. Unknown health or coverage is `null`, never 0 or 100. Nothing is printed
+when it cannot decide (exit 2). Schema: [schema/verdict-report-1.schema.json](schema/verdict-report-1.schema.json).
 
 ## Suppressions
 
@@ -62,8 +76,8 @@ npx skills add evocaslab/ommascore
 Or copy the folder `skills/ommascore/` into your agent's skills folder (Claude Code: `.claude/skills/`).
 
 The machine-readable contract is the record schema ([schema/check-result-1.schema.json](schema/check-result-1.schema.json),
-also `ommascore schema`) and the exit codes of `verdict`: 0 accept, 1 reject, 2 undecidable. `verdict` prints one line
-of text; there is no `--json` output yet.
+also `ommascore schema`), the [report schema](schema/verdict-report-1.schema.json) of `verdict --json`, and the exit
+codes of `verdict`: 0 accept, 1 reject, 2 undecidable.
 
 ## Badge
 
@@ -84,7 +98,7 @@ A project that uses the record format, the severity bands or the verdict rules m
 
 ```bash
 just q-fast      # edit loop: fmt, clippy, ruff, ty on changed files
-just q-schema    # rewrite schema/check-result-1.schema.json after a record change
+just q-schema    # rewrite the two files in schema/ after a record or report change
 just q-check     # full gate: fmt, clippy -D warnings, doc, nextest + doc tests, cargo-deny, script checks
 just q-clippy    # clippy only; q-test runs the tests, q-deny the supply-chain check (network)
 just release-check   # on a clean main: the tag equals the `version` in Cargo.toml

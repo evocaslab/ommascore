@@ -3,6 +3,19 @@
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- `ommascore verdict --json` prints a `verdict-report/1` object (verdict, policy, health, coverage, every rule, and each
+  failed rule with the records behind it); `ommascore schema verdict` prints its schema
+  (`schema/verdict-report-1.schema.json`); golden cases in `golden/report/`.
+- `ommascore --help`, `verdict --help` and `schema --help` print the usage and exit 0.
+
+### Changed
+
+- The built-in policy files moved to `crates/core/policies/`, inside the crate that compiles them in.
+
 ## [0.1.1] - 2026-12-09
 
 First public tag. `0.1.0` was tagged before publication and is not part of this repository.
