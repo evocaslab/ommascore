@@ -36,6 +36,62 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes
 
+  # The archives `action.yml` downloads (scripts/action/install.sh), each with a build provenance attestation.
+  binaries:
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, target: x86_64-unknown-linux-musl }
+          - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { runner: macos-15, target: aarch64-apple-darwin }
+          - { runner: windows-2025, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: write # upload the archive to the release
+      id-token: write # sign the attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          rustup target add "$TARGET"
+          cargo build --release --locked --target "$TARGET" -p ommascore -p ommascore-sarif
+      - name: Pack
+        id: pack
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir dist
+          for name in ommascore ommascore-sarif; do
+            exe="target/$TARGET/release/$name"
+            [[ -f "$exe.exe" ]] && exe="$exe.exe"
+            cp "$exe" dist/
+          done
+          cp LICENSE-APACHE LICENSE-MIT dist/
+          archive="ommascore-$TAG-$TARGET.tar.gz"
+          tar -czf "$archive" -C dist .
+          echo "archive=$archive" >>"$GITHUB_OUTPUT"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ steps.pack.outputs.archive }}
+      - name: Upload to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          ARCHIVE: ${{ steps.pack.outputs.archive }}
+        run: gh release upload "$TAG" "$ARCHIVE" --repo "$GITHUB_REPOSITORY"
+
   publish:
     needs: release
     if: vars.CRATES_IO_PUBLISH == 'true'
