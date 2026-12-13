@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample.py"
+                },
+                "region": {
+                  "endColumn": 14,
+                  "endLine": 6,
+                  "startColumn": 5,
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Starting a process with a shell, possible injection detected"
+          },
+          "ruleId": "S605"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "sample.py"
+                },
+                "region": {
+                  "endColumn": 30,
+                  "endLine": 7,
+                  "startColumn": 13,
+                  "startLine": 7
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Use of possibly insecure function; consider using `ast.literal_eval`"
+          },
+          "ruleId": "S307"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://github.com/astral-sh/ruff",
+          "name": "ruff",
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "enabled": false,
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "## What it does\nChecks for uses of the builtin `eval()` function.\n\n## Why is this bad?\nThe `eval()` function is insecure as it enables arbitrary code execution.\n\nIf you need to evaluate an expression from a string, consider using\n`ast.literal_eval()` instead, which will raise an exception if the\nexpression is not a valid Python literal.\n\nIn [preview], this rule will also flag references to `eval`.\n\n## Example\n```python\nx = eval(input(\"Enter a number: \"))\n```\n\nUse instead:\n```python\nfrom ast import literal_eval\n\nx = literal_eval(input(\"Enter a number: \"))\n```\n\n## References\n- [Python documentation: `eval`](https://docs.python.org/3/library/functions.html#eval)\n- [Python documentation: `literal_eval`](https://docs.python.org/3/library/ast.html#ast.literal_eval)\n- [_Eval really is dangerous_ by Ned Batchelder](https://nedbatchelder.com/blog/201206/eval_really_is_dangerous.html)\n\n[preview]: https://docs.astral.sh/ruff/preview/\n"
+              },
+              "help": {
+                "text": "Use of possibly insecure function; consider using `ast.literal_eval`"
+              },
+              "helpUri": "https://docs.astral.sh/ruff/rules/suspicious-eval-usage",
+              "id": "S307",
+              "properties": {
+                "id": "S307",
+                "kind": "flake8-bandit",
+                "name": "suspicious-eval-usage",
+                "problem.severity": "error"
+              },
+              "shortDescription": {
+                "text": "Use of possibly insecure function; consider using `ast.literal_eval`"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "enabled": false,
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "## What it does\nChecks for calls that start a process with a shell, providing guidance on\nwhether the usage is safe or not.\n\n## Why is this bad?\nStarting a process with a shell can introduce security risks, such as\ncode injection vulnerabilities. It's important to be aware of whether the\nusage of the shell is safe or not.\n\nThis rule triggers on functions like `os.system`, `popen`, etc., which\nstart processes with a shell. It evaluates whether the provided command\nis a literal string or an expression. If the command is a literal string,\nit's considered safe. If the command is an expression, it's considered\n(potentially) unsafe.\n\n## Example\n```python\nimport os\n\n# Safe usage (literal string)\ncommand = \"ls -l\"\nos.system(command)\n\n# Potentially unsafe usage (expression)\ncmd = get_user_input()\nos.system(cmd)\n```\n\n## Note\nThe `subprocess` module provides more powerful facilities for spawning new\nprocesses and retrieving their results, and using that module is preferable\nto using `os.system` or similar functions. Consider replacing such usages\nwith `subprocess.call` or related functions.\n\n## References\n- [Python documentation: `subprocess`](https://docs.python.org/3/library/subprocess.html)\n"
+              },
+              "help": {
+                "text": "Starting a process with a shell: seems safe, but may be changed in the future; consider rewriting without `shell`"
+              },
+              "helpUri": "https://docs.astral.sh/ruff/rules/start-process-with-a-shell",
+              "id": "S605",
+              "properties": {
+                "id": "S605",
+                "kind": "flake8-bandit",
+                "name": "start-process-with-a-shell",
+                "problem.severity": "error"
+              },
+              "shortDescription": {
+                "text": "Starting a process with a shell: seems safe, but may be changed in the future; consider rewriting without `shell`"
+              }
+            }
+          ],
+          "version": "0.17.6"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

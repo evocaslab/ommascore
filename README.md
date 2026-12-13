@@ -7,7 +7,8 @@ coverage and the critical-cap rule, and accept/reject verdicts from named, versi
 `standard@1`). Pure code, no IO, no clock (`today` is an argument). The golden cases in `golden/` are the contract
 every implementation must reproduce; the Rust crate is the only one today, Python and Vue bindings are planned.
 
-Crates: `crates/core` (`ommascore-core`, the library) and `crates/app` (`ommascore`, a small CLI).
+Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`, a small CLI) and
+[`crates/sarif`](crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records).
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
 
 ## Quick start
@@ -37,6 +38,17 @@ It holds `verdict` (`accept` or `reject`), `subject`, `today`, the `policy` (nam
 default), `health`, `health_uncapped`, `coverage`, `partial`, `cap`, every rule in `rules`, and in `failed` each rule
 that did not hold with the records behind it. Unknown health or coverage is `null`, never 0 or 100. Nothing is printed
 when it cannot decide (exit 2). Schema: [schema/verdict-report-1.schema.json](schema/verdict-report-1.schema.json).
+
+## Import from SARIF
+
+Most code scanners write SARIF. `ommascore-sarif` turns such a log into records; a run that did not finish or found
+nothing is never read as a pass:
+
+```bash
+cargo run -q -p ommascore-sarif -- --subject r crates/sarif/tests/fixtures/ruff.sarif | cargo run -q -p ommascore -- verdict
+```
+
+The mapping and the options: [crates/sarif/README.md](crates/sarif/README.md).
 
 ## Suppressions
 

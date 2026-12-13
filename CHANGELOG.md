@@ -11,6 +11,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   failed rule with the records behind it); `ommascore schema verdict` prints its schema
   (`schema/verdict-report-1.schema.json`); golden cases in `golden/report/`.
 - `ommascore --help`, `verdict --help` and `schema --help` print the usage and exit 0.
+- `ommascore-sarif` (new crate): turns a SARIF 2.1.0 log into `check-result/1` records; a run that did not finish or
+  reports nothing is `error` or `unknown`, never a pass.
 
 ### Changed
 
