@@ -267,6 +267,17 @@ td {
   text-align: left;
 }
 
+@media (max-width: 40rem) {
+  table {
+    font-size: 0.875rem;
+  }
+
+  th,
+  td {
+    padding-inline: 0.3rem;
+  }
+}
+
 pre {
   overflow-x: auto;
   white-space: pre-wrap;

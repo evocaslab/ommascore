@@ -205,12 +205,11 @@ def link(target: str, source: str) -> str:
 
 
 def figure(diagram: Diagram) -> str:
-    wide = f"diagrams/{diagram.name}.svg"
+    # The page column is narrower than the wide drawing, which would shrink its text, so the page shows the tall one.
     return (
-        '<figure class="diagram"><picture>'
-        f'<source media="(max-width: 40rem)" srcset="diagrams/{diagram.name}-tall.svg">'
-        f'<img src="{wide}" alt="{diagram.alt}"></picture>'
-        f'<figcaption>{diagram.caption} <a href="{wide}">Open the diagram alone</a>.</figcaption></figure>\n'
+        f'<figure class="diagram"><img src="diagrams/{diagram.name}-tall.svg" alt="{diagram.alt}">'
+        f'<figcaption>{diagram.caption} <a href="diagrams/{diagram.name}.svg">Open the wide diagram</a>.'
+        "</figcaption></figure>\n"
     )
 
 
