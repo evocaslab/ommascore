@@ -14,6 +14,7 @@ each. Status: `built` (every line names a test that exists), `partial`, `planned
 | US-3 | accept a known finding for a limited time | checker user | built |
 | US-4 | choose or write the rules and see what decided | checker user | built |
 | US-5 | write records another tool can read | checker author | built |
+| US-6 | block only what is new, and see where the health is low | pipeline author | built |
 
 ## US-1: gate a pipeline on one verdict
 
@@ -117,6 +118,28 @@ accept:
     test: the_committed_schema_and_the_record_type_agree_on_every_golden_record
   - gwt: Given the golden cases, when they are judged, then health and verdict are the expected ones.
     test: every_golden_case_gives_the_expected_health_and_verdict
+proof:
+  cmd: cargo test --locked
+```
+
+## US-6: block only what is new, and see where the health is low
+
+```yaml
+schema: 1
+id: US-6
+actor: pipeline author
+goal: block only what is new, and see where the health is low
+why: so that known debt does not stop a pipeline and new debt does
+status: built
+accept:
+  - gwt: Given an old run with a known fail, when `diff` compares a new run with the same fail, then it exits 0.
+    test: cli_diff_accepts_known_debt
+  - gwt: Given a new fail, when `diff` compares the runs, then it exits 1 and names it.
+    test: cli_diff_rejects_a_new_failure
+  - gwt: Given records with parts, when `verdict --by part` runs, then it prints the health of each part.
+    test: cli_prints_the_health_of_each_part
+  - gwt: Given two subjects, when `verdict --by subject` runs, then each gets its own verdict.
+    test: cli_judges_each_subject_on_its_own
 proof:
   cmd: cargo test --locked
 ```

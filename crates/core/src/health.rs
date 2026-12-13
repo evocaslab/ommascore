@@ -14,7 +14,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::record::{CheckResult, Outcome};
+use crate::record::{CheckResult, Outcome, PartKind};
 
 /// How health is computed: the `[score]` table of a policy.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -100,8 +100,75 @@ pub struct MixedSubjects {
     pub other: String,
 }
 
+/// The records of each subject, subjects in the order they first appear.
+#[must_use]
+pub fn by_subject(results: &[CheckResult]) -> Vec<Vec<CheckResult>> {
+    let mut groups: Vec<Vec<CheckResult>> = Vec::new();
+    for r in results {
+        match groups
+            .iter_mut()
+            .find(|g| g.first().is_some_and(|f| f.subject == r.subject))
+        {
+            Some(group) => group.push(r.clone()),
+            None => groups.push(vec![r.clone()]),
+        }
+    }
+    groups
+}
+
+/// The health of one part of a subject; `kind` and `id` are none for the records that name no part.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct PartHealth {
+    /// What kind of piece it is.
+    pub kind: Option<PartKind>,
+    /// The part's id.
+    pub id: Option<String>,
+    /// Health 0-100 after the cap; none means unknown, never green.
+    pub health: Option<u8>,
+    /// The share (percent) of the weight that was really checked; none when there was nothing to weigh.
+    pub coverage: Option<u8>,
+    /// Coverage is under 50 %.
+    pub partial: bool,
+}
+
+/// The kind, id and records of one part.
+type PartGroup<'a> = (Option<(PartKind, &'a str)>, Vec<CheckResult>);
+
+/// [`aggregate`] for each part (kind and id), parts in the order they first appear. `parent` rolls nothing up.
+///
+/// # Errors
+/// [`MixedSubjects`] when the records name more than one subject.
+pub fn by_part(
+    results: &[CheckResult],
+    params: &ScoreParams,
+    today: &str,
+) -> Result<Vec<PartHealth>, MixedSubjects> {
+    one_subject(results)?;
+    let mut groups: Vec<PartGroup<'_>> = Vec::new();
+    for r in results {
+        let key = r.part.as_ref().map(|p| (p.kind, p.id.as_str()));
+        match groups.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, group)) => group.push(r.clone()),
+            None => groups.push((key, vec![r.clone()])),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(key, group)| {
+            let h = aggregate(&group, params, today)?;
+            Ok(PartHealth {
+                kind: key.map(|(kind, _)| kind),
+                id: key.map(|(_, id)| id.to_owned()),
+                health: h.value,
+                coverage: h.coverage,
+                partial: h.partial,
+            })
+        })
+        .collect()
+}
+
 /// Refuse a set whose records name more than one subject (compared as written).
-fn one_subject(results: &[CheckResult]) -> Result<(), MixedSubjects> {
+pub(crate) fn one_subject(results: &[CheckResult]) -> Result<(), MixedSubjects> {
     let Some((first, rest)) = results.split_first() else {
         return Ok(());
     };

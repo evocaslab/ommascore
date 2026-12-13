@@ -7,8 +7,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ommascore_core::{
-    CheckResult, Health, Policy, Verdict, aggregate, check_result_schema, is_calendar_date, report,
-    verdict, verdict_report_schema,
+    CheckResult, Health, Policy, Verdict, aggregate, check_result_schema, diff, diff_report_schema,
+    is_calendar_date, report, verdict, verdict_report_schema,
 };
 use serde::Deserialize;
 
@@ -271,6 +271,7 @@ fn the_committed_schema_is_current() {
             "schema/verdict-report-1.schema.json",
             verdict_report_schema(),
         ),
+        ("schema/diff-report-1.schema.json", diff_report_schema()),
     ] {
         let path = root().join(file);
         let mut want = serde_json::to_string_pretty(&schema).unwrap();
@@ -342,4 +343,33 @@ fn every_judged_golden_case_has_a_report_that_agrees_and_matches_the_schema() {
         let value = serde_json::to_value(&r).unwrap();
         assert!(validator.is_valid(&value), "schema: {file}: {value}");
     }
+}
+
+/// One diff case in `golden/diff/`: the two runs and the whole expected `diff-report/1`.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DiffCase {
+    name: String,
+    policy: String,
+    today: String,
+    old: Vec<CheckResult>,
+    new: Vec<CheckResult>,
+    report: serde_json::Value,
+}
+
+#[test]
+fn every_diff_case_gives_exactly_the_expected_report() {
+    let validator = jsonschema::validator_for(&diff_report_schema()).unwrap();
+    let mut seen = 0;
+    for entry in fs::read_dir(root().join("golden/diff")).unwrap() {
+        let path = entry.unwrap().path();
+        let case: DiffCase = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        let ctx = format!("{} ({})", path.display(), case.name);
+        let policy = Policy::builtin(&case.policy).unwrap();
+        let got = diff(&case.old, &case.new, &policy, &case.today).unwrap();
+        assert_eq!(serde_json::to_value(got).unwrap(), case.report, "{ctx}");
+        assert!(validator.is_valid(&case.report), "schema: {ctx}");
+        seen += 1;
+    }
+    assert!(seen >= 3, "the diff cases shrank to {seen}");
 }

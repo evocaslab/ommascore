@@ -1,6 +1,7 @@
 //! `ommascore`: the command line of the `OmmaScore` standard. One result line, an exit code a CI step can use.
 
 mod cli;
+mod input;
 
 use std::io::{stderr, stdin, stdout};
 use std::process::ExitCode;

@@ -25,6 +25,11 @@ A case that must not be judged at all has `"expect": { "refused": "<text>" }` in
 `report/*.json` holds `{name, policy, today, results, report}`: `report` is the whole `verdict-report/1` object for those
 records, compared field by field, so it also fixes which records each failed rule names.
 
+## Diff cases
+
+`diff/*.json` holds `{name, policy, today, old, new, report}`: `report` is the whole `diff-report/1` object for the two
+runs, compared field by field.
+
 `crates/core/tests/golden.rs` runs every file and checks that `schema/check-result-1.schema.json` and the record type
 accept and refuse the same records, apart from the two differences below.
 
