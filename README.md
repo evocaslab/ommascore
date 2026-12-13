@@ -7,7 +7,8 @@ OmmaScore is a checking score: an open standard for quality assurance.
 This repository is the standard as a Rust library: the `check-result/1` record and its JSON Schema, health 0-100 with
 coverage and the critical-cap rule, and accept/reject verdicts from named, versioned policies (`strict@1`,
 `standard@1`). Pure code, no IO, no clock (`today` is an argument). The golden cases in `golden/` are the contract
-every implementation must reproduce; the Rust crate is the only one today, Python and Vue bindings are planned.
+every implementation must reproduce: the Rust crate and the [Python binding](#use-from-python) today, Vue bindings
+are planned.
 
 Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`, a small CLI) and
 [`crates/sarif`](crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records).
@@ -108,6 +109,25 @@ The command:
 ```bash
 cargo install --locked --git https://github.com/evocaslab/ommascore ommascore
 ```
+
+## Use from Python
+
+[`bindings/python/ommascore.py`](bindings/python/ommascore.py) is the standard in one file: standard library only,
+Python 3.14+, no compiled code. Copy it into your checker (vendor it) and keep the licence note in its docstring. It
+gives the numbers, the report and the refusals of the Rust crate; the tests compare the two.
+
+```python
+from ommascore import OmmaScoreError, Outcome, Policy, Record, report
+
+record = Record(subject="repo", check="readme", outcome=Outcome.FAIL, weight=80, confidence=100)
+print(record.to_json_line())  # validated; the input of `ommascore verdict`
+result = report([record], Policy.builtin(), today="2026-12-06")  # strict@1; a `verdict-report/1` dict
+print(result["verdict"], result["health"])  # reject 0
+```
+
+Read records with `parse_records(text)`, get a `Verdict` with `verdict(records, policy, today)` (`str()` is the line
+the command prints) and read a policy file with `Policy.parse(path.read_bytes().decode())`. Everything it cannot
+decide raises `OmmaScoreError`. It refuses a few inputs that the Rust types also read; its docstring lists them.
 
 ## Use with AI agents
 

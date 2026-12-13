@@ -1,0 +1,898 @@
+"""OmmaScore in pure Python: `check-result/1` records, health, policies, verdict and `verdict-report/1`.
+
+One file, standard library only, Python 3.14+. Copy it (vendor it) into the checker that needs it.
+Source: https://github.com/evocaslab/ommascore (`bindings/python/ommascore.py`); the Rust crate `ommascore-core` is the
+reference and the tests there compare the two. Licence: MIT OR Apache-2.0, at your option
+(SPDX-License-Identifier: MIT OR Apache-2.0).
+
+No IO and no clock: `today` (`YYYY-MM-DD`) is an argument. Everything refused raises `OmmaScoreError` (the
+"undecidable" of the specification, exit code 2 in a command).
+
+Where it refuses what the Rust crate reads (it fails closed, it never gives another number):
+
+- a record, `part`, `suppression` or policy table written as an array of its fields in order;
+- an enum value written as an object (`"outcome": {"pass": null}`) instead of a text;
+- a policy file that needs TOML 1.1 (for example a multi-line inline table): `tomllib` reads TOML 1.0;
+- in `aggregate`, `verdict` and `report`, a `today` that is not a calendar date (the Rust command refuses it too).
+"""
+
+import hashlib
+import json
+import math
+import re
+import tomllib
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import Final, TypeIs, override
+
+SCHEMA_ID: Final = "check-result/1"
+REPORT_SCHEMA_ID: Final = "verdict-report/1"
+DEFAULT_POLICY: Final = "strict@1"
+MAX_SCORE: Final = 100
+MAX_SUPPRESSION_DAYS: Final = 90
+
+# The built-in policy files, byte for byte as in `crates/core/policies/`: the report carries their SHA-256.
+STRICT_TOML: Final = """\
+# strict@1: the default when no policy is named (the strictest policy is the default).
+name = "strict"
+version = 1
+
+[score]                       # how health is computed (same in every built-in policy)
+warn_credit = 0.5
+confidence_weighting = true
+critical_cap = { health_max = 49, min_severity = 90, min_confidence = 70 }
+
+[accept]                      # every rule must hold for accept
+no_fail_at = { min_severity = 40, min_confidence = 0 }    # no active fail from medium up, however sure
+min_health = 90               # the "good" band
+min_coverage = 80             # percent of the weight that was really checked
+required_members = "all-ran"  # a checker that did not run (error) rejects: fail closed
+suppressions = "unexpired"    # an expired or reasonless suppression counts as an active fail
+unknown_health = "reject"     # no counted result: no evidence, so no accept
+"""
+STANDARD_TOML: Final = """\
+# standard@1: opt-in. A first scan of an old repo, a lab target. Looser than strict@1 on three rules.
+name = "standard"
+version = 1
+
+[score]
+warn_credit = 0.5
+confidence_weighting = true
+critical_cap = { health_max = 49, min_severity = 90, min_confidence = 70 }
+
+[accept]
+no_fail_at = { min_severity = 90, min_confidence = 70 }   # only a sure critical fail rejects
+min_health = 50
+min_coverage = 50
+required_members = "all-ran"
+suppressions = "unexpired"
+unknown_health = "reject"
+"""
+_BUILTINS: Final = {"strict@1": STRICT_TOML, "standard@1": STANDARD_TOML}
+
+# What Rust's `str::trim` removes (Unicode `White_Space`). `str.strip()` would also remove U+001C to U+001F.
+_WHITE_SPACE: Final = "\t\n\v\f\r \x85\xa0\u1680" + "".join(map(chr, range(0x2000, 0x200B))) + "\u2028\u2029\u202f"
+_BLANK: Final = _WHITE_SPACE + "\u205f\u3000"
+_SURROGATE: Final = re.compile(r"[\ud800-\udfff]")
+_DATE: Final = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
+_WHERE_PREFIXES: Final = ("file:", "inline:", "baseline:")
+_PARTIAL_BELOW: Final = 50
+_U32_MAX: Final = 2**32 - 1
+_FEBRUARY: Final = 2
+_HALF: Final = 0.5
+# `json.loads` is typed as giving anything; as `object` every value has to be checked before use.
+_LOADS: Final[Callable[..., object]] = json.loads
+
+
+class OmmaScoreError(ValueError):
+    """The input cannot be judged."""
+
+
+class RecordError(OmmaScoreError):
+    """A record is not a valid `check-result/1` record."""
+
+
+class PolicyError(OmmaScoreError):
+    """A policy file is not usable, or `name@version` names no built-in policy."""
+
+
+class MixedSubjectsError(OmmaScoreError):
+    """The records name more than one subject, so there is no one health value for them."""
+
+
+class Outcome(StrEnum):
+    PASS = "pass"  # noqa: S105 - the outcome name of the standard, not a password
+    GOOD = "good"
+    FAIL = "fail"
+    WARN = "warn"
+    INFO = "info"
+    NOT_APPLICABLE = "n-a"
+    UNKNOWN = "unknown"
+    ERROR = "error"
+
+
+class PartKind(StrEnum):
+    COMPONENT = "component"
+    PACKAGE = "package"
+    DIRECTORY = "directory"
+    SERVICE = "service"
+    DEPENDENCY = "dependency"
+    FILE = "file"
+
+
+class SuppressionState(StrEnum):
+    ACTIVE = "active"
+    EXPIRED = "expired"
+    UNUSED = "unused"
+    NO_REASON = "no-reason"
+
+
+_GOOD: Final = frozenset({Outcome.PASS, Outcome.GOOD})
+_BAD: Final = frozenset({Outcome.FAIL, Outcome.WARN})
+_UNCHECKED: Final = frozenset({Outcome.UNKNOWN, Outcome.ERROR})
+
+
+# Dates
+
+
+def _date_parts(text: str) -> tuple[int, int, int] | None:
+    """Year, month and day of a strict `YYYY-MM-DD` calendar date (year 0000 included, unlike `datetime.date`)."""
+    match = _DATE.fullmatch(text)
+    if match is None:
+        return None
+    year, month, day = int(match[1]), int(match[2]), int(match[3])
+    leap = year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+    lengths = (31, 29 if leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+    if not 1 <= month <= len(lengths) or not 1 <= day <= lengths[month - 1]:
+        return None
+    return year, month, day
+
+
+def is_calendar_date(text: str) -> bool:
+    """Tell whether `text` is a real Gregorian date written as `YYYY-MM-DD`."""
+    return _date_parts(text) is not None
+
+
+def _day_number(text: str) -> int | None:
+    """Days since 1970-01-01 (H. Hinnant's algorithm); none when `text` is not a calendar date."""
+    parts = _date_parts(text)
+    if parts is None:
+        return None
+    year, month, day = parts
+    year -= month <= _FEBRUARY
+    era, year_of_era = divmod(year, 400)
+    shifted_month = month - 3 if month > _FEBRUARY else month + 9
+    day_of_year = (153 * shifted_month + 2) // 5 + day - 1
+    day_of_era = year_of_era * 365 + year_of_era // 4 - year_of_era // 100 + day_of_year
+    return era * 146_097 + day_of_era - 719_468
+
+
+# Strict reading of JSON and TOML values
+
+
+def _is_table(value: object) -> TypeIs[dict[str, object]]:
+    """Narrow a parsed JSON object or TOML table; both have text keys only."""
+    return isinstance(value, dict)
+
+
+def _table(value: object, what: str, allowed: tuple[str, ...]) -> dict[str, object]:
+    if not _is_table(value):
+        msg = f"{what} is not an object"
+        raise OmmaScoreError(msg)
+    unknown = [key for key in value if key not in allowed]
+    if unknown:
+        msg = f"{what} has an unknown field {unknown[0]!r}"
+        raise OmmaScoreError(msg)
+    return value
+
+
+def _required(table: dict[str, object], key: str) -> object:
+    if key not in table:
+        msg = f"missing field {key!r}"
+        raise OmmaScoreError(msg)
+    return table[key]
+
+
+def _text(value: object, field: str) -> str:
+    if not isinstance(value, str) or _SURROGATE.search(value):
+        msg = f"{field} is not a text"
+        raise OmmaScoreError(msg)
+    return value
+
+
+def _optional_text(table: dict[str, object], key: str, field: str) -> str | None:
+    value = table.get(key)
+    return None if value is None else _text(value, field)
+
+
+def _integer(value: object, field: str, maximum: int = MAX_SCORE) -> int:
+    """Read a whole number 0 to `maximum`; a bool or a number with a fraction or exponent is not one."""
+    if type(value) is not int or value < 0:
+        msg = f"{field} is not a whole number from 0 to {maximum}"
+        raise OmmaScoreError(msg)
+    if value > maximum:
+        msg = f"{field} {value} is above {maximum}"
+        raise OmmaScoreError(msg)
+    return value
+
+
+def _choice[E: StrEnum](value: object, kind: type[E], field: str) -> E:
+    text = _text(value, field)
+    for member in kind:
+        if member.value == text:
+            return member
+    msg = f"{field} {text!r} is not one of {', '.join(member.value for member in kind)}"
+    raise OmmaScoreError(msg)
+
+
+def _flag(value: object, field: str) -> bool:
+    if not isinstance(value, bool):
+        msg = f"{field} is not true or false"
+        raise OmmaScoreError(msg)
+    return value
+
+
+def _without_none(pairs: Sequence[tuple[str, object]]) -> dict[str, object]:
+    return {key: value for key, value in pairs if value is not None}
+
+
+# The record
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Part:
+    """The piece of the subject a record is about."""
+
+    kind: PartKind
+    id: str
+    parent: str | None = None
+
+    def to_dict(self) -> dict[str, object]:
+        return _without_none((("kind", str(self.kind)), ("id", self.id), ("parent", self.parent)))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Suppression:
+    """A reasoned, expiring decision to look away; `where` is the JSON key `where`."""
+
+    who: str | None = None
+    why: str | None = None
+    added: str | None = None
+    until: str | None = None
+    where: str | None = None
+    state: SuppressionState | None = None
+
+    def state_on(self, today: str) -> SuppressionState:
+        """Where the suppression stands on `today`; anything that is not a date means it does not hold."""
+        if self.why is None or not self.why.strip(_BLANK):
+            return SuppressionState.NO_REASON
+        if self.state is not None and self.state != SuppressionState.ACTIVE:
+            return self.state
+        return SuppressionState.ACTIVE if self._in_window(today) else SuppressionState.EXPIRED
+
+    def is_active(self, today: str) -> bool:
+        return self.state_on(today) == SuppressionState.ACTIVE
+
+    def _in_window(self, today: str) -> bool:
+        day = _day_number(today)
+        added = None if self.added is None else _day_number(self.added)
+        if day is None or added is None:
+            return False
+        last = added + MAX_SUPPRESSION_DAYS
+        if self.until is not None:
+            until = _day_number(self.until)
+            if until is None:
+                return False
+            last = min(until, last)
+        return added <= day <= last
+
+    def to_dict(self) -> dict[str, object]:
+        state = None if self.state is None else str(self.state)
+        return _without_none(
+            (
+                ("who", self.who),
+                ("why", self.why),
+                ("added", self.added),
+                ("until", self.until),
+                ("where", self.where),
+                ("state", state),
+            )
+        )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Record:
+    """One result of one check on one subject (`check-result/1`).
+
+    Read one with `parse_record`; write one with `to_json_line`, which validates it first.
+    """
+
+    subject: str
+    check: str
+    outcome: Outcome
+    weight: int
+    confidence: int
+    checker: str | None = None
+    evidence: str | None = None
+    part: Part | None = None
+    suppression: Suppression | None = None
+
+    @property
+    def severity(self) -> str | None:
+        """The severity label of a `fail` or `warn`, from the weight; none on any other outcome."""
+        if self.outcome not in _BAD or not 0 <= self.weight <= MAX_SCORE:
+            return None
+        bounds = ((90, "critical"), (70, "high"), (40, "medium"), (1, "low"))
+        return next((label for lowest, label in bounds if self.weight >= lowest), "info")
+
+    def is_suppressed(self, today: str) -> bool:
+        return self.suppression is not None and self.suppression.is_active(today)
+
+    def to_dict(self) -> dict[str, object]:
+        """Give the record as JSON data: fields in the order of the standard, absent optional fields left out."""
+        return _without_none(
+            (
+                ("subject", self.subject),
+                ("check", self.check),
+                ("checker", self.checker),
+                ("outcome", str(self.outcome)),
+                ("weight", self.weight),
+                ("confidence", self.confidence),
+                ("evidence", self.evidence),
+                ("part", None if self.part is None else self.part.to_dict()),
+                ("suppression", None if self.suppression is None else self.suppression.to_dict()),
+            )
+        )
+
+    def validate(self) -> None:
+        """Raise `RecordError` unless a reader would take this record (types, ranges, texts, suppression)."""
+        _ = _record(self.to_dict())
+
+    def to_json_line(self) -> str:
+        """Validate the record and give it as one JSON line, without a newline."""
+        self.validate()
+        return _dumps(self.to_dict())
+
+
+def _part(value: object) -> Part:
+    table = _table(value, "part", ("kind", "id", "parent"))
+    return Part(
+        kind=_choice(_required(table, "kind"), PartKind, "part.kind"),
+        id=_text(_required(table, "id"), "part.id"),
+        parent=_optional_text(table, "parent", "part.parent"),
+    )
+
+
+def _date_field(table: dict[str, object], key: str) -> str | None:
+    field = f"suppression.{key}"
+    value = _optional_text(table, key, field)
+    if value is not None and not is_calendar_date(value):
+        msg = f"{field} {value!r} is not a YYYY-MM-DD calendar date"
+        raise OmmaScoreError(msg)
+    return value
+
+
+def _suppression(value: object) -> Suppression:
+    table = _table(value, "suppression", ("who", "why", "added", "until", "where", "state"))
+    where = _optional_text(table, "where", "suppression.where")
+    if where is not None and not any(where.startswith(p) and len(where) > len(p) for p in _WHERE_PREFIXES):
+        msg = f"suppression.where {where!r} is not file:<path>, inline:<path:line> or baseline:<file>"
+        raise OmmaScoreError(msg)
+    state = table.get("state")
+    return Suppression(
+        who=_optional_text(table, "who", "suppression.who"),
+        why=_optional_text(table, "why", "suppression.why"),
+        added=_date_field(table, "added"),
+        until=_date_field(table, "until"),
+        where=where,
+        state=None if state is None else _choice(state, SuppressionState, "suppression.state"),
+    )
+
+
+_RECORD_KEYS: Final = (
+    "subject",
+    "check",
+    "checker",
+    "outcome",
+    "weight",
+    "severity",
+    "confidence",
+    "evidence",
+    "part",
+    "suppression",
+)
+
+
+def _named(table: dict[str, object], key: str) -> str:
+    value = _text(_required(table, key), key)
+    if not value.strip(_BLANK):
+        msg = f"{key} is empty"
+        raise OmmaScoreError(msg)
+    return value
+
+
+def _weight(table: dict[str, object]) -> int:
+    """Read `weight`, or its old name `severity`; never both."""
+    if "weight" in table and "severity" in table:
+        msg = "duplicate field: weight and its old name severity together"
+        raise OmmaScoreError(msg)
+    return _integer(table["severity"] if "severity" in table else _required(table, "weight"), "weight")
+
+
+def _record(value: object) -> Record:
+    try:
+        table = _table(value, "record", _RECORD_KEYS)
+        part = table.get("part")
+        suppression = table.get("suppression")
+        return Record(
+            subject=_named(table, "subject"),
+            check=_named(table, "check"),
+            checker=_optional_text(table, "checker", "checker"),
+            outcome=_choice(_required(table, "outcome"), Outcome, "outcome"),
+            weight=_weight(table),
+            confidence=_integer(_required(table, "confidence"), "confidence"),
+            evidence=_optional_text(table, "evidence", "evidence"),
+            part=None if part is None else _part(part),
+            suppression=None if suppression is None else _suppression(suppression),
+        )
+    except OmmaScoreError as error:
+        raise RecordError(str(error)) from error
+
+
+def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    table = dict(pairs)
+    if len(table) != len(pairs):
+        msg = "duplicate field"
+        raise RecordError(msg)
+    return table
+
+
+def _no_constant(name: str) -> object:
+    msg = f"{name} is not JSON"
+    raise RecordError(msg)
+
+
+def _whole_number(text: str) -> int | float:
+    # The Rust reader takes `-0` for the float -0.0, which no integer field accepts.
+    return -0.0 if text == "-0" else int(text)
+
+
+def parse_record(line: str) -> Record:
+    """Read one JSON record strictly and validate it."""
+    try:
+        value = _LOADS(line, object_pairs_hook=_unique_keys, parse_constant=_no_constant, parse_int=_whole_number)
+    except RecordError:
+        raise
+    except (ValueError, RecursionError) as error:
+        msg = f"not a JSON record: {error}"
+        raise RecordError(msg) from error
+    return _record(value)
+
+
+def parse_records(text: str) -> list[Record]:
+    """Read JSON Lines: one record per line, blank lines skipped; the error names the line."""
+    records: list[Record] = []
+    for number, line in enumerate(text.split("\n"), start=1):
+        if not line.strip(_BLANK):
+            continue
+        try:
+            records.append(parse_record(line))
+        except RecordError as error:
+            msg = f"line {number}: {error}"
+            raise RecordError(msg) from error
+    return records
+
+
+def _dumps(value: dict[str, object]) -> str:
+    """Write JSON as the Rust command does: compact, non-ASCII as it is."""
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+# The policy
+
+
+class RequiredMembers(StrEnum):
+    ALL_RAN = "all-ran"
+    ANY = "any"
+
+
+class SuppressionRule(StrEnum):
+    UNEXPIRED = "unexpired"
+    IGNORE = "ignore"
+
+
+class UnknownHealth(StrEnum):
+    REJECT = "reject"
+    ACCEPT = "accept"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CriticalCap:
+    """One fail at or above these bounds caps health at `health_max`."""
+
+    health_max: int
+    min_severity: int
+    min_confidence: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ScoreParams:
+    """How health is computed: the `[score]` table of a policy."""
+
+    warn_credit: float
+    confidence_weighting: bool
+    critical_cap: CriticalCap | None = None
+
+    def warn_credit_permille(self) -> int:
+        """Give the credit of a `warn` in thousandths, rounded half up (not Python's `round`, which rounds to even)."""
+        scaled = min(max(self.warn_credit, 0.0), 1.0) * 1000.0 if math.isfinite(self.warn_credit) else 0.0
+        low = math.floor(scaled)
+        return low + (scaled - low >= _HALF)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class FailBound:
+    """No active fail from this weight and confidence up."""
+
+    min_severity: int
+    min_confidence: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AcceptRules:
+    """The `[accept]` table: every rule must hold."""
+
+    min_health: int
+    min_coverage: int
+    required_members: RequiredMembers
+    suppressions: SuppressionRule
+    unknown_health: UnknownHealth
+    no_fail_at: FailBound | None = None
+
+
+def _critical_cap(value: object) -> CriticalCap:
+    keys = ("health_max", "min_severity", "min_confidence")
+    table = _table(value, "critical_cap", keys)
+    health_max, min_severity, min_confidence = (_integer(_required(table, key), "critical_cap") for key in keys)
+    return CriticalCap(health_max=health_max, min_severity=min_severity, min_confidence=min_confidence)
+
+
+def _fail_bound(value: object) -> FailBound:
+    keys = ("min_severity", "min_confidence")
+    table = _table(value, "no_fail_at", keys)
+    min_severity, min_confidence = (_integer(_required(table, key), "no_fail_at") for key in keys)
+    return FailBound(min_severity=min_severity, min_confidence=min_confidence)
+
+
+def _score(value: object) -> ScoreParams:
+    table = _table(value, "score", ("warn_credit", "confidence_weighting", "critical_cap"))
+    credit = _required(table, "warn_credit")
+    if not isinstance(credit, int | float) or isinstance(credit, bool) or not 0.0 <= credit <= 1.0:
+        msg = f"warn_credit {credit!r} is not a number from 0.0 to 1.0"
+        raise OmmaScoreError(msg)
+    cap = table.get("critical_cap")
+    return ScoreParams(
+        warn_credit=float(credit),
+        confidence_weighting=_flag(_required(table, "confidence_weighting"), "confidence_weighting"),
+        critical_cap=None if cap is None else _critical_cap(cap),
+    )
+
+
+def _accept(value: object) -> AcceptRules:
+    keys = ("no_fail_at", "min_health", "min_coverage", "required_members", "suppressions", "unknown_health")
+    table = _table(value, "accept", keys)
+    bound = table.get("no_fail_at")
+    return AcceptRules(
+        no_fail_at=None if bound is None else _fail_bound(bound),
+        min_health=_integer(_required(table, "min_health"), "min_health"),
+        min_coverage=_integer(_required(table, "min_coverage"), "min_coverage"),
+        required_members=_choice(_required(table, "required_members"), RequiredMembers, "required_members"),
+        suppressions=_choice(_required(table, "suppressions"), SuppressionRule, "suppressions"),
+        unknown_health=_choice(_required(table, "unknown_health"), UnknownHealth, "unknown_health"),
+    )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Policy:
+    """A named, versioned policy; `hash` is the SHA-256 of the file text."""
+
+    name: str
+    version: int
+    hash: str
+    score: ScoreParams
+    accept: AcceptRules
+
+    @classmethod
+    def parse(cls, text: str) -> "Policy":
+        """Read a policy file's text. Read the file as bytes and decode them, so line ends and the hash stay."""
+        try:
+            # The Rust reader skips a byte order mark, `tomllib` does not; the hash covers it in both.
+            value: object = tomllib.loads(text.removeprefix("\ufeff"))
+            table = _table(value, "policy", ("name", "version", "score", "accept"))
+            return cls(
+                name=_text(_required(table, "name"), "name"),
+                version=_integer(_required(table, "version"), "version", _U32_MAX),
+                hash=hashlib.sha256(text.encode()).hexdigest(),
+                score=_score(_required(table, "score")),
+                accept=_accept(_required(table, "accept")),
+            )
+        except (ValueError, RecursionError) as error:
+            msg = f"policy file is invalid: {error}"
+            raise PolicyError(msg) from error
+
+    @classmethod
+    def builtin(cls, policy_id: str = DEFAULT_POLICY) -> "Policy":
+        """Give a built-in policy by `name@version`: `strict@1` (the default) or `standard@1`."""
+        text = _BUILTINS.get(policy_id)
+        if text is None:
+            msg = f"unknown policy {policy_id!r}; built in: {', '.join(_BUILTINS)}"
+            raise PolicyError(msg)
+        return cls.parse(text)
+
+    def is_looser_than_default(self) -> bool:
+        """Tell whether some setting can accept, or score higher, what `strict@1` would not."""
+        default = Policy.builtin()
+        return _accept_is_looser(self.accept, default.accept) or _score_is_looser(self.score, default.score)
+
+
+def _score_is_looser(mine: ScoreParams, base: ScoreParams) -> bool:
+    cap, base_cap = mine.critical_cap, base.critical_cap
+    cap_looser = base_cap is not None and (
+        cap is None
+        or cap.health_max > base_cap.health_max
+        or cap.min_severity > base_cap.min_severity
+        or cap.min_confidence > base_cap.min_confidence
+    )
+    return (
+        cap_looser
+        or mine.warn_credit_permille() > base.warn_credit_permille()
+        or (base.confidence_weighting and not mine.confidence_weighting)
+    )
+
+
+def _accept_is_looser(mine: AcceptRules, strict: AcceptRules) -> bool:
+    bound, base = mine.no_fail_at, strict.no_fail_at
+    bound_looser = base is not None and (
+        bound is None or bound.min_severity > base.min_severity or bound.min_confidence > base.min_confidence
+    )
+    return (
+        bound_looser
+        or mine.min_health < strict.min_health
+        or mine.min_coverage < strict.min_coverage
+        or (mine.required_members == RequiredMembers.ANY and strict.required_members == RequiredMembers.ALL_RAN)
+        or (mine.suppressions == SuppressionRule.IGNORE and strict.suppressions == SuppressionRule.UNEXPIRED)
+        or (mine.unknown_health == UnknownHealth.ACCEPT and strict.unknown_health == UnknownHealth.REJECT)
+    )
+
+
+# Health
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class CapApplied:
+    """The cap, when it lowered health."""
+
+    rule: str
+    fails: int
+    health_max: int
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Health:
+    """The aggregate of one set of records; a `value` of none is unknown, never green."""
+
+    value: int | None
+    uncapped: int | None
+    coverage: int | None
+    partial: bool
+    cap: CapApplied | None
+    counted: int
+
+
+def _check_input(records: Sequence[Record], today: str) -> None:
+    """Refuse the whole set: a bad `today`, an invalid record or a second subject."""
+    if not is_calendar_date(today):
+        msg = f"today {today!r} is not a YYYY-MM-DD calendar date"
+        raise OmmaScoreError(msg)
+    for record in records:
+        record.validate()
+    for record in records:
+        if record.subject != records[0].subject:
+            msg = (
+                f"records of different subjects ({records[0].subject!r} and {record.subject!r}): "
+                "judge one subject at a time"
+            )
+            raise MixedSubjectsError(msg)
+
+
+def _ratio(part: int, whole: int) -> int | None:
+    """Give `part / whole` in percent, rounded half up and at most 100; none when there is nothing to weigh."""
+    if whole == 0:
+        return None
+    return min((200 * part + whole) // (2 * whole), 100)
+
+
+def aggregate(records: Sequence[Record], params: ScoreParams, today: str) -> Health:
+    """Health and coverage of the records of one subject; `today` decides which suppressions hold."""
+    _check_input(records, today)
+    warn = params.warn_credit_permille()
+    cap = params.critical_cap
+    earned = total = checked = unchecked = counted = cap_fails = 0
+    for record in records:
+        if record.is_suppressed(today):
+            continue
+        if record.outcome in _GOOD or record.outcome in _BAD:
+            weight = max(record.weight, 1) * (record.confidence if params.confidence_weighting else 100)
+            credit = 1000 if record.outcome in _GOOD else warn if record.outcome == Outcome.WARN else 0
+            earned += weight * credit
+            total += weight * 1000
+            checked += weight
+            counted += 1
+            if (
+                record.outcome == Outcome.FAIL
+                and cap is not None
+                and record.weight >= cap.min_severity
+                and record.confidence >= cap.min_confidence
+            ):
+                cap_fails += 1
+        elif record.outcome in _UNCHECKED:
+            unchecked += max(record.weight, 1) * 100
+    value = uncapped = _ratio(earned, total)
+    applied = None
+    if uncapped is not None and cap is not None and cap_fails > 0 and uncapped > cap.health_max:
+        value = cap.health_max
+        applied = CapApplied(rule="critical-cap", fails=cap_fails, health_max=cap.health_max)
+    coverage = _ratio(checked, checked + unchecked)
+    return Health(
+        value=value,
+        uncapped=uncapped,
+        coverage=coverage,
+        partial=coverage is not None and coverage < _PARTIAL_BELOW,
+        cap=applied,
+        counted=counted,
+    )
+
+
+# Verdict and report
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RuleResult:
+    """The result of one accept rule."""
+
+    rule: str
+    ok: bool
+    detail: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Verdict:
+    """Accept or reject, with the rules and the health behind it; `str()` is the line the command prints."""
+
+    accept: bool
+    policy: Policy
+    rules: tuple[RuleResult, ...]
+    health: Health
+
+    @property
+    def failed(self) -> tuple[RuleResult, ...]:
+        return tuple(rule for rule in self.rules if not rule.ok)
+
+    @property
+    def exit_code(self) -> int:
+        return 0 if self.accept else 1
+
+    @override
+    def __str__(self) -> str:
+        line = f"verdict: {'accept' if self.accept else 'reject'} (policy {self.policy.name}@{self.policy.version}"
+        if self.policy.is_looser_than_default():
+            line += f", looser than default {DEFAULT_POLICY}"
+        if self.failed:
+            line += "; failed: " + "; ".join(f"{rule.rule} - {rule.detail}" for rule in self.failed)
+        health, cap = self.health, self.health.cap
+        line += "; health unknown" if health.value is None else f"; health {health.value}"
+        if cap is not None:
+            line += f" (capped by rule {cap.rule}: {cap.fails} critical fail)"
+        if health.coverage is None:
+            return line + "; coverage unknown)"
+        return line + f"; coverage {health.coverage} %{' partial' if health.partial else ''})"
+
+
+def _records_behind(rule: str, records: Sequence[Record], accept: AcceptRules, today: str) -> list[Record]:
+    """Give the records that count against `rule`, in input order."""
+    bound = accept.no_fail_at
+
+    def live(r: Record) -> bool:
+        return not r.is_suppressed(today)
+
+    behind: dict[str, Callable[[Record], bool]] = {
+        "no_fail_at": lambda r: (
+            bound is not None
+            and r.outcome == Outcome.FAIL
+            and live(r)
+            and r.weight >= bound.min_severity
+            and r.confidence >= bound.min_confidence
+        ),
+        "min_health": lambda r: live(r) and r.outcome in _BAD,
+        "min_coverage": lambda r: live(r) and r.outcome in _UNCHECKED,
+        "required_members": lambda r: r.outcome == Outcome.ERROR,
+        "suppressions": lambda r: r.suppression is not None and live(r) and r.outcome in _BAD,
+        # No record counted, so each of them is why.
+        "unknown_health": lambda _: True,
+    }
+    return [record for record in records if behind[rule](record)]
+
+
+def _rules(records: Sequence[Record], accept: AcceptRules, health: Health, today: str) -> tuple[RuleResult, ...]:
+    """Judge every rule of `[accept]`, in policy order."""
+    rules: list[RuleResult] = []
+
+    def add(rule: str, *, ok: bool, detail: str) -> None:
+        rules.append(RuleResult(rule=rule, ok=ok, detail=detail))
+
+    bound = accept.no_fail_at
+    if bound is not None:
+        hits = _records_behind("no_fail_at", records, accept, today)
+        first = f" [check {hits[0].check}]" if hits else ""
+        detail = (
+            f"{len(hits)} active fail at weight >= {bound.min_severity} and confidence >= {bound.min_confidence}{first}"
+        )
+        add("no_fail_at", ok=not hits, detail=detail)
+    # With no counted result the number is unknown: `unknown_health` decides, not this rule.
+    if health.value is None:
+        add("min_health", ok=True, detail="health unknown, see unknown_health")
+    else:
+        add("min_health", ok=health.value >= accept.min_health, detail=f"health {health.value} >= {accept.min_health}")
+    coverage = health.coverage or 0
+    add("min_coverage", ok=coverage >= accept.min_coverage, detail=f"coverage {coverage} % >= {accept.min_coverage}")
+    errors = len(_records_behind("required_members", records, accept, today))
+    ran = accept.required_members == RequiredMembers.ANY or errors == 0
+    add("required_members", ok=ran, detail=f"{errors} checker(s) did not run")
+    valid = sum(record.is_suppressed(today) for record in records)
+    bad = len(_records_behind("suppressions", records, accept, today))
+    held = accept.suppressions == SuppressionRule.IGNORE or bad == 0
+    add("suppressions", ok=held, detail=f"{valid} valid, {bad} expired or without a reason")
+    known = health.value is not None
+    detail = "health known" if known else "no counted result"
+    add("unknown_health", ok=known or accept.unknown_health == UnknownHealth.ACCEPT, detail=detail)
+    return tuple(rules)
+
+
+def verdict(records: Sequence[Record], policy: Policy, today: str) -> Verdict:
+    """Judge the records of one subject with `policy`."""
+    health = aggregate(records, policy.score, today)
+    rules = _rules(records, policy.accept, health, today)
+    return Verdict(accept=all(rule.ok for rule in rules), policy=policy, rules=rules, health=health)
+
+
+def report(records: Sequence[Record], policy: Policy, today: str) -> dict[str, object]:
+    """Give the verdict as `verdict-report/1`: the data `ommascore verdict --json` prints, keys in its order."""
+    judged = verdict(records, policy, today)
+    health, cap = judged.health, judged.health.cap
+    return {
+        "schema": REPORT_SCHEMA_ID,
+        "verdict": "accept" if judged.accept else "reject",
+        "subject": records[0].subject if records else None,
+        "today": today,
+        "policy": {
+            "name": policy.name,
+            "version": policy.version,
+            "hash": policy.hash,
+            "looser_than_default": policy.is_looser_than_default(),
+        },
+        "health": health.value,
+        "health_uncapped": health.uncapped,
+        "coverage": health.coverage,
+        "partial": health.partial,
+        "cap": None if cap is None else {"rule": cap.rule, "fails": cap.fails, "health_max": cap.health_max},
+        "rules": [{"rule": r.rule, "ok": r.ok, "detail": r.detail} for r in judged.rules],
+        "failed": [
+            {
+                "rule": rule.rule,
+                "detail": rule.detail,
+                "records": [r.to_dict() for r in _records_behind(rule.rule, records, policy.accept, today)],
+            }
+            for rule in judged.failed
+        ],
+    }

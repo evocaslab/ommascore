@@ -56,8 +56,8 @@ dev = [
 addopts = "--strict-markers --strict-config --durations=10 --durations-min=1.0"
 # Package tests, plus tests of the repo scripts (scripts/) in tests/ (the gate-integrity test sits beside its script).
 testpaths = ["packages/*/tests", "tests", "scripts/quality"]
-# Tests import the repo scripts (scripts/docs) as modules.
-pythonpath = ["scripts/docs"]
+# Tests import the repo scripts (scripts/docs) and the Python binding (bindings/python) as modules.
+pythonpath = ["scripts/docs", "bindings/python"]
 # An xfail that passes is a failure: no stale expected failures.
 xfail_strict = true
 # Warnings are errors; ignore a third-party one only by exact message and module, with a reason.
@@ -158,6 +158,11 @@ allow-dict-calls-with-keyword-arguments = true
     "PLR2004",
 ]
 
+"bindings/python/*.py" = [
+    # INP001: one file that is copied into other repos, not a package.
+    "INP001",
+]
+
 "scripts/**/test_*.py" = [
     # S101, PLR2004: as for tests; SLF001: the tests of a script reach its private helpers.
     "S101",
@@ -175,7 +180,7 @@ runtime-evaluated-decorators = [
 ]
 
 [tool.basedpyright]
-extraPaths = ["scripts/docs"]
+extraPaths = ["scripts/docs", "bindings/python"]
 # Rules: Use all in "error" level.
 #   Please change non-critical rules to "warning" or disable them explicitly below.
 typeCheckingMode = "all"

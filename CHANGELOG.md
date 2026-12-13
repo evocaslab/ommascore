@@ -14,6 +14,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   `--by subject` judges each subject of a mixed file instead of refusing it.
 - A `scan` workflow runs the ommascan static scan on pushes to `main` and pull requests; it skips with a notice until
   the hosted runner has ommascan.
+- A Python binding, `bindings/python/ommascore.py`: one file, standard library only, to vendor into a Python checker;
+  the same records, health, policies, verdict and `verdict-report/1` as the Rust crate.
 
 ## [0.2.0] - 2026-12-13
 
