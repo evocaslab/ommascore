@@ -22,7 +22,7 @@ BROKEN = '{"subject":"r","check":"b","outcome":"fail","weight":80,"confidence":1
 def bin_dir() -> Path:
     cargo = shutil.which("cargo")
     assert cargo is not None, "cargo is needed to build the command the action runs"
-    subprocess.run([cargo, "build", "-q", "--locked", "-p", "ommascore"], cwd=ROOT, check=True)  # noqa: S603 - cargo
+    _ = subprocess.run([cargo, "build", "-q", "--locked", "-p", "ommascore"], cwd=ROOT, check=True)  # noqa: S603 - cargo
     target = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target"))
     return (ROOT / target / "debug").resolve()
 
@@ -55,7 +55,7 @@ def _judge(bin_dir: Path, work: Path, **env: str) -> tuple[int, str, str]:
 def test_the_job_fails_unless_the_verdict_is_accept(
     bin_dir: Path, tmp_path: Path, records: str, code: int, verdict: str
 ) -> None:
-    (tmp_path / "r.jsonl").write_text(records, encoding="utf-8")
+    _ = (tmp_path / "r.jsonl").write_text(records, encoding="utf-8")
     got, outputs, summary = _judge(bin_dir, tmp_path, RECORDS="r.jsonl")
     assert got == code, summary
     assert outputs == f"verdict={verdict}\nexit-code={code}\n"
@@ -63,8 +63,8 @@ def test_the_job_fails_unless_the_verdict_is_accept(
 
 
 def test_a_baseline_lets_known_debt_pass(bin_dir: Path, tmp_path: Path) -> None:
-    (tmp_path / "old.jsonl").write_text(KEPT + BROKEN, encoding="utf-8")
-    (tmp_path / "new.jsonl").write_text(KEPT + BROKEN, encoding="utf-8")
+    _ = (tmp_path / "old.jsonl").write_text(KEPT + BROKEN, encoding="utf-8")
+    _ = (tmp_path / "new.jsonl").write_text(KEPT + BROKEN, encoding="utf-8")
     code, _, summary = _judge(bin_dir, tmp_path, RECORDS="new.jsonl", BASELINE="old.jsonl")
     assert code == 0, summary
     assert "diff: accept" in summary
