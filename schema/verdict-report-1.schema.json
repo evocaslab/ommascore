@@ -236,6 +236,61 @@
       ],
       "type": "object"
     },
+    "PartHealth": {
+      "description": "The health of one part of a subject; `kind` and `id` are none for the records that name no part.",
+      "properties": {
+        "coverage": {
+          "description": "The share (percent) of the weight that was really checked; none when there was nothing to weigh.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "health": {
+          "description": "Health 0-100 after the cap; none means unknown, never green.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "The part's id.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PartKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What kind of piece it is."
+        },
+        "partial": {
+          "description": "Coverage is under 50 %.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "id",
+        "health",
+        "coverage",
+        "partial"
+      ],
+      "type": "object"
+    },
     "PartKind": {
       "description": "The kind of piece of the subject a record is about.",
       "oneOf": [
@@ -460,6 +515,16 @@
     "partial": {
       "description": "Coverage is under 50 %.",
       "type": "boolean"
+    },
+    "parts": {
+      "description": "Health of each part; present only when asked for (`--by part`).",
+      "items": {
+        "$ref": "#/$defs/PartHealth"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
     },
     "policy": {
       "$ref": "#/$defs/PolicyRef",

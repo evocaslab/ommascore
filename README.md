@@ -23,13 +23,13 @@ specification. The `Pages` workflow publishes it on a merge to `main`. To open i
 ```bash
 echo '{"subject":"r","check":"c","outcome":"fail","weight":80,"confidence":100}' | cargo run -q -p ommascore -- verdict
 cargo run -q -p ommascore -- schema     # JSON Schema of one record
-cargo run -q -p ommascore -- schema verdict  # JSON Schema of the report `verdict --json` prints
+cargo run -q -p ommascore -- schema verdict  # JSON Schema of the report `verdict --json` prints (or: schema diff)
 cargo run -q -p ommascore -- --version  # ommascore X.Y.Z (commit[-dirty])
 ```
 
 `verdict` prints one line and exits 0 (accept), 1 (reject) or 2 (undecidable). It takes at most one input file.
 All records must have the same `subject`: health is one number per subject, so a mixed set is refused (exit 2), never
-pooled; group by subject before calling. `--today`, `suppression.added` and `suppression.until` must be real
+pooled; `--by subject` judges each subject on its own. `--today`, `suppression.added` and `suppression.until` must be real
 `YYYY-MM-DD` dates, else the exit code is 2. A policy file with any looser `[accept]` or `[score]` setting than
 `strict@1` is marked "looser than default".
 
@@ -45,6 +45,33 @@ It holds `verdict` (`accept` or `reject`), `subject`, `today`, the `policy` (nam
 default), `health`, `health_uncapped`, `coverage`, `partial`, `cap`, every rule in `rules`, and in `failed` each rule
 that did not hold with the records behind it. Unknown health or coverage is `null`, never 0 or 100. Nothing is printed
 when it cannot decide (exit 2). Schema: [schema/verdict-report-1.schema.json](schema/verdict-report-1.schema.json).
+
+## Per part and per subject
+
+A record may name its `part` (a crate, a package, a directory, a service, a file):
+
+```bash
+cargo run -q -p ommascore -- verdict --by part results.jsonl
+```
+
+prints the verdict line, then the health and coverage of each part; with `--json` they are in `parts`. The verdict stays
+one for the whole subject. `verdict --by subject` takes a file with several subjects and judges each one (one line, or
+with `--json` one report per line); it exits 1 when any of them is rejected.
+
+## What changed since the last run
+
+Known debt should not block a pipeline, and anything new should. Keep the records of a good run as the baseline:
+
+```bash
+cargo run -q -p ommascore -- diff baseline.jsonl results.jsonl
+```
+
+It prints the new failures and warnings, how many old findings are fixed, and the health and coverage of both runs, and
+exits 0 (nothing new), 1 (a new failure, or something that is no longer checked) or 2 (undecidable: no new records, two
+subjects, bad input). `--json` prints a `diff-report/1` object
+([schema](schema/diff-report-1.schema.json)). A finding is matched by `check` and `part`, not by its evidence. A finding
+that is gone is fixed only if its check, or its checker, ran again; else it is `unverified` and rejects. The full rules:
+[specification](docs/spec.md#comparing-two-runs-diff-report1).
 
 ## Import from SARIF
 
@@ -136,7 +163,7 @@ A project that uses the record format, the severity bands or the verdict rules m
 
 ```bash
 just q-fast      # edit loop: fmt, clippy, ruff, ty on changed files
-just q-schema    # rewrite the two files in schema/ after a record or report change
+just q-schema    # rewrite the files in schema/ after a record or report change
 just q-check     # full gate: fmt, clippy -D warnings, doc, nextest + doc tests, cargo-deny, script checks
 just q-clippy    # clippy only; q-test runs the tests, q-deny the supply-chain check (network)
 just docs-site   # rewrite the docs site after a change to its sources, this README or the specification

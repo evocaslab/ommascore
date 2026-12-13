@@ -5,6 +5,7 @@
 //! - [`health`]: `aggregate()`, health 0-100 with coverage and the `critical-cap` rule.
 //! - [`mod@verdict`]: `verdict()`, accept or reject from a named, versioned policy (`strict@1`, `standard@1`).
 //! - [`mod@report`]: `report()`, the same verdict as data (`verdict-report/1`) with the records behind each failed rule.
+//! - [`mod@diff`]: `diff()`, what changed between two runs (`diff-report/1`), rejecting only what is new or unchecked.
 //! - [`bands`]: the level of a 0-100 score (critical 90-100 ... info 0), the alias table for foreign labels.
 //! - [`date`]: the strict `YYYY-MM-DD` check for `today` and suppression dates.
 //!
@@ -13,13 +14,15 @@
 
 pub mod bands;
 pub mod date;
+pub mod diff;
 pub mod health;
 pub mod record;
 pub mod report;
 pub mod verdict;
 
 pub use date::is_calendar_date;
-pub use health::{Health, MixedSubjects, ScoreParams, aggregate};
+pub use diff::{Change, DIFF_SCHEMA_ID, Diff, DiffError, diff};
+pub use health::{Health, MixedSubjects, PartHealth, ScoreParams, aggregate, by_part, by_subject};
 pub use record::{
     CheckResult, MAX_SUPPRESSION_DAYS, Outcome, Part, PartKind, Polarity, SCHEMA_ID, Suppression,
     SuppressionState,
@@ -40,5 +43,15 @@ pub fn verdict_report_schema() -> serde_json::Value {
         .for_serialize()
         .into_generator();
     serde_json::to_value(generator.into_root_schema_for::<Report>())
+        .unwrap_or(serde_json::Value::Null)
+}
+
+/// The JSON Schema of a `diff-report/1`, as committed in `schema/diff-report-1.schema.json`.
+#[must_use]
+pub fn diff_report_schema() -> serde_json::Value {
+    let generator = schemars::generate::SchemaSettings::default()
+        .for_serialize()
+        .into_generator();
+    serde_json::to_value(generator.into_root_schema_for::<Diff>())
         .unwrap_or(serde_json::Value::Null)
 }

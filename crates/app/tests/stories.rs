@@ -174,6 +174,48 @@ fn cli_refuses_a_bad_policy_file() {
     assert_ne!(err, "");
 }
 
+/// `ommascore diff` of an old run (a file) and a new run (stdin); `name` keeps the files of the tests apart.
+fn diff(name: &str, old: &[&str], new: &[&str]) -> (i32, String) {
+    let file = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-old.jsonl"));
+    if let Err(e) = std::fs::write(&file, old.join("\n")) {
+        return (-1, e.to_string());
+    }
+    let file = file.display().to_string();
+    let (code, out, err) = run(&["diff", "--today", TODAY, &file, "-"], &new.join("\n"));
+    (code, format!("{out}{err}"))
+}
+
+#[test]
+fn cli_diff_accepts_known_debt() {
+    let (code, text) = diff("known", &[PASS, FAIL], &[PASS, FAIL]);
+    assert_eq!(code, 0, "{text}");
+}
+
+#[test]
+fn cli_diff_rejects_a_new_failure() {
+    let (code, text) = diff("new", &[PASS], &[PASS, FAIL]);
+    assert_eq!(code, 1, "{text}");
+    assert!(text.contains("new failure: b"), "{text}");
+}
+
+#[test]
+fn cli_prints_the_health_of_each_part() {
+    let part = PASS.replace('}', r#","part":{"kind":"component","id":"core"}}"#);
+    let (code, out, err) = run(&["verdict", "--by", "part", "--today", TODAY], &part);
+    assert_eq!(code, 0, "{err}");
+    assert!(out.contains("component core: health 100"), "{out}");
+}
+
+#[test]
+fn cli_judges_each_subject_on_its_own() {
+    let other = FAIL.replace(r#""subject":"r""#, r#""subject":"q""#);
+    let records = [PASS, other.as_str()].join("\n");
+    let (code, out, err) = run(&["verdict", "--by", "subject", "--today", TODAY], &records);
+    assert_eq!(code, 1, "{out}{err}");
+    assert!(out.contains("r: verdict: accept"), "{out}");
+    assert!(out.contains("q: verdict: reject"), "{out}");
+}
+
 #[test]
 fn cli_prints_the_record_schema() {
     let (code, out, err) = run(&["schema"], "");

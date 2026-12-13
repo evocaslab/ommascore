@@ -1,0 +1,14 @@
+{
+  "name": "the same fail in both runs: known debt, accept",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "old": [
+    { "subject": "repo:x", "check": "lockfile", "outcome": "pass", "weight": 50, "confidence": 100 },
+    { "subject": "repo:x", "check": "license", "outcome": "fail", "weight": 50, "confidence": 100, "evidence": "LICENSE:1" }
+  ],
+  "new": [
+    { "subject": "repo:x", "check": "lockfile", "outcome": "pass", "weight": 50, "confidence": 100 },
+    { "subject": "repo:x", "check": "license", "outcome": "fail", "weight": 50, "confidence": 100, "evidence": "LICENSE:3" }
+  ],
+  "report": {"schema":"diff-report/1","verdict":"accept","subject":"repo:x","today":"2026-12-06","policy":{"name":"strict","version":1,"hash":"fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5","looser_than_default":false},"health":{"old":50,"new":50},"coverage":{"old":100,"new":100},"new_failures":[],"new_warnings":[],"fixed":[],"unverified":[],"unchecked":[]}
+}

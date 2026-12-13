@@ -4,7 +4,7 @@
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::health::{CapApplied, MixedSubjects};
+use crate::health::{CapApplied, MixedSubjects, PartHealth};
 use crate::record::CheckResult;
 use crate::verdict::{Policy, PolicyRef, RuleResult, records_behind, verdict};
 
@@ -61,6 +61,9 @@ pub struct Report {
     pub rules: Vec<RuleResult>,
     /// The rules that did not hold, with their records; empty on accept.
     pub failed: Vec<FailedRule>,
+    /// Health of each part; present only when asked for (`--by part`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub parts: Option<Vec<PartHealth>>,
 }
 
 impl Report {
@@ -112,5 +115,6 @@ pub fn report(
         cap: v.health.cap,
         rules: v.rules,
         failed,
+        parts: None,
     })
 }
