@@ -604,7 +604,7 @@ class Policy:
     accept: AcceptRules
 
     @classmethod
-    def parse(cls, text: str) -> "Policy":
+    def parse(cls, text: str) -> Policy:
         """Read a policy file's text. Read the file as bytes and decode them, so line ends and the hash stay."""
         try:
             # The Rust reader skips a byte order mark, `tomllib` does not; the hash covers it in both.
@@ -622,7 +622,7 @@ class Policy:
             raise PolicyError(msg) from error
 
     @classmethod
-    def builtin(cls, policy_id: str = DEFAULT_POLICY) -> "Policy":
+    def builtin(cls, policy_id: str = DEFAULT_POLICY) -> Policy:
         """Give a built-in policy by `name@version`: `strict@1` (the default) or `standard@1`."""
         text = _BUILTINS.get(policy_id)
         if text is None:

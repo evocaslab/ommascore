@@ -80,6 +80,8 @@ skip_empty = true
 
 [tool.ruff]
 line-length = 120
+# The binding and the scripts need Python 3.14; without this ruff assumes an older one and misses its rules.
+target-version = "py314"
 fix = true
 unsafe-fixes = true
 show-fixes = true
