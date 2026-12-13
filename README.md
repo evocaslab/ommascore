@@ -11,8 +11,12 @@ Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`
 [`crates/sarif`](crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records).
 The standard itself, independent of any code: **[specification](docs/spec.md)**.
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
-A page to try records and see the verdict live is in [docs/site/](docs/site/index.html); it is not published yet. To open
-it from a clone: `python -m http.server -d docs/site` (any static file server works), then <http://localhost:8000/>.
+A page to try records and see the verdict live is in [docs/site/](docs/site/index.html). To open it from a clone:
+`python -m http.server -d docs/site` (any static file server works), then <http://localhost:8000/>.
+`.github/workflows/pages.yml` publishes it at <https://docs.evocaslab.com/ommascore/> on every push to `main`, once the
+repository's Pages source is set to GitHub Actions; until then it is not published.
+The `scan` workflow (`.github/workflows/scan.yml`) runs on every push to `main` and on pull requests; it skips the
+ommascan static scan with a notice while the hosted runner has no scanner.
 
 ## Quick start
 

@@ -105,6 +105,10 @@ button {
   overflow-x: auto;
 }
 
+.small {
+  font-size: 0.875rem;
+}
+
 table {
   border-collapse: collapse;
   width: 100%;

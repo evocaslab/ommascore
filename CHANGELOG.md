@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A Pages workflow that publishes `docs/site/` and the record schema (needs the repository's Pages source set to GitHub
+  Actions), and a `scan` workflow for the ommascan static scan (skipped while the hosted runner has no scanner).
+
 ## [0.2.0] - 2026-12-13
 
 ### Added
