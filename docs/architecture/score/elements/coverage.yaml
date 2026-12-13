@@ -1,0 +1,4 @@
+id: coverage
+kind: component
+name: "Coverage, 0 to 100"
+description: "The share of the weight that was really checked."

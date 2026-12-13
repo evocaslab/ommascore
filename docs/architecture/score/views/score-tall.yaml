@@ -1,0 +1,6 @@
+id: score-tall
+title: "From records to a verdict"
+include: ["kind = component"]
+style: flow
+direction: TB
+legend: true

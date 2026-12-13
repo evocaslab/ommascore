@@ -1,0 +1,4 @@
+id: suppress
+kind: component
+name: "Set aside active suppressions"
+description: "A suppression holds only with a reason and dates, 90 days at most."

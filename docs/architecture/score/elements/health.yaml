@@ -1,0 +1,4 @@
+id: health
+kind: component
+name: "Health, 0 to 100"
+description: "Weighted credit of pass, good, warn and fail; a sure critical fail caps it."

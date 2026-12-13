@@ -153,6 +153,13 @@ repos:
         language: system
         files: ^(docs/(site|site-test)/|docs/package\.json$|golden/|crates/core/policies/)
         pass_filenames: false
+    -   id: docs-site
+        # The committed pages and Atlas diagrams of docs/site/ are what their sources give.
+        name: docs site is current
+        entry: uv run --script scripts/docs/site.py check
+        language: system
+        files: ^(docs/|README\.md$|scripts/docs/site\.py$|brand/)
+        pass_filenames: false
     -   id: basedpyright
         # Static type checker for Python.
         name: basedpyright

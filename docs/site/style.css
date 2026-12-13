@@ -4,6 +4,7 @@
   --card: #ffffff;
   --text: #13201b;
   --line: #c6d6cf;
+  --muted: #43554d;
   --accent: #0a6b4a;
   --bad: #a3231c;
 }
@@ -14,6 +15,7 @@
     --card: #15211d;
     --text: #e6efeb;
     --line: #34483f;
+    --muted: #a7bbb2;
     --accent: #4fd1a5;
     --bad: #ff9a92;
   }
@@ -65,6 +67,153 @@ button {
   outline-offset: 2px;
 }
 
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding-block-end: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  flex: 1 1 12rem;
+  margin: 0;
+  color: var(--muted);
+}
+
+.brand a {
+  display: block;
+  color: var(--text);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+nav {
+  margin-inline-start: auto;
+}
+
+@media (max-width: 40rem) {
+  nav {
+    flex-basis: 100%;
+    margin: 0;
+  }
+}
+
+nav ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.25rem;
+  padding-inline: 0.5rem;
+  border-radius: 0.4rem;
+}
+
+nav a[aria-current="page"] {
+  background: var(--card);
+  color: var(--text);
+  font-weight: 700;
+}
+
+.skip {
+  position: absolute;
+  inset-inline-start: -100rem;
+}
+
+.skip:focus {
+  position: static;
+}
+
+.sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.icon {
+  flex: none;
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: -0.2em;
+}
+
+h2 .icon,
+legend .icon,
+label .icon {
+  margin-inline-end: 0.4rem;
+}
+
+.diagram {
+  margin-inline: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--card);
+}
+
+.diagram img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+figcaption {
+  margin-block-start: 0.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+button .icon,
+strong .icon,
+summary .icon,
+td .icon {
+  margin-inline-end: 0.35rem;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+}
+
+h2 {
+  margin-block-start: 2rem;
+}
+
+code {
+  overflow-wrap: anywhere;
+}
+
+footer {
+  margin-block-start: 2.5rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -112,12 +261,26 @@ table {
 
 th,
 td {
+  vertical-align: top;
   border-bottom: 1px solid var(--line);
   padding: 0.4rem 0.6rem;
   text-align: left;
 }
 
+@media (max-width: 40rem) {
+  table {
+    font-size: 0.875rem;
+  }
+
+  th,
+  td {
+    padding-inline: 0.3rem;
+  }
+}
+
 pre {
   overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font-size: 0.8rem;
 }

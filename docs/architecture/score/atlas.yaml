@@ -1,0 +1,8 @@
+# How OmmaScore turns records into a verdict, as an Atlas model. It says what docs/spec.md says; change them together.
+format: atlas/0
+workspace: score
+title: "OmmaScore: from records to a verdict"
+sources:
+  - {repo: evocaslab/ommascore, path: ., model: docs/architecture/score/}
+imports: []
+exports: []

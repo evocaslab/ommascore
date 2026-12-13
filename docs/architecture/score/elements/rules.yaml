@@ -1,0 +1,4 @@
+id: rules
+kind: component
+name: "Do all policy rules hold?"
+description: "The rules of a named, versioned policy; strict@1 unless named."

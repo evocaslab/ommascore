@@ -1,0 +1,5 @@
+id: records
+kind: component
+name: "Records, one per check"
+tags: [initial]
+description: "check-result/1 records of one subject, a policy and a day."
