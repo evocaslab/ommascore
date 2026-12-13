@@ -15,6 +15,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `ommascore --help`, `verdict --help` and `schema --help` print the usage and exit 0.
 - `ommascore-sarif` (new crate): turns a SARIF 2.1.0 log into `check-result/1` records; a run that did not finish or
   reports nothing is `error` or `unknown`, never a pass.
+- [`docs/spec.md`](docs/spec.md): the specification in no programming language (record, health, coverage, policies,
+  suppressions, report), tied to the schema, the built-in policies and the golden cases by tests.
 
 ### Changed
 
