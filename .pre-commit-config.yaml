@@ -110,17 +110,19 @@ repos:
     -   id: needs-lint
         # needs.yaml: schema, pins, one-line reasons (shared practice needs-by-context.md).
         name: needs.yaml lint
-        entry: uv run --script scripts/needs.py lint
-        language: system
+        entry: needs lint
+        language: python
+        additional_dependencies: ["evocaslab-needs==0.1.2"]
         files:
-          ^(needs\.yaml|scripts/needs\.py|\.python-version|pyproject\.toml)$
+          ^(needs\.yaml|\.python-version|pyproject\.toml)$
         pass_filenames: false
     -   id: needs-render
         # The README Needs table is generated from needs.yaml.
         name: needs.yaml render is current
-        entry: uv run --script scripts/needs.py render --check
-        language: system
-        files: ^(needs\.yaml|README\.md|scripts/needs\.py)$
+        entry: needs render --check
+        language: python
+        additional_dependencies: ["evocaslab-needs==0.1.2"]
+        files: ^(needs\.yaml|README\.md)$
         pass_filenames: false
     -   id: backlog
         # Backlog files: frontmatter, known status, id = file name, a title.
@@ -143,6 +145,13 @@ repos:
         language: system
         files:
           ^(justfile|just/.*|\.repo-template\.yaml|scripts/(claude|git|docs|setup|release)/.*)$
+        pass_filenames: false
+    -   id: docs-page
+        # The docs page (docs/site/) computes verdicts in the browser: it must answer every golden case like the crate.
+        name: docs page golden cases
+        entry: node --test docs/site-test/golden.test.mjs
+        language: system
+        files: ^(docs/(site|site-test)/|docs/package\.json$|golden/|crates/core/policies/)
         pass_filenames: false
     -   id: basedpyright
         # Static type checker for Python.
@@ -194,3 +203,12 @@ repos:
         files: ^(Cargo\.(toml|lock)|deny\.toml)$
         pass_filenames: false
         stages: [pre-push]
+- repo: local
+  hooks:
+    - id: no-backlog-files
+      # Items live in the backlog hub: no docs/backlog item file in a commit.
+      name: no backlog item files
+      entry: tierline backlog-files
+      language: python
+      additional_dependencies: ["evocaslab-tierline==0.2.1"]
+      files: ^docs/backlog/B-[^/]*\.md$

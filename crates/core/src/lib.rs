@@ -4,15 +4,18 @@
 //!   Schema ([`check_result_schema`]).
 //! - [`health`]: `aggregate()`, health 0-100 with coverage and the `critical-cap` rule.
 //! - [`mod@verdict`]: `verdict()`, accept or reject from a named, versioned policy (`strict@1`, `standard@1`).
+//! - [`mod@report`]: `report()`, the same verdict as data (`verdict-report/1`) with the records behind each failed rule.
 //! - [`bands`]: the level of a 0-100 score (critical 90-100 ... info 0), the alias table for foreign labels.
 //! - [`date`]: the strict `YYYY-MM-DD` check for `today` and suppression dates.
 //!
-//! The golden cases in `golden/` at the repo root are the contract every binding (Rust, Python, Vue) must reproduce.
+//! The golden cases in `golden/` at the repo root are the contract every implementation must reproduce. This crate is
+//! the only one today; Python and Vue bindings are planned.
 
 pub mod bands;
 pub mod date;
 pub mod health;
 pub mod record;
+pub mod report;
 pub mod verdict;
 
 pub use date::is_calendar_date;
@@ -21,10 +24,21 @@ pub use record::{
     CheckResult, MAX_SUPPRESSION_DAYS, Outcome, Part, PartKind, Polarity, SCHEMA_ID, Suppression,
     SuppressionState,
 };
+pub use report::{Decision, FailedRule, REPORT_SCHEMA_ID, Report, report};
 pub use verdict::{Policy, Verdict, verdict};
 
 /// The JSON Schema of one `check-result/1` record, as committed in `schema/check-result-1.schema.json`.
 #[must_use]
 pub fn check_result_schema() -> serde_json::Value {
     serde_json::to_value(schemars::schema_for!(CheckResult)).unwrap_or(serde_json::Value::Null)
+}
+
+/// The JSON Schema of a `verdict-report/1`, as committed in `schema/verdict-report-1.schema.json`.
+#[must_use]
+pub fn verdict_report_schema() -> serde_json::Value {
+    let generator = schemars::generate::SchemaSettings::default()
+        .for_serialize()
+        .into_generator();
+    serde_json::to_value(generator.into_root_schema_for::<Report>())
+        .unwrap_or(serde_json::Value::Null)
 }

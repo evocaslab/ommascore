@@ -1,5 +1,7 @@
 # A pushed tag `vX.Y.Z` becomes a GitHub release with generated notes. `just release` makes the tag (after the gate);
-# this job only checks that the tag equals the version in Cargo.toml. Nothing is published to a registry.
+# the first job checks that the tag equals the version in Cargo.toml. The second uploads the crates to crates.io by
+# trusted publishing (no stored token); it is skipped until the maintainer has made the first upload, registered
+# this workflow as the trusted publisher of every crate and set the repository variable CRATES_IO_PUBLISH to true.
 # No permissions by default, actions pinned by full commit SHA, GitHub-hosted runner.
 name: release
 
@@ -33,3 +35,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes
+
+  publish:
+    needs: release
+    if: vars.CRATES_IO_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: crates-io
+    permissions:
+      contents: read
+      id-token: write # the OIDC token crates.io exchanges for a short-lived upload token
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+        id: auth
+      - name: Upload the crates
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: cargo publish --workspace --locked

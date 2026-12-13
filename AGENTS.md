@@ -58,9 +58,8 @@ This file holds only what is specific to this repo; it wins where the two differ
   `pyproject.toml` cooldown also covers the `uv run --script` helpers under `scripts/`.
 - Conformance: hook-revs-by-sha, uv-scripts-cooldown
 - **Needs**: `needs.yaml` states what the repo needs per context (tools, packages, services, display, env names,
-  network); add a new need in the same commit that introduces it, then `scripts/needs.py lint` and `render` (the README
-  table between the markers is generated). Never copy a pinned version into it. `scripts/needs.py` is a vendored copy:
-  do not edit it. Details:
+  network); add a new need in the same commit that introduces it, then `needs lint` and `render` (the README
+  table between the markers is generated). Never copy a pinned version into it. `needs` is an installed app (`evocaslab-needs`, pinned where the hooks call it). Details:
   shared practice `needs-by-context.md`.
 - Change repo files with the Edit and Write tools, never `cat >`, `sed -i` or a heredoc through Bash: the command guard
   denies them and every denial costs a turn. For a change in many files, Write a script and run it. Reasons:
@@ -163,8 +162,10 @@ apply yet. Start from the stubs `docs/runbook.md` and `docs/incidents/`.
   the tag differs from the pyproject version, the tree is dirty or the tag exists (point it at the released
   package's pyproject); SemVer for packages; release notes from `docs/changelog/`; publishing and promoting to
   production are the maintainer's steps; a service keeps the previous release and pre-migration backup for rollback.
-- Versioning: SemVer, one version for both crates in `[workspace.package]` of `Cargo.toml`, tagged `vX.Y.Z`.
-  Consumers pin the tag. Nothing is published to a registry (`publish = false`).
+- Versioning: SemVer, one version for every crate in `[workspace.package]` of `Cargo.toml` (and in the
+  `ommascore_core` workspace dependency), tagged `vX.Y.Z`. Consumers pin the tag or the crates.io version. The crates
+  are ready for crates.io; uploading is the maintainer's step (the first by token, later ones by the `publish` job
+  of `release.yml`).
 
 ## Rust service
 
@@ -173,7 +174,8 @@ This repo is a Rust workspace service (variant `rust-workspace` of the template;
 from the text above, this section wins.
 
 - The uv/Python part (`scripts/`, `tests/`) is repo tooling only; the code is the cargo workspace in `crates/`:
-  `core/` (package `ommascore-core`: pure domain, no IO, no async) and `app/` (package `ommascore`: the binary). Add an adapter crate per outside system
+  `core/` (package `ommascore-core`: pure domain, no IO, no async), `app/` (package `ommascore`: the binary) and
+  `sarif/` (package `ommascore-sarif`: the SARIF converter). Add an adapter crate per outside system
   and an API crate when a second one is needed; never put IO into core.
 - Lints live in the root `Cargo.toml` `[workspace.lints]` and every member has `[lints] workspace = true`; no
   `#![deny]`/`#![allow]` at crate roots. Suppress with `#[expect(lint, reason = "...")]` only. Production code has no
@@ -190,3 +192,11 @@ from the text above, this section wins.
   with `[workspace.package] version` in `Cargo.toml`, a recorded gate pass and a `CHANGELOG.md` section.
 - Run the gate as a background job with `just q-gate-bg` and read it with `just q-gate-result`, never a hand-rolled
   `just q-check > log; tail` chain (shared practice `prepared-commands.md`).
+
+## Tasks live in HQ
+
+This repo keeps no `docs/backlog/B-*.md` files: its tasks live in HQ's backlog (`backlog_repo.source = hub`,
+exported at `e9def6a4c0c314c8c9df6772f762ae5ae96b2d96`). Pick, claim, note, file and close them with the `hq` MCP (`backlog_next`,
+`backlog_file`, `backlog_done`) or `hq backlog`; the `no-backlog-files` hook refuses an item file. The old
+text of an item: `git show e9def6a4c0c314c8c9df6772f762ae5ae96b2d96:docs/backlog/<id>.md`. Practice:
+[tasks-in-hq](https://github.com/evocaslab/hq/blob/main/practices/tasks-in-hq.md).

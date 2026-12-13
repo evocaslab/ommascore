@@ -1,0 +1,23 @@
+[package]
+name = "ommascore-sarif"
+description = "Turn a SARIF 2.1.0 log into OmmaScore check-result/1 records"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["sarif", "quality", "linter", "security", "ommascore"]
+categories = ["command-line-utilities", "development-tools"]
+
+[[bin]]
+name = "ommascore-sarif"
+path = "src/main.rs"
+
+[dependencies]
+ommascore_core.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true
