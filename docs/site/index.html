@@ -1,51 +1,64 @@
 <!doctype html>
+<!-- Written by scripts/docs/site.py from docs/site-src/index.html; change that file and run `just docs-site`. -->
 <html lang="en">
   <head>
     <meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="referrer" content="strict-origin-when-cross-origin">
-    <meta name="description"
-      content="An open standard for quality assurance: check results, a health score from 0 to 100 and accept/reject verdicts.">
+    <meta name="description" content="An open standard for quality assurance: check results, a health score 0 to 100, accept/reject verdicts.">
     <link rel="canonical" href="https://docs.evocaslab.com/ommascore/">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
     <title>OmmaScore: try it</title>
+    <script type="module" src="app.js"></script>
   </head>
   <body>
-    <main>
-      <h1>OmmaScore</h1>
+    <a class="skip" href="#main">Skip to the content</a>
+    <svg class="sprite" aria-hidden="true" focusable="false"><symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5zM12 6v14"/></symbol><symbol id="i-bot" viewBox="0 0 24 24"><path d="M6 9h12v10H6zM12 9V5M10 13h.01M14 13h.01"/></symbol><symbol id="i-box" viewBox="0 0 24 24"><path d="M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10"/></symbol><symbol id="i-break" viewBox="0 0 24 24"><path d="M13 3L5 13h6l-1 8 8-10h-6z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l4 4 10-10"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M12 7v5l3 2"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></symbol><symbol id="i-cross" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-dash" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol><symbol id="i-desktop" viewBox="0 0 24 24"><path d="M3 5h18v11H3zM9 20h6M12 16v4"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M3 12h18M12 3c4 4 4 14 0 18c-4-4-4-14 0-18"/></symbol><symbol id="i-hook" viewBox="0 0 24 24"><path d="M13 4v10a4 4 0 0 1-8 0v-2M13 4h4"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 4l9 5-9 5-9-5zM3 14l9 5 9-5"/></symbol><symbol id="i-library" viewBox="0 0 24 24"><path d="M5 4v16M10 4v16M14 5l5 14"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol><symbol id="i-notes" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/></symbol><symbol id="i-page" viewBox="0 0 24 24"><path d="M5 4h14v16H5zM5 9h14"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><path d="M8 3h8v18H8zM11 18h2"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol><symbol id="i-question" viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4 2.8c-.8.3-1 .9-1 1.7M12 18h.01"/></symbol><symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 4l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/></symbol><symbol id="i-tag" viewBox="0 0 24 24"><path d="M4 12V4h8l8 8-8 8zM8 8h.01"/></symbol><symbol id="i-terminal" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM7 9l3 3-3 3M13 15h4"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></symbol><symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 4l9 16H3zM12 10v4M12 17h.01"/></symbol></svg>
+    <header>
+      <img src="logo.svg" alt="" width="56" height="56">
+      <p class="brand"><a href="index.html">OmmaScore</a> <span>An open standard for a checking score.</span></p>
+      <nav aria-label="Site">
+        <ul>
+        <li><a href="index.html" aria-current="page"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Try it</a></li>
+        <li><a href="method.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-layers"/></svg>How it works</a></li>
+        <li><a href="spec.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book"/></svg>Specification</a></li>
+        <li><a href="start.html"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg>Get started</a></li>
+        <li><a href="https://github.com/evocaslab/ommascore"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-code"/></svg>Source</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main id="main" tabindex="-1">
+      <h1>Try it</h1>
       <p>OmmaScore is a checking score: an open standard for quality assurance. Tools write one record per check; the
-        records give a health number, a coverage and an accept or reject verdict.</p>
-      <p><a href="https://github.com/evocaslab/ommascore/blob/main/docs/spec.md">Specification</a> |
-        <a href="https://github.com/evocaslab/ommascore">Source and command line</a> |
-        <a href="https://github.com/evocaslab/ommascore/blob/main/SECURITY.md">Security policy</a></p>
+        records give a health number, a coverage and an accept or reject verdict. Edit the records and watch the
+        answer. Everything runs in this page; nothing is sent anywhere.</p>
 
-      <h2>Try it</h2>
-      <p>Edit the records and watch the answer. Everything runs in this page; nothing is sent anywhere.</p>
+      <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-spark"/></svg>Examples</h2>
       <div class="row" id="examples" role="group" aria-label="Examples"></div>
-      <label for="records">Records, one <code>check-result/1</code> per line</label>
+      <label for="records"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-notes"/></svg>Records, one <code>check-result/1</code> per line</label>
       <textarea id="records" rows="14" spellcheck="false" wrap="off"></textarea>
       <div class="row">
-        <label>Policy
+        <label><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-list"/></svg>Policy
           <select id="policy">
             <option value="strict@1">strict@1 (default)</option>
             <option value="standard@1">standard@1</option>
           </select>
         </label>
-        <label>Today <input id="today" type="text" size="10" inputmode="numeric" placeholder="YYYY-MM-DD"></label>
+        <label><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg>Today <input id="today" type="text" size="10" inputmode="numeric" placeholder="YYYY-MM-DD"></label>
       </div>
       <p id="error" role="alert"></p>
 
       <section id="result" aria-labelledby="result-title">
-        <h2 id="result-title">Answer</h2>
+        <h2 id="result-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Answer</h2>
         <div class="numbers" aria-live="polite">
           <div>Verdict <strong id="verdict"></strong><span id="looser"></span></div>
           <div>Health <strong id="health"></strong><span id="health-note"></span></div>
           <div>Coverage <strong id="coverage"></strong></div>
         </div>
         <h3>Rules</h3>
-        <div class="scroll">
+        <div class="scroll" tabindex="0" role="group" aria-label="Rules">
           <table>
             <thead>
               <tr>
@@ -58,13 +71,14 @@
           </table>
         </div>
         <details>
-          <summary>The whole <code>verdict-report/1</code></summary>
+          <summary><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-code"/></svg>The whole <code>verdict-report/1</code></summary>
           <pre id="report" tabindex="0"></pre>
         </details>
       </section>
-      <noscript><p>This page needs JavaScript. The specification and the command line work without it.</p></noscript>
+      <noscript><p>This page needs JavaScript. The <a href="spec.html">specification</a> and the command line work
+        without it.</p></noscript>
 
-      <h2>The record</h2>
+      <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-notes"/></svg>The record</h2>
       <p>One JSON object per check, one per line. These three lines give health 76 and, under
         <code>strict@1</code>, the verdict reject. Schema:
         <a href="https://github.com/evocaslab/ommascore/blob/main/schema/check-result-1.schema.json">check-result-1</a>.</p>
@@ -72,9 +86,9 @@
 {"subject":"repo:demo","check":"lint","outcome":"pass","weight":50,"confidence":100}
 {"subject":"repo:demo","check":"readme","outcome":"fail","weight":40,"confidence":100}</pre>
 
-      <h2>Policies</h2>
+      <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-list"/></svg>Policies</h2>
       <p>A verdict is always read with a named, versioned policy. All of a policy's rules must hold.</p>
-      <div class="scroll">
+      <div class="scroll" tabindex="0" role="group" aria-label="Policies">
         <table>
           <thead>
             <tr>
@@ -96,10 +110,13 @@
         </table>
       </div>
 
-      <h2>Badge</h2>
+      <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tag"/></svg>Badge</h2>
       <p>A project that uses the record format or the verdict rules may show it:</p>
       <pre tabindex="0">[![uses OmmaScore](https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg)](https://github.com/evocaslab/ommascore)</pre>
     </main>
-    <script type="module" src="app.js"></script>
+    <footer>
+      <p>MIT or Apache-2.0; text CC BY 4.0. <a href="https://github.com/evocaslab/ommascore/blob/main/CHANGELOG.md">Changelog</a>
+        <a href="https://github.com/evocaslab/ommascore/blob/main/SECURITY.md">Security policy</a></p>
+    </footer>
   </body>
 </html>

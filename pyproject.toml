@@ -47,7 +47,8 @@ dev = [
     "radon>=6.0.1",
     # [extra_code_quality]-[END]
     "pydantic>=2.14.4",
-    "typer>=0.29.3",
+    "typer>=0.15",
+    "markdown-it-py>=4",
 ]
 
 [tool.pytest.ini_options]

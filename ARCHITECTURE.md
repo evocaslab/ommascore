@@ -32,7 +32,7 @@ flowchart LR
 | `crates/sarif` (`ommascore-sarif`) | the converter: a SARIF 2.1.0 log in, `check-result/1` JSON lines out; does not judge |
 | `crates/core/policies/*.toml` | the built-in policies, compiled into the core crate |
 | `golden/`, `schema/` | the contract: golden cases and the committed JSON Schema |
-| `docs/site/` | the docs page: static files with their own JavaScript verdict (`ommascore.js`), held to the golden cases by `docs/site-test/`; not published |
+| `docs/site/` | the docs site (published to GitHub Pages): committed static pages written by `scripts/docs/site.py` from `docs/site-src/`, the README, `docs/method.md` and `docs/spec.md`; "Try it" has its own JavaScript verdict (`ommascore.js`), held to the golden cases by `docs/site-test/`; `scripts/docs/a11y/` runs axe on every page |
 
 ## Codemap
 

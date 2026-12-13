@@ -40,3 +40,19 @@ docs-actions-add *args:
 [positional-arguments]
 docs-chores *args:
     uv run --script scripts/docs/chores.py "$@"
+
+# Write the pages of the docs site (docs/site/) from their sources
+[group('docs')]
+docs-site:
+    uv run --script scripts/docs/site.py build
+
+# Render the Atlas diagrams of the docs site (needs evocaslab-atlas; ATLAS_BIN names it)
+[group('docs')]
+docs-site-diagrams:
+    uv run --script scripts/docs/site.py diagrams
+
+# Check the docs site: pages and diagrams are current, then axe (WCAG 2.2 AA) on every page (needs Chrome or Chromium)
+[group('docs')]
+docs-site-check:
+    uv run --script scripts/docs/site.py check
+    bash scripts/docs/site-a11y.sh

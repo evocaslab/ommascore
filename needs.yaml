@@ -20,6 +20,13 @@ needs:
      fix: "install GitHub CLI, then: gh auth login && gh auth setup-git"}
   - {kind: tool, name: node, contexts: [develop, ci], level: required,
      why: "the docs page tests and the markdownlint hook run on Node", check: command, fix: install Node (fnm)}
+  - {kind: tool, name: chromium, contexts: [develop, test, ci], level: required,
+     why: "the accessibility check of the docs site runs in Google Chrome or Chromium (CHROME_BIN names another)",
+     check: none, fix: install Google Chrome or Chromium}
+  - {kind: tool, name: evocaslab-atlas, contexts: [develop], level: optional,
+     fallback: the committed diagrams stay; a changed model needs it,
+     why: "renders the diagrams of the docs site (just docs-site-diagrams)", check: command,
+     fix: "cargo install --locked --git https://github.com/evocaslab/atlas evocaslab-atlas"}
   - {kind: tool, name: tmux, contexts: [develop], level: optional, fallback: run Claude Code in a plain terminal,
      why: hosts the Claude Code sessions (just cc-1), check: command, fix: install tmux}
   - {kind: tool, name: claude, contexts: [develop], level: optional, fallback: edit by hand without agent sessions,

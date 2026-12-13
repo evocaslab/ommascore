@@ -2,6 +2,8 @@
 
 OmmaScore is a checking score: an open standard for quality assurance.
 
+**[Docs: try it in your browser](https://docs.evocaslab.com/ommascore/)**
+
 This repository is the standard as a Rust library: the `check-result/1` record and its JSON Schema, health 0-100 with
 coverage and the critical-cap rule, and accept/reject verdicts from named, versioned policies (`strict@1`,
 `standard@1`). Pure code, no IO, no clock (`today` is an argument). The golden cases in `golden/` are the contract
@@ -11,9 +13,9 @@ Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`
 [`crates/sarif`](crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records).
 The standard itself, independent of any code: **[specification](docs/spec.md)**.
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
-A page to try records and see the verdict live is in [docs/site/](docs/site/index.html); the `Pages` workflow
-publishes it on a merge to `main`. To open it from a clone: `python -m http.server -d docs/site` (any static file
-server works), then <http://localhost:8000/>.
+The docs site is [docs/site/](docs/site/index.html): try records and see the verdict live, how a verdict is made, the
+specification. The `Pages` workflow publishes it on a merge to `main`. To open it from a clone:
+`python -m http.server -d docs/site` (any static file server works), then <http://localhost:8000/>.
 
 ## Quick start
 
@@ -117,6 +119,9 @@ just q-fast      # edit loop: fmt, clippy, ruff, ty on changed files
 just q-schema    # rewrite the two files in schema/ after a record or report change
 just q-check     # full gate: fmt, clippy -D warnings, doc, nextest + doc tests, cargo-deny, script checks
 just q-clippy    # clippy only; q-test runs the tests, q-deny the supply-chain check (network)
+just docs-site   # rewrite the docs site after a change to its sources, this README or the specification
+just docs-site-diagrams  # redraw its diagram after a change in docs/architecture/score/ (needs evocaslab-atlas)
+just docs-site-check     # the site is current and axe finds no WCAG 2.2 AA fault (Node, Chrome or Chromium)
 just release-check   # on a clean main: the tag equals the `version` in Cargo.toml
 just release 0.2.0   # tag v0.2.0 locally (maintainer's step); add `push` to push main and the tag
 ```
@@ -150,6 +155,8 @@ Generated from `needs.yaml` (`needs render`).
 | `prek` (tool) | develop | required | runs the gate hooks (.pre-commit-config.yaml) |
 | `gh` (tool) | develop, release | required | pull requests, issues and the template clones |
 | `node` (tool) | develop, ci | required | the docs page tests and the markdownlint hook run on Node |
+| `chromium` (tool) | develop, test, ci | required | the accessibility check of the docs site runs in Google Chrome or Chromium (CHROME_BIN names another) |
+| `evocaslab-atlas` (tool) | develop | optional | renders the diagrams of the docs site (just docs-site-diagrams) |
 | `tmux` (tool) | develop | optional | hosts the Claude Code sessions (just cc-1) |
 | `claude` (tool) | develop | optional | Claude Code is the agent that works in this repo |
 | `cargo` (tool) | develop, test, ci, release | required | builds and checks the Rust workspace |

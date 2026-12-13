@@ -14,10 +14,25 @@ function element(tag, content, className) {
   return node;
 }
 
+// The icons of the page's sprite. Decoration only: the words beside each say the same.
+const EXAMPLE_ICONS = ["check", "warn", "break", "cross", "question", "dash"];
+const VERDICT_ICONS = { accept: "check", reject: "cross" };
+
+function icon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("class", "icon");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("focusable", "false");
+  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+  use.setAttribute("href", `#i-${name}`);
+  svg.append(use);
+  return svg;
+}
+
 const known = (value, unit) => (value === null ? "unknown" : `${value}${unit}`);
 
 function show(result) {
-  byId("verdict").textContent = result.verdict;
+  byId("verdict").replaceChildren(icon(VERDICT_ICONS[result.verdict]), result.verdict);
   byId("verdict").className = result.verdict;
   byId("health").textContent = known(result.health, "");
   byId("health-note").textContent = result.cap
@@ -30,7 +45,9 @@ function show(result) {
       const row = document.createElement("tr");
       const name = element("th", r.rule);
       name.scope = "row";
-      row.append(name, element("td", r.ok ? "holds" : "fails", r.ok ? "accept" : "reject"), element("td", r.detail));
+      const state = element("td", r.ok ? "holds" : "fails", r.ok ? "accept" : "reject");
+      state.prepend(icon(r.ok ? "check" : "cross"));
+      row.append(name, state, element("td", r.detail));
       return row;
     }),
   );
@@ -56,8 +73,9 @@ function load(example) {
 }
 
 byId("examples").append(
-  ...EXAMPLES.map((example) => {
+  ...EXAMPLES.map((example, position) => {
     const button = element("button", example.label);
+    button.prepend(icon(EXAMPLE_ICONS[position]));
     button.type = "button";
     button.addEventListener("click", () => load(example));
     return button;

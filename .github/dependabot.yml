@@ -49,6 +49,21 @@ updates:
       security:
         applies-to: security-updates
         patterns: ["*"]
+  # The accessibility check of the docs site (axe and the browser driver).
+  - package-ecosystem: npm
+    directory: /scripts/docs/a11y
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
