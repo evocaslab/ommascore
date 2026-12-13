@@ -352,6 +352,57 @@ text for people) and <code>failed</code>.</p>
 </table></div>
 <p>A list may be empty when a rule fails for want of records. An undecidable set has no report.</p>
 <p>A command that implements the verdict exits 0 for accept, 1 for reject and 2 for undecidable.</p>
+<p>A report may also hold <code>parts</code>, only when asked for: health, coverage and <code>partial</code> of the records of each part (<code>kind</code>
+and <code>id</code>, in the order they first appear; <code>null</code> for both for the records without a part). <code>parent</code> rolls nothing up,
+and the parts do not change the verdict.</p>
+<h2 id="comparing-two-runs-diff-report1"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-page"/></svg>Comparing two runs: <code>diff-report/1</code></h2>
+<p><code>diff</code> answers &quot;did this run add anything bad?&quot; about the records of an old and a new run of one subject, described by
+<a href="https://github.com/evocaslab/ommascore/blob/main/schema/diff-report-1.schema.json">diff-report-1.schema.json</a>. Two subjects, or a new run without any record, are
+undecidable.</p>
+<p>A finding is a <code>fail</code> or <code>warn</code>. Its identity is its <code>check</code> and its part (<code>kind</code> and <code>id</code>); evidence is not part of
+it, as line numbers move. Old findings under an active suppression are set aside. Each new finding takes at most one old
+finding of its identity, the unsuppressed new ones first, in three passes: same outcome and evidence, then same outcome,
+then any. New findings under an active suppression are not reported.</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
+<thead>
+<tr>
+<th>List</th>
+<th>Holds</th>
+<th>Rejects</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>new_failures</code></td>
+<td>a <code>fail</code> with no partner, or whose partner was a <code>warn</code></td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>new_warnings</code></td>
+<td>a <code>warn</code> with no partner</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>fixed</code></td>
+<td>an old finding with no partner whose check ran again</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>unverified</code></td>
+<td>any other old finding with no partner</td>
+<td>yes</td>
+</tr>
+<tr>
+<td><code>unchecked</code></td>
+<td>an <code>unknown</code> or <code>error</code> the old run did not have (same check, part and outcome)</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table></div>
+<p>A check ran again when the new run has a <code>pass</code>, <code>good</code>, <code>warn</code>, <code>fail</code>, <code>info</code> or <code>n-a</code> record of it, or of the same
+<code>checker</code> (compared without a trailing version), and no <code>unknown</code> or <code>error</code> of it for the same part or for no part.
+<code>health</code> and <code>coverage</code> give the <code>old</code> and <code>new</code> numbers, computed with the policy's <code>[score]</code> table; the accept rules
+of the policy are not applied. A command exits 0 for accept, 1 for reject and 2 for undecidable.</p>
 <h2 id="conformance"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Conformance</h2>
 <p>An implementation conforms when it gives the expected answer for every file in <a href="https://github.com/evocaslab/ommascore/blob/main/golden/README.md">golden/</a>. Each
 file names its records, policy, day and numbers:</p>
@@ -434,6 +485,18 @@ file names its records, policy, day and numbers:</p>
 <tr>
 <td><code>report/03-unknown.json</code></td>
 <td>a report with unknown health</td>
+</tr>
+<tr>
+<td><code>diff/01-old-debt-does-not-block.json</code></td>
+<td>a known fail does not reject a diff</td>
+</tr>
+<tr>
+<td><code>diff/02-new-and-fixed.json</code></td>
+<td>a warn that became a fail rejects; a fixed finding and a new warning</td>
+</tr>
+<tr>
+<td><code>diff/03-checker-did-not-run.json</code></td>
+<td>a finding whose check errored is unverified, not fixed</td>
 </tr>
 </tbody>
 </table></div>

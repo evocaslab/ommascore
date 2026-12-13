@@ -123,7 +123,11 @@ fn the_example_on_the_page_gives_the_numbers_it_states() {
 fn the_conformance_table_lists_exactly_the_golden_cases() {
     let spec = read("docs/spec.md").unwrap();
     let mut files = Vec::new();
-    for (dir, prefix) in [("golden", ""), ("golden/report", "report/")] {
+    for (dir, prefix) in [
+        ("golden", ""),
+        ("golden/diff", "diff/"),
+        ("golden/report", "report/"),
+    ] {
         for entry in fs::read_dir(root().join(dir)).unwrap() {
             let name = entry.unwrap().file_name().to_string_lossy().into_owned();
             if Path::new(&name).extension().is_some_and(|e| e == "json") {

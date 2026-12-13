@@ -1,23 +1,32 @@
-//! The command line: `verdict` and `schema`. Reads, prints and returns an exit code; the judging is in the core crate.
+//! The command line: `verdict`, `diff` and `schema`. Reads, prints and returns an exit code; the judging is in the core
+//! crate.
 //!
 //! Exit codes: 0 accept, 1 reject, 2 the tool could not decide (bad input or date, records of more than one subject,
 //! unknown or missing policy, bad usage).
 
+use std::fmt::Write as _;
 use std::io::{Read, Write};
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use ommascore_core::{
-    CheckResult, Policy, check_result_schema, is_calendar_date, report, verdict,
-    verdict_report_schema,
+    CheckResult, PartHealth, by_part, by_subject, check_result_schema, diff, diff_report_schema,
+    report, verdict, verdict_report_schema,
 };
 
+use crate::input::{By, Options, records};
+
 const USAGE: &str = "usage:
-  ommascore verdict [--json] [--policy NAME@VERSION | --policy-file FILE] [--today YYYY-MM-DD] [FILE|-]
+  ommascore verdict [--json] [--by part|subject] [--policy NAME@VERSION | --policy-file FILE] [--today YYYY-MM-DD]
+                    [FILE|-]
       FILE holds one check-result/1 record per line (JSON lines), all of one subject; - or no FILE reads stdin.
       prints one line, or with --json one verdict-report/1 object with the records behind each failed rule;
+      --by part adds the health of each part; --by subject judges every subject of a mixed file, one line each;
       exit 0 accept, 1 reject, 2 undecidable (nothing on stdout)
-  ommascore schema [record|verdict]
-      prints the JSON Schema of one record (the default) or of the --json report
+  ommascore diff [--json] [--policy NAME@VERSION | --policy-file FILE] [--today YYYY-MM-DD] OLD NEW
+      compares two runs of one subject (- for one of them reads stdin): prints the new, fixed and unverified findings
+      and the health change, or with --json one diff-report/1 object;
+      exit 0 nothing new, 1 a new failure or something no longer checked, 2 undecidable
+  ommascore schema [record|verdict|diff]
+      prints the JSON Schema of one record (the default), of the verdict report or of the diff report
   ommascore --version
       prints the version and the commit it was built from
   ommascore --help
@@ -31,39 +40,47 @@ const VERSION: &str = concat!(
     ")"
 );
 
+type ReadFile<'a> = &'a dyn Fn(&str) -> std::io::Result<String>;
+
 /// Run one command. `read_file` reads a path (a seam for tests), `stdin` is the fallback input.
 pub fn run(
     args: &[String],
-    read_file: &dyn Fn(&str) -> std::io::Result<String>,
+    read_file: ReadFile<'_>,
     stdin: &mut dyn Read,
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> u8 {
-    match args.first().map(String::as_str) {
-        Some("--version") => say(out, &format!("ommascore {VERSION}"), 0),
-        Some("--help" | "-h" | "help") => say(out, USAGE, 0),
-        Some("verdict" | "schema") if args[1..].iter().any(|a| a == "--help" || a == "-h") => {
-            say(out, USAGE, 0)
+    let command = args.first().map(String::as_str);
+    let result = match command {
+        Some("--version") => return say(out, &format!("ommascore {VERSION}"), 0),
+        Some("--help" | "-h" | "help") => return say(out, USAGE, 0),
+        Some("verdict" | "diff" | "schema")
+            if args[1..].iter().any(|a| a == "--help" || a == "-h") =>
+        {
+            return say(out, USAGE, 0);
         }
         Some("schema") => {
             let schema = match args[1..] {
                 [] => check_result_schema(),
                 [ref which] if which == "record" => check_result_schema(),
                 [ref which] if which == "verdict" => verdict_report_schema(),
+                [ref which] if which == "diff" => diff_report_schema(),
                 _ => return say(err, USAGE, 2),
             };
             let text = serde_json::to_string_pretty(&schema).unwrap_or_default();
-            say(out, &text, 0)
+            return say(out, &text, 0);
         }
-        Some("verdict") => match verdict_command(&args[1..], read_file, stdin) {
-            Ok(v) => say(out, &v.line, v.code),
-            Err(msg) => say(err, &format!("ommascore: {msg}"), 2),
-        },
-        _ => say(err, USAGE, 2),
+        Some("verdict") => verdict_command(&args[1..], read_file, stdin),
+        Some("diff") => diff_command(&args[1..], read_file, stdin),
+        _ => return say(err, USAGE, 2),
+    };
+    match result {
+        Ok(v) => say(out, &v.text, v.code),
+        Err(msg) => say(err, &format!("ommascore: {msg}"), 2),
     }
 }
 
-/// Print one line and return `code`; a stream that cannot be written to is "undecidable" (2).
+/// Print one text and return `code`; a stream that cannot be written to is "undecidable" (2).
 fn say(w: &mut dyn Write, text: &str, code: u8) -> u8 {
     if writeln!(w, "{text}").is_err() {
         return 2;
@@ -72,107 +89,118 @@ fn say(w: &mut dyn Write, text: &str, code: u8) -> u8 {
 }
 
 struct Done {
-    line: String,
+    text: String,
     code: u8,
 }
 
 fn verdict_command(
     args: &[String],
-    read_file: &dyn Fn(&str) -> std::io::Result<String>,
+    read_file: ReadFile<'_>,
     stdin: &mut dyn Read,
 ) -> Result<Done, String> {
-    let (mut policy_id, mut policy_file, mut today, mut input) = (None, None, None, None);
-    let mut json = false;
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        let mut value = |name: &str| {
-            it.next()
-                .cloned()
-                .ok_or_else(|| format!("{name} needs a value"))
-        };
-        match a.as_str() {
-            "--json" => json = true,
-            "--policy" => policy_id = Some(value("--policy")?),
-            "--policy-file" => policy_file = Some(value("--policy-file")?),
-            "--today" => today = Some(value("--today")?),
-            other if other.starts_with("--") => {
-                return Err(format!("unknown option {other}\n{USAGE}"));
-            }
-            other => {
-                if input.replace(other.to_owned()).is_some() {
-                    return Err(format!("more than one input file: {other}\n{USAGE}"));
-                }
-            }
-        }
+    let o = Options::parse(args, read_file)?;
+    if let [_, second, ..] = o.files.as_slice() {
+        return Err(format!("more than one input file: {second}\n{USAGE}"));
     }
-    if policy_id.is_some() && policy_file.is_some() {
-        return Err("--policy and --policy-file together".to_owned());
+    let results = records(o.files.first().map(String::as_str), read_file, stdin)?;
+    if o.by != Some(By::Subject) {
+        return judge(&results, &o);
     }
-    let policy = match (policy_id, policy_file) {
-        (Some(id), None) => Policy::builtin(&id).map_err(|e| e.to_string())?,
-        (None, Some(path)) => {
-            let text = read_file(&path).map_err(|e| format!("policy file {path}: {e}"))?;
-            Policy::parse(&text).map_err(|e| e.to_string())?
-        }
-        _ => Policy::strict(),
+    let mut groups = by_subject(&results);
+    if groups.is_empty() {
+        // No record is no subject: judged once, so an empty file is not an accept by default.
+        groups.push(Vec::new());
+    }
+    let mut all = Done {
+        text: String::new(),
+        code: 0,
     };
-    let today = today.map_or_else(today_utc, Ok)?;
-    if !is_calendar_date(&today) {
-        return Err(format!(
-            "--today {today:?} is not a YYYY-MM-DD calendar date"
-        ));
-    }
-    let text = match input.as_deref() {
-        None | Some("-") => {
-            let mut s = String::new();
-            stdin
-                .read_to_string(&mut s)
-                .map_err(|e| format!("stdin: {e}"))?;
-            s
+    for group in &groups {
+        let one = judge(group, &o)?;
+        if !all.text.is_empty() {
+            all.text.push('\n');
         }
-        Some(path) => read_file(path).map_err(|e| format!("{path}: {e}"))?,
-    };
-    let mut results = Vec::new();
-    for (n, line) in text
-        .lines()
-        .enumerate()
-        .filter(|(_, l)| !l.trim().is_empty())
-    {
-        let r: CheckResult =
-            serde_json::from_str(line).map_err(|e| format!("line {}: {e}", n + 1))?;
-        r.validate().map_err(|e| format!("line {}: {e}", n + 1))?;
-        results.push(r);
+        if let Some(first) = group.first().filter(|_| !o.json) {
+            all.text.push_str(&first.subject);
+            all.text.push_str(": ");
+        }
+        all.text.push_str(&one.text);
+        all.code = all.code.max(one.code);
     }
-    if json {
-        let r = report(&results, &policy, &today).map_err(|e| e.to_string())?;
+    Ok(all)
+}
+
+/// The verdict on the records of one subject, as a line or a JSON report.
+fn judge(results: &[CheckResult], o: &Options) -> Result<Done, String> {
+    let parts = (o.by == Some(By::Part))
+        .then(|| by_part(results, &o.policy.score, &o.today))
+        .transpose()
+        .map_err(|e| e.to_string())?;
+    if o.json {
+        let mut r = report(results, &o.policy, &o.today).map_err(|e| e.to_string())?;
+        r.parts = parts;
         return Ok(Done {
             code: r.exit_code(),
-            line: serde_json::to_string(&r).map_err(|e| format!("report: {e}"))?,
+            text: serde_json::to_string(&r).map_err(|e| format!("report: {e}"))?,
         });
     }
-    let v = verdict(&results, &policy, &today).map_err(|e| e.to_string())?;
+    let v = verdict(results, &o.policy, &o.today).map_err(|e| e.to_string())?;
+    let mut text = v.to_string();
+    for part in parts.iter().flatten() {
+        write!(text, "\n  {}", part_line(part)).map_err(|e| e.to_string())?;
+    }
     Ok(Done {
-        line: v.to_string(),
+        text,
         code: v.exit_code(),
     })
 }
 
-/// Today's date in UTC as `YYYY-MM-DD` (days since the epoch to a civil date, H. Hinnant's algorithm).
-fn today_utc() -> Result<String, String> {
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_err(|e| format!("clock: {e}"))?
-        .as_secs();
-    let z = i64::try_from(secs / 86_400).map_err(|e| format!("clock: {e}"))? + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097);
-    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + i64::from(month <= 2);
-    Ok(format!("{year:04}-{month:02}-{day:02}"))
+/// `crate core: health 80; coverage 100 %`.
+fn part_line(p: &PartHealth) -> String {
+    let name = match (p.kind, &p.id) {
+        (Some(kind), Some(id)) => {
+            let kind = serde_json::to_value(kind).unwrap_or_default();
+            format!("{} {id}", kind.as_str().unwrap_or("part"))
+        }
+        _ => "(no part)".to_owned(),
+    };
+    let health = p
+        .health
+        .map_or_else(|| "health unknown".to_owned(), |h| format!("health {h}"));
+    let coverage = p.coverage.map_or_else(
+        || "coverage unknown".to_owned(),
+        |c| format!("coverage {c} %"),
+    );
+    let partial = if p.partial { " partial" } else { "" };
+    format!("{name}: {health}; {coverage}{partial}")
+}
+
+fn diff_command(
+    args: &[String],
+    read_file: ReadFile<'_>,
+    stdin: &mut dyn Read,
+) -> Result<Done, String> {
+    let o = Options::parse(args, read_file)?;
+    if o.by.is_some() {
+        return Err("--by is an option of verdict".to_owned());
+    }
+    let [old, new] = o.files.as_slice() else {
+        return Err(format!("diff takes two files, OLD and NEW\n{USAGE}"));
+    };
+    if old == "-" && new == "-" {
+        return Err("only one of OLD and NEW can be stdin".to_owned());
+    }
+    let old = records(Some(old), read_file, stdin)?;
+    let new = records(Some(new), read_file, stdin)?;
+    let d = diff(&old, &new, &o.policy, &o.today).map_err(|e| e.to_string())?;
+    Ok(Done {
+        code: d.exit_code(),
+        text: if o.json {
+            serde_json::to_string(&d).map_err(|e| format!("report: {e}"))?
+        } else {
+            d.to_string()
+        },
+    })
 }
 
 #[cfg(test)]
@@ -185,13 +213,21 @@ mod tests {
         r#"{"subject":"r","check":"b","outcome":"fail","weight":80,"confidence":100}"#;
 
     fn go(args: &[&str], stdin: &str) -> (u8, String, String) {
+        go_with(&[], args, stdin)
+    }
+
+    /// Run with `files` (name, text) readable and nothing else.
+    fn go_with(files: &[(&str, &str)], args: &[&str], stdin: &str) -> (u8, String, String) {
         let args: Vec<String> = args.iter().map(|s| (*s).to_owned()).collect();
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let read = |p: &str| -> std::io::Result<String> {
-            Err(std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                format!("{p} not found"),
-            ))
+            files
+                .iter()
+                .find(|(name, _)| *name == p)
+                .map(|(_, text)| (*text).to_owned())
+                .ok_or_else(|| {
+                    std::io::Error::new(std::io::ErrorKind::NotFound, format!("{p} not found"))
+                })
         };
         let code = run(&args, &read, &mut stdin.as_bytes(), &mut out, &mut err);
         (
@@ -228,6 +264,11 @@ mod tests {
             (vec!["verdict", "--policy-file", "missing.toml"], PASS),
             (vec!["verdict"], "not json"),
             (vec!["verdict", "--bogus"], PASS),
+            (vec!["verdict", "--by", "owner"], PASS),
+            (vec!["diff"], ""),
+            (vec!["diff", "-", "-"], PASS),
+            (vec!["diff", "--by", "part", "-", "b"], PASS),
+            (vec!["diff", "-", "missing.jsonl"], PASS),
             (vec!["frobnicate"], ""),
         ] {
             let (code, out, err) = go(&args, stdin);
@@ -269,18 +310,82 @@ mod tests {
     }
 
     #[test]
+    fn by_subject_judges_each_subject_and_one_reject_rejects() {
+        let other = FAIL.replace(r#""subject":"r""#, r#""subject":"q""#);
+        let input = format!("{PASS}\n{other}");
+        let args = ["verdict", "--by", "subject", "--today", "2026-12-06"];
+        let (code, out, err) = go(&args, &input);
+        assert_eq!(code, 1, "{err}");
+        let lines: Vec<&str> = out.lines().collect();
+        assert!(lines[0].starts_with("r: verdict: accept"), "{out}");
+        assert!(lines[1].starts_with("q: verdict: reject"), "{out}");
+        let (_, out, _) = go(&[&args[..], &["--json"]].concat(), &input);
+        let subjects: Vec<serde_json::Value> = out
+            .lines()
+            .map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap()["subject"].clone())
+            .collect();
+        assert_eq!(subjects, ["r", "q"]);
+    }
+
+    #[test]
+    fn by_subject_does_not_accept_an_empty_file() {
+        let whole = go(&["verdict", "--today", "2026-12-06"], "");
+        let grouped = go(&["verdict", "--by", "subject", "--today", "2026-12-06"], "");
+        assert_eq!(grouped, whole);
+        assert_eq!(grouped.0, 1, "{}", grouped.1);
+    }
+
+    #[test]
+    fn by_part_adds_the_health_of_each_part() {
+        let in_core = FAIL.replace('}', r#","part":{"kind":"component","id":"core"}}"#);
+        let input = format!("{PASS}\n{in_core}");
+        let args = ["verdict", "--by", "part", "--today", "2026-12-06"];
+        let (code, out, err) = go(&args, &input);
+        assert_eq!(code, 1, "{err}");
+        assert!(out.contains("\n  (no part): health 100;"), "{out}");
+        assert!(out.contains("\n  component core: health 0;"), "{out}");
+        let (_, out, _) = go(&[&args[..], &["--json"]].concat(), &input);
+        let r: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(r["parts"][1]["id"], "core");
+        assert_eq!(r["parts"][1]["health"], 0);
+    }
+
+    #[test]
+    fn diff_exits_0_on_old_debt_and_1_on_a_new_failure() {
+        let debt = format!("{PASS}\n{FAIL}");
+        let worse = format!("{debt}\n{}", FAIL.replace(r#""b""#, r#""c""#));
+        let files = [("old", debt.as_str()), ("new", worse.as_str())];
+        let args = ["diff", "--today", "2026-12-06", "old"];
+        let (code, out, err) = go_with(&files, &[&args[..], &["old"]].concat(), "");
+        assert_eq!(code, 0, "{out}{err}");
+        assert!(out.starts_with("diff: accept; new failures 0"), "{out}");
+        let (code, out, err) = go_with(&files, &[&args[..], &["new"]].concat(), "");
+        assert_eq!(code, 1, "{out}{err}");
+        assert!(out.contains("\n  new failure: c"), "{out}");
+        let (code, out, _) = go_with(&files, &[&args[..], &["new", "--json"]].concat(), "");
+        assert_eq!(code, 1);
+        let r: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(r["schema"], "diff-report/1");
+        assert_eq!(r["new_failures"][0]["check"], "c");
+    }
+
+    #[test]
+    fn diff_cannot_decide_on_an_empty_new_run() {
+        let files = [("old", PASS), ("new", "\n")];
+        let (code, out, err) = go_with(&files, &["diff", "old", "new"], "");
+        assert_eq!((code, out.as_str()), (2, ""), "{err}");
+        assert!(err.contains("no records"), "{err}");
+    }
+
+    #[test]
     fn exit_2_on_a_second_input_file() {
         // Both files are readable, so only the argument check can refuse them.
-        let read = |_: &str| -> std::io::Result<String> { Ok(PASS.to_owned()) };
-        for files in [["a.jsonl", "b.jsonl"], ["-", "b.jsonl"]] {
-            let args: Vec<String> = ["verdict", "--today", "2026-12-06", files[0], files[1]]
-                .map(str::to_owned)
-                .to_vec();
-            let (mut out, mut err) = (Vec::new(), Vec::new());
-            let code = run(&args, &read, &mut PASS.as_bytes(), &mut out, &mut err);
-            assert_eq!(code, 2, "{files:?}");
-            assert!(out.is_empty(), "{files:?}");
-            let err = String::from_utf8(err).unwrap();
+        let files = [("a.jsonl", PASS), ("b.jsonl", PASS)];
+        for inputs in [["a.jsonl", "b.jsonl"], ["-", "b.jsonl"]] {
+            let args = ["verdict", "--today", "2026-12-06", inputs[0], inputs[1]];
+            let (code, out, err) = go_with(&files, &args, PASS);
+            assert_eq!(code, 2, "{inputs:?}");
+            assert_eq!(out, "", "{inputs:?}");
             assert!(err.contains("more than one input file"), "{err}");
         }
     }
@@ -294,13 +399,6 @@ mod tests {
         );
         assert_eq!(code, 0, "{out}");
         assert!(out.contains("looser than default strict@1"), "{out}");
-    }
-
-    #[test]
-    fn the_clock_gives_an_iso_date() {
-        let d = today_utc().unwrap();
-        assert_eq!(d.len(), 10);
-        assert!(d.as_str() >= "2026-12-06", "{d}");
     }
 
     #[test]
@@ -350,6 +448,7 @@ mod tests {
             vec!["-h"],
             vec!["help"],
             vec!["verdict", "--help"],
+            vec!["diff", "--help"],
             vec!["schema", "-h"],
         ] {
             let (code, out, err) = go(&args, "");
@@ -359,13 +458,16 @@ mod tests {
     }
 
     #[test]
-    fn schema_names_the_record_or_the_report() {
+    fn schema_names_the_record_or_a_report() {
         let (_, record, _) = go(&["schema"], "");
         let (_, named, _) = go(&["schema", "record"], "");
         assert_eq!(record, named);
         let (code, report, _) = go(&["schema", "verdict"], "");
         assert_eq!(code, 0);
         assert!(report.contains("verdict-report/1"), "{report}");
+        let (code, report, _) = go(&["schema", "diff"], "");
+        assert_eq!(code, 0);
+        assert!(report.contains("diff-report/1"), "{report}");
         let (code, out, _) = go(&["schema", "nope"], "");
         assert_eq!((code, out.as_str()), (2, ""));
     }

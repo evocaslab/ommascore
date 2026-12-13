@@ -7,6 +7,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `ommascore diff OLD NEW` compares two runs: new failures and warnings, fixed, unverified and newly unchecked records,
+  health and coverage of both, and a "nothing new" verdict (exit 0, 1 or 2), so known debt does not block a pipeline.
+  `--json` prints `diff-report/1` (`ommascore schema diff`); golden cases in `golden/diff/`.
+- `ommascore verdict --by part` prints the health of each `part` (`parts` in the `--json` report);
+  `--by subject` judges each subject of a mixed file instead of refusing it.
 - A `scan` workflow runs the ommascan static scan on pushes to `main` and pull requests; it skips with a notice until
   the hosted runner has ommascan.
 

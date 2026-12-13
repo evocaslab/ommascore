@@ -219,6 +219,34 @@ A list may be empty when a rule fails for want of records. An undecidable set ha
 
 A command that implements the verdict exits 0 for accept, 1 for reject and 2 for undecidable.
 
+A report may also hold `parts`, only when asked for: health, coverage and `partial` of the records of each part (`kind`
+and `id`, in the order they first appear; `null` for both for the records without a part). `parent` rolls nothing up,
+and the parts do not change the verdict.
+
+## Comparing two runs: `diff-report/1`
+
+`diff` answers "did this run add anything bad?" about the records of an old and a new run of one subject, described by
+[diff-report-1.schema.json](../schema/diff-report-1.schema.json). Two subjects, or a new run without any record, are
+undecidable.
+
+A finding is a `fail` or `warn`. Its identity is its `check` and its part (`kind` and `id`); evidence is not part of
+it, as line numbers move. Old findings under an active suppression are set aside. Each new finding takes at most one old
+finding of its identity, the unsuppressed new ones first, in three passes: same outcome and evidence, then same outcome,
+then any. New findings under an active suppression are not reported.
+
+| List | Holds | Rejects |
+| --- | --- | --- |
+| `new_failures` | a `fail` with no partner, or whose partner was a `warn` | yes |
+| `new_warnings` | a `warn` with no partner | no |
+| `fixed` | an old finding with no partner whose check ran again | no |
+| `unverified` | any other old finding with no partner | yes |
+| `unchecked` | an `unknown` or `error` the old run did not have (same check, part and outcome) | yes |
+
+A check ran again when the new run has a `pass`, `good`, `warn`, `fail`, `info` or `n-a` record of it, or of the same
+`checker` (compared without a trailing version), and no `unknown` or `error` of it for the same part or for no part.
+`health` and `coverage` give the `old` and `new` numbers, computed with the policy's `[score]` table; the accept rules
+of the policy are not applied. A command exits 0 for accept, 1 for reject and 2 for undecidable.
+
 ## Conformance
 
 An implementation conforms when it gives the expected answer for every file in [golden/](../golden/README.md). Each
@@ -244,3 +272,6 @@ file names its records, policy, day and numbers:
 | `report/01-accept.json` | a whole accepting report |
 | `report/02-reject.json` | a whole rejecting report |
 | `report/03-unknown.json` | a report with unknown health |
+| `diff/01-old-debt-does-not-block.json` | a known fail does not reject a diff |
+| `diff/02-new-and-fixed.json` | a warn that became a fail rejects; a fixed finding and a new warning |
+| `diff/03-checker-did-not-run.json` | a finding whose check errored is unverified, not fixed |

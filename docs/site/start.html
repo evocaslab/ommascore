@@ -33,12 +33,12 @@
 <h2 id="quick-start"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Quick start</h2>
 <pre tabindex="0"><code class="language-bash">echo '{&quot;subject&quot;:&quot;r&quot;,&quot;check&quot;:&quot;c&quot;,&quot;outcome&quot;:&quot;fail&quot;,&quot;weight&quot;:80,&quot;confidence&quot;:100}' | cargo run -q -p ommascore -- verdict
 cargo run -q -p ommascore -- schema     # JSON Schema of one record
-cargo run -q -p ommascore -- schema verdict  # JSON Schema of the report `verdict --json` prints
+cargo run -q -p ommascore -- schema verdict  # JSON Schema of the report `verdict --json` prints (or: schema diff)
 cargo run -q -p ommascore -- --version  # ommascore X.Y.Z (commit[-dirty])
 </code></pre>
 <p><code>verdict</code> prints one line and exits 0 (accept), 1 (reject) or 2 (undecidable). It takes at most one input file.
 All records must have the same <code>subject</code>: health is one number per subject, so a mixed set is refused (exit 2), never
-pooled; group by subject before calling. <code>--today</code>, <code>suppression.added</code> and <code>suppression.until</code> must be real
+pooled; <code>--by subject</code> judges each subject on its own. <code>--today</code>, <code>suppression.added</code> and <code>suppression.until</code> must be real
 <code>YYYY-MM-DD</code> dates, else the exit code is 2. A policy file with any looser <code>[accept]</code> or <code>[score]</code> setting than
 <code>strict@1</code> is marked &quot;looser than default&quot;.</p>
 <h2 id="machine-readable-output"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-code"/></svg>Machine-readable output</h2>

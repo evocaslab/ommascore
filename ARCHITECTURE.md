@@ -28,7 +28,7 @@ flowchart LR
 | Container | What |
 | --- | --- |
 | `crates/core` (`ommascore-core`) | the library: pure domain, no IO, no clock, no async |
-| `crates/app` (`ommascore`) | the CLI: reads JSON lines, prints a verdict line or report (`--json`), exit 0, 1 or 2 |
+| `crates/app` (`ommascore`) | the CLI: reads JSON lines, prints a verdict or diff (line or `--json`), exit 0, 1 or 2 |
 | `crates/sarif` (`ommascore-sarif`) | the converter: a SARIF 2.1.0 log in, `check-result/1` JSON lines out; does not judge |
 | `crates/core/policies/*.toml` | the built-in policies, compiled into the core crate |
 | `golden/`, `schema/` | the contract: golden cases and the committed JSON Schema |
@@ -41,6 +41,8 @@ flowchart LR
 - `crates/core/src/date.rs`: strict `YYYY-MM-DD` and the day count behind the suppression cap.
 - `crates/core/src/verdict.rs`: `Policy` (parse, built-ins, hash), `verdict()`, the one-line report.
 - `crates/core/src/report.rs`: `report()`, the verdict as data (`verdict-report/1`) with the records behind it.
+- `crates/core/src/diff.rs`: `diff()`, what changed between two runs (`diff-report/1`).
+- `crates/app/src/input.rs`: the CLI's options, policy, day and record files; `cli.rs` runs the commands.
 - `crates/core/src/bands.rs`: score levels, severity aliases (`data/severity-aliases.toml`).
 - `crates/sarif/src/convert.rs`: the SARIF mapping; `tests/convert.rs` holds its rules and golden logs of three tools.
 - `crates/core/tests/golden.rs`: runs `golden/**/*.json` and checks the schema files are current.

@@ -196,6 +196,17 @@ impl Policy {
         format!("{}@{}", self.name, self.version)
     }
 
+    /// How this policy is named in every output.
+    #[must_use]
+    pub fn reference(&self) -> PolicyRef {
+        PolicyRef {
+            name: self.name.clone(),
+            version: self.version,
+            hash: self.hash.clone(),
+            looser_than_default: self.is_looser_than_default(),
+        }
+    }
+
     /// True when some setting of this policy, in `[accept]` or `[score]`, is looser than the default policy's:
     /// it can accept, or score higher, what `strict@1` would not.
     #[must_use]
@@ -445,12 +456,7 @@ pub fn verdict(
 
     Ok(Verdict {
         accept: rules.iter().all(|r| r.ok),
-        policy: PolicyRef {
-            name: policy.name.clone(),
-            version: policy.version,
-            hash: policy.hash.clone(),
-            looser_than_default: policy.is_looser_than_default(),
-        },
+        policy: policy.reference(),
         rules,
         health,
     })
