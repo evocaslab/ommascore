@@ -1,0 +1,246 @@
+# OmmaScore specification
+
+OmmaScore is an open standard for a checking score: tools write one record per check, and anyone can compute from those
+records the same health number, coverage and accept or reject verdict. This page is the whole rule set, in no
+programming language. The Rust crate in this repository is one implementation of it.
+
+Version: `check-result/1` records, `verdict-report/1` reports, policies `strict@1` and `standard@1`. Where this page
+and a [golden case](../golden/README.md) disagree, it is a bug: report it.
+
+## Terms
+
+- **Subject**: the one thing that is judged (a repository, a scan, a service).
+- **Record**: one result of one check on one subject.
+- **Health**: 0 to 100, "how well is this held", or unknown.
+- **Coverage**: 0 to 100, the share of the weight that was really checked, or unknown.
+- **Verdict**: accept or reject under a named policy. A third answer, **undecidable**, means the input was refused:
+  there is no health, no coverage and no verdict.
+
+Unknown is never written as 0 or 100, and undecidable is never an accept.
+
+## The record: `check-result/1`
+
+A record is a JSON object. A set of records is usually written as JSON Lines: one record per line, blank lines
+ignored. The machine-readable form of this section is
+[check-result-1.schema.json](../schema/check-result-1.schema.json).
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `subject` | yes | what was checked; text with at least one character that is not white space |
+| `check` | yes | the check id; same rule |
+| `outcome` | yes | what happened, see below |
+| `weight` | yes | integer 0 to 100: how much the check counts, pass or fail |
+| `confidence` | yes | integer 0 to 100: how sure the checker is of the outcome |
+| `checker` | no | the tool and version that ran the check |
+| `evidence` | no | why, in one line |
+| `part` | no | the piece of the subject: `kind` (`component`, `package`, `directory`, `service`, `dependency`, `file`), `id`, optional `parent` |
+| `suppression` | no | a decision to look away, see [Suppressions](#suppressions) |
+
+An optional field may be left out or be `null`. An unknown key is refused, in the record, in `part` and in
+`suppression`. A producer never writes a key twice; a reader may refuse one that is (the Rust crate does).
+`severity` is the old name of `weight`: a reader accepts it instead of `weight` (never beside it) for one minor
+release, and a writer writes `weight`.
+
+| `outcome` | Meaning | In health | In coverage |
+| --- | --- | --- | --- |
+| `pass` | a required check ran and found no problem | yes, full credit | checked |
+| `good` | an optional good practice was found | yes, full credit | checked |
+| `warn` | a minor or advisory problem | yes, `warn_credit` | checked |
+| `fail` | a problem was found | yes, no credit | checked |
+| `unknown` | the check ran but could not decide | no | not checked |
+| `error` | the checker itself broke (crash, timeout) | no | not checked |
+| `info` | an observation with no judgment | no | no |
+| `n-a` | the check does not apply | no | no |
+
+A severity label exists only for `fail` and `warn`, and is read from `weight`: 0 info, 1 to 39 low, 40 to 69 medium,
+70 to 89 high, 90 to 100 critical.
+
+## Before judging
+
+The whole set is refused (undecidable) when any of these holds:
+
+- a line is not a valid record;
+- the records name more than one `subject` (compared as written; suppressed and uncounted records included);
+- the day of judging, `today`, or a record's `suppression.added` or `suppression.until`, is not a real calendar date
+  written `YYYY-MM-DD`;
+- `suppression.where` is not `file:<path>`, `inline:<path:line>` or `baseline:<file>` with something after the colon;
+- the policy is unknown or invalid.
+
+`today` is an input, so the same records and the same day always give the same answer.
+
+## Suppressions
+
+`suppression` holds `who`, `why`, `added`, `until`, `where` and `state` (`active`, `expired`, `unused`, `no-reason`),
+all optional. A suppression is **active** on `today` only when all of these hold:
+
+1. `why` has at least one character that is not white space;
+2. `state` is absent or `active` (any other state ends it; `active` never overrides the dates);
+3. `added` is present and `today` is not before it;
+4. `today` is not after the last day, which is the earlier of `until` (when present) and `added` plus 90 days.
+
+A record with an active suppression is left out of health and coverage and cannot fail `no_fail_at`, `min_health` or
+`min_coverage`. With any other suppression the record counts as its outcome.
+
+## Health and coverage
+
+Take the records without an active suppression. For each **counted** record (`pass`, `good`, `warn`, `fail`):
+
+```text
+w      = max(weight, 1) * confidence      (confidence is 100 when confidence_weighting is false)
+credit = 1000 for pass and good, round(1000 * warn_credit) for warn, 0 for fail
+health = round(100 * sum(w * credit) / sum(w * 1000))
+```
+
+For each **unchecked** record (`unknown`, `error`), whatever its confidence:
+
+```text
+u        = max(weight, 1) * 100
+coverage = round(100 * sum(w) / (sum(w) + sum(u)))
+```
+
+All arithmetic is on integers and `round` is half up, so every machine gets the same number. Health is unknown when
+`sum(w)` is 0 (no counted record, or only records of confidence 0). Coverage is unknown when `sum(w) + sum(u)` is 0.
+Coverage under 50 is marked **partial**.
+
+**Critical cap.** When the policy has `critical_cap`, and at least one counted `fail` has `weight >= min_severity` and
+`confidence >= min_confidence`, and health is above `health_max`, health becomes `health_max`. The number before the
+cap is reported as uncapped health.
+
+### Example
+
+```json
+{
+  "name": "three passes of weight 60 and one fail of weight 40",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo:x", "check": "c", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo:x", "check": "d", "outcome": "fail", "weight": 40, "confidence": 100 }
+  ],
+  "expect": {
+    "health": 82, "uncapped": 82, "coverage": 100, "capped": false, "accept": false,
+    "failed_rules": ["no_fail_at", "min_health"]
+  }
+}
+```
+
+The three passes give 18000, the fail adds 4000 to the total: 18000 / 22000 = 81.8, so health is 82.
+
+## Policies
+
+A policy is a TOML file with a name, a version, a `[score]` table (how health is computed) and an `[accept]` table
+(rules that must all hold). A policy is named `name@version`; a published version never changes. A verdict records the
+name, the version and the SHA-256 of the file text, so an old result can be judged again and compared. An unknown key,
+a `warn_credit` outside 0 to 1 or a threshold above 100 makes the file invalid.
+
+| Rule | Does not hold when |
+| --- | --- |
+| `no_fail_at` | a `fail` without an active suppression has `weight >= min_severity` and `confidence >= min_confidence`; no table, no rule |
+| `min_health` | health is known and below the number (unknown health is left to `unknown_health`) |
+| `min_coverage` | coverage is below the number; unknown coverage counts as 0 |
+| `required_members` | `all-ran` and some record has outcome `error`, suppressed or not; `any` never fails |
+| `suppressions` | `unexpired` and a `fail` or `warn` record has a suppression that is not active; `ignore` never fails |
+| `unknown_health` | `reject` and health is unknown; `accept` never fails |
+
+The verdict is **accept** when every rule holds, otherwise **reject**. `strict@1` is the default: an implementation
+that is told no policy uses it. A policy is **looser than default** when it can accept, or score higher, what
+`strict@1` would not (a rule off, lower or more forgiving, more credit for a warn, no confidence weighting, a weaker
+critical cap), and its verdict says so.
+
+### `strict@1`
+
+SHA-256 `fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5` of this text, with a final newline:
+
+```toml
+# strict@1: the default when no policy is named (the strictest policy is the default).
+name = "strict"
+version = 1
+
+[score]                       # how health is computed (same in every built-in policy)
+warn_credit = 0.5
+confidence_weighting = true
+critical_cap = { health_max = 49, min_severity = 90, min_confidence = 70 }
+
+[accept]                      # every rule must hold for accept
+no_fail_at = { min_severity = 40, min_confidence = 0 }    # no active fail from medium up, however sure
+min_health = 90               # the "good" band
+min_coverage = 80             # percent of the weight that was really checked
+required_members = "all-ran"  # a checker that did not run (error) rejects: fail closed
+suppressions = "unexpired"    # an expired or reasonless suppression counts as an active fail
+unknown_health = "reject"     # no counted result: no evidence, so no accept
+```
+
+### `standard@1`
+
+Opt-in, looser than the default on three rules. SHA-256
+`8a88a048cb65962a6741b25ffa9738fe15095cc2d763ccda819fa49ebe2148e9`:
+
+```toml
+# standard@1: opt-in. A first scan of an old repo, a lab target. Looser than strict@1 on three rules.
+name = "standard"
+version = 1
+
+[score]
+warn_credit = 0.5
+confidence_weighting = true
+critical_cap = { health_max = 49, min_severity = 90, min_confidence = 70 }
+
+[accept]
+no_fail_at = { min_severity = 90, min_confidence = 70 }   # only a sure critical fail rejects
+min_health = 50
+min_coverage = 50
+required_members = "all-ran"
+suppressions = "unexpired"
+unknown_health = "reject"
+```
+
+## The report: `verdict-report/1`
+
+The verdict as data, described by [verdict-report-1.schema.json](../schema/verdict-report-1.schema.json): `schema`,
+`verdict` (`accept` or `reject`), `subject` (`null` for an empty set), `today`, `policy` (`name`, `version`, `hash`,
+`looser_than_default`), `health`, `health_uncapped`, `coverage`, `partial`, `cap` (`null`, or the rule, the number of
+critical fails and `health_max`), `rules` (every rule in the order of the table above, each with `ok` and a `detail`
+text for people) and `failed`.
+
+`failed` lists the rules that did not hold, each with the records behind it, in input order:
+
+| Rule | Records |
+| --- | --- |
+| `no_fail_at` | the fails that meet the bound |
+| `min_health` | every `fail` and `warn` without an active suppression |
+| `min_coverage` | every `unknown` and `error` without an active suppression |
+| `required_members` | every `error` |
+| `suppressions` | every `fail` and `warn` whose suppression is not active |
+| `unknown_health` | every record |
+
+A list may be empty when a rule fails for want of records. An undecidable set has no report.
+
+A command that implements the verdict exits 0 for accept, 1 for reject and 2 for undecidable.
+
+## Conformance
+
+An implementation conforms when it gives the expected answer for every file in [golden/](../golden/README.md). Each
+file names its records, policy, day and numbers:
+
+| Case | Shows |
+| --- | --- |
+| `01-all-pass.json` | health 100, accept |
+| `02-medium-fail-strict.json` | a medium fail rejects under `strict@1` |
+| `03-medium-fail-standard.json` | the same set accepted under `standard@1` |
+| `04-critical-cap-strict.json` | the critical cap |
+| `05-unknown-lowers-coverage.json` | unknown lowers coverage, never raises health |
+| `06-checker-did-not-run.json` | an `error` rejects |
+| `07-nothing-counted.json` | no evidence is no accept |
+| `08-expired-suppression.json` | an expired suppression counts as a fail |
+| `09-valid-suppression.json` | an active suppression leaves the record out |
+| `10-warn-half-credit.json` | a warn earns half |
+| `11-legacy-severity-key.json` | the old `severity` key |
+| `12-unsure-critical-fail.json` | an unsure critical fail neither caps nor rejects |
+| `13-suppression-past-the-90-day-cap.json` | the 90-day limit |
+| `14-invalid-date.json` | an impossible date refuses the set |
+| `15-mixed-subjects.json` | two subjects refuse the set |
+| `report/01-accept.json` | a whole accepting report |
+| `report/02-reject.json` | a whole rejecting report |
+| `report/03-unknown.json` | a report with unknown health |

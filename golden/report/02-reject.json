@@ -1,0 +1,101 @@
+{
+  "name": "pass 50 and fail 80: health 38 (50/130), so no_fail_at and min_health name the failed record",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    {
+      "subject": "repo",
+      "check": "readme",
+      "outcome": "pass",
+      "weight": 50,
+      "confidence": 100
+    },
+    {
+      "subject": "repo",
+      "check": "license",
+      "outcome": "fail",
+      "weight": 80,
+      "confidence": 100,
+      "evidence": "no LICENSE file"
+    }
+  ],
+  "report": {
+    "schema": "verdict-report/1",
+    "verdict": "reject",
+    "subject": "repo",
+    "today": "2026-12-06",
+    "policy": {
+      "name": "strict",
+      "version": 1,
+      "hash": "fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5",
+      "looser_than_default": false
+    },
+    "health": 38,
+    "health_uncapped": 38,
+    "coverage": 100,
+    "partial": false,
+    "cap": null,
+    "rules": [
+      {
+        "rule": "no_fail_at",
+        "ok": false,
+        "detail": "1 active fail at weight >= 40 and confidence >= 0 [check license]"
+      },
+      {
+        "rule": "min_health",
+        "ok": false,
+        "detail": "health 38 >= 90"
+      },
+      {
+        "rule": "min_coverage",
+        "ok": true,
+        "detail": "coverage 100 % >= 80"
+      },
+      {
+        "rule": "required_members",
+        "ok": true,
+        "detail": "0 checker(s) did not run"
+      },
+      {
+        "rule": "suppressions",
+        "ok": true,
+        "detail": "0 valid, 0 expired or without a reason"
+      },
+      {
+        "rule": "unknown_health",
+        "ok": true,
+        "detail": "health known"
+      }
+    ],
+    "failed": [
+      {
+        "rule": "no_fail_at",
+        "detail": "1 active fail at weight >= 40 and confidence >= 0 [check license]",
+        "records": [
+          {
+            "subject": "repo",
+            "check": "license",
+            "outcome": "fail",
+            "weight": 80,
+            "confidence": 100,
+            "evidence": "no LICENSE file"
+          }
+        ]
+      },
+      {
+        "rule": "min_health",
+        "detail": "health 38 >= 90",
+        "records": [
+          {
+            "subject": "repo",
+            "check": "license",
+            "outcome": "fail",
+            "weight": 80,
+            "confidence": 100,
+            "evidence": "no LICENSE file"
+          }
+        ]
+      }
+    ]
+  }
+}

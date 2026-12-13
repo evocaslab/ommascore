@@ -6,7 +6,11 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-publish.workspace = true
+readme = "README.md"
+keywords = ["quality", "score", "verdict", "policy", "cli"]
+categories = ["command-line-utilities", "development-tools"]
+# The tests read the user stories of the whole repository.
+exclude = ["tests/"]
 
 [[bin]]
 name = "ommascore"

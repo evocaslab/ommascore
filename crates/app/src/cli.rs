@@ -6,16 +6,22 @@
 use std::io::{Read, Write};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use ommascore_core::{CheckResult, Policy, check_result_schema, is_calendar_date, verdict};
+use ommascore_core::{
+    CheckResult, Policy, check_result_schema, is_calendar_date, report, verdict,
+    verdict_report_schema,
+};
 
 const USAGE: &str = "usage:
-  ommascore verdict [--policy NAME@VERSION | --policy-file FILE] [--today YYYY-MM-DD] [FILE|-]
+  ommascore verdict [--json] [--policy NAME@VERSION | --policy-file FILE] [--today YYYY-MM-DD] [FILE|-]
       FILE holds one check-result/1 record per line (JSON lines), all of one subject; - or no FILE reads stdin.
-      prints one line; exit 0 accept, 1 reject, 2 undecidable
-  ommascore schema
-      prints the JSON Schema of one record
+      prints one line, or with --json one verdict-report/1 object with the records behind each failed rule;
+      exit 0 accept, 1 reject, 2 undecidable (nothing on stdout)
+  ommascore schema [record|verdict]
+      prints the JSON Schema of one record (the default) or of the --json report
   ommascore --version
-      prints the version and the commit it was built from";
+      prints the version and the commit it was built from
+  ommascore --help
+      prints this text";
 
 /// `X.Y.Z (sha[-dirty])`; the commit is `unknown` when the build had no git checkout (build.rs).
 const VERSION: &str = concat!(
@@ -35,8 +41,18 @@ pub fn run(
 ) -> u8 {
     match args.first().map(String::as_str) {
         Some("--version") => say(out, &format!("ommascore {VERSION}"), 0),
+        Some("--help" | "-h" | "help") => say(out, USAGE, 0),
+        Some("verdict" | "schema") if args[1..].iter().any(|a| a == "--help" || a == "-h") => {
+            say(out, USAGE, 0)
+        }
         Some("schema") => {
-            let text = serde_json::to_string_pretty(&check_result_schema()).unwrap_or_default();
+            let schema = match args[1..] {
+                [] => check_result_schema(),
+                [ref which] if which == "record" => check_result_schema(),
+                [ref which] if which == "verdict" => verdict_report_schema(),
+                _ => return say(err, USAGE, 2),
+            };
+            let text = serde_json::to_string_pretty(&schema).unwrap_or_default();
             say(out, &text, 0)
         }
         Some("verdict") => match verdict_command(&args[1..], read_file, stdin) {
@@ -66,6 +82,7 @@ fn verdict_command(
     stdin: &mut dyn Read,
 ) -> Result<Done, String> {
     let (mut policy_id, mut policy_file, mut today, mut input) = (None, None, None, None);
+    let mut json = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = |name: &str| {
@@ -74,6 +91,7 @@ fn verdict_command(
                 .ok_or_else(|| format!("{name} needs a value"))
         };
         match a.as_str() {
+            "--json" => json = true,
             "--policy" => policy_id = Some(value("--policy")?),
             "--policy-file" => policy_file = Some(value("--policy-file")?),
             "--today" => today = Some(value("--today")?),
@@ -124,6 +142,13 @@ fn verdict_command(
             serde_json::from_str(line).map_err(|e| format!("line {}: {e}", n + 1))?;
         r.validate().map_err(|e| format!("line {}: {e}", n + 1))?;
         results.push(r);
+    }
+    if json {
+        let r = report(&results, &policy, &today).map_err(|e| e.to_string())?;
+        return Ok(Done {
+            code: r.exit_code(),
+            line: serde_json::to_string(&r).map_err(|e| format!("report: {e}"))?,
+        });
     }
     let v = verdict(&results, &policy, &today).map_err(|e| e.to_string())?;
     Ok(Done {
@@ -291,6 +316,58 @@ mod tests {
             sha == "unknown" || (sha.len() >= 7 && sha.chars().all(|c| c.is_ascii_hexdigit())),
             "{out}"
         );
+    }
+
+    #[test]
+    fn json_prints_the_report_with_the_records_behind_each_failed_rule() {
+        let (code, out, err) = go(
+            &["verdict", "--json", "--today", "2026-12-06"],
+            &format!("{PASS}\n{FAIL}"),
+        );
+        assert_eq!(code, 1, "{err}");
+        let r: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(r["schema"], "verdict-report/1");
+        assert_eq!(r["verdict"], "reject");
+        assert_eq!(r["failed"][0]["rule"], "no_fail_at");
+        assert_eq!(r["failed"][0]["records"][0]["check"], "b");
+        let (code, out, _) = go(&["verdict", "--json", "--today", "2026-12-06"], PASS);
+        assert_eq!(code, 0, "{out}");
+        let r: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(r["verdict"], "accept");
+        assert_eq!(r["failed"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn json_prints_nothing_when_it_cannot_decide() {
+        let (code, out, err) = go(&["verdict", "--json"], "not json");
+        assert_eq!((code, out.as_str()), (2, ""), "{err}");
+    }
+
+    #[test]
+    fn help_prints_the_usage_and_exits_0() {
+        for args in [
+            vec!["--help"],
+            vec!["-h"],
+            vec!["help"],
+            vec!["verdict", "--help"],
+            vec!["schema", "-h"],
+        ] {
+            let (code, out, err) = go(&args, "");
+            assert_eq!(code, 0, "{args:?}: {err}");
+            assert!(out.starts_with("usage:"), "{args:?}: {out}");
+        }
+    }
+
+    #[test]
+    fn schema_names_the_record_or_the_report() {
+        let (_, record, _) = go(&["schema"], "");
+        let (_, named, _) = go(&["schema", "record"], "");
+        assert_eq!(record, named);
+        let (code, report, _) = go(&["schema", "verdict"], "");
+        assert_eq!(code, 0);
+        assert!(report.contains("verdict-report/1"), "{report}");
+        let (code, out, _) = go(&["schema", "nope"], "");
+        assert_eq!((code, out.as_str()), (2, ""));
     }
 
     #[test]

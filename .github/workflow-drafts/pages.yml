@@ -1,8 +1,9 @@
-# Draft: GitHub runs workflows only from .github/workflows/. Move this file there once the repo is public and its docs
-# site is ready (Pages needs a public repo on the free plan). The site is served at https://docs.evocaslab.com/<repo>/
-# through the org site's custom domain; never link the github.io URL (shared practice public-repo-standard.md, docs site).
+# Draft: GitHub runs workflows only from .github/workflows/. Switching Pages on is the maintainer's step: apply the repo
+# settings below, then move this file there.
+# The docs site (Pages needs a public repo on the free plan). It is served at https://docs.evocaslab.com/ommascore/ through
+# the org site's custom domain; never link the github.io URL.
 # Repo settings, once: Pages source "GitHub Actions"
-#   gh api -X POST repos/<owner>/<repo>/pages -f build_type=workflow
+#   gh api -X POST repos/evocaslab/ommascore/pages -f build_type=workflow
 # and the `github-pages` environment limited to the `main` branch (Settings > Environments > github-pages).
 # Actions are pinned by commit SHA (the tag in the comment); Dependabot's github-actions updates keep them current.
 name: Pages
@@ -21,7 +22,7 @@ permissions: {}
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -29,20 +30,20 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      # Replace with the repo's generator (guide, brand book, schemas as plain files at
-      # schemas/<name>-<major>.schema.json, llms.txt). Every page carries rel=canonical on the docs. URL and the CSP
-      # <meta> tag (shared practice web-site-privacy-and-headers.md, GitHub Pages: meta-CSP exception).
+      # The site page (docs/site/) and the check-result/1 schema as a plain file. Every page carries rel=canonical on the
+      # docs. URL and the CSP <meta> tag.
       - name: Build the site into _site/
         run: |
-          mkdir -p _site
+          mkdir -p _site/schemas
           cp -R docs/site/. _site/
+          cp schema/check-result-1.schema.json _site/schemas/check-result-1.schema.json
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: _site
 
   deploy:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Only this job may deploy: OIDC token, no stored secret.
     permissions:
       pages: write

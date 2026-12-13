@@ -18,8 +18,8 @@ needs:
   - {kind: tool, name: gh, contexts: [develop, release], level: required,
      why: "pull requests, issues and the template clones", check: command,
      fix: "install GitHub CLI, then: gh auth login && gh auth setup-git"}
-  - {kind: tool, name: node, contexts: [develop], level: optional, fallback: skip the markdownlint hook locally,
-     why: the markdownlint hook runs on Node, check: command, fix: install Node (fnm)}
+  - {kind: tool, name: node, contexts: [develop, ci], level: required,
+     why: "the docs page tests and the markdownlint hook run on Node", check: command, fix: install Node (fnm)}
   - {kind: tool, name: tmux, contexts: [develop], level: optional, fallback: run Claude Code in a plain terminal,
      why: hosts the Claude Code sessions (just cc-1), check: command, fix: install tmux}
   - {kind: tool, name: claude, contexts: [develop], level: optional, fallback: edit by hand without agent sessions,

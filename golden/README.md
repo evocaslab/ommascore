@@ -1,6 +1,7 @@
 # Golden cases
 
-One JSON file per case. Every binding of OmmaScore (Rust, Python, Vue) must give the same numbers.
+One JSON file per case. Every implementation of OmmaScore must give the same numbers; the Rust crate is the only one
+today, Python and Vue bindings are planned.
 
 ```json
 {
@@ -19,6 +20,11 @@ only together with the rule it shows, never just to make a test pass.
 A case that must not be judged at all has `"expect": { "refused": "<text>" }` instead: a binding reads each record
 (parse and validate), then aggregates, and the first refusal must contain that text (a field name or the reason).
 
+## Report cases
+
+`report/*.json` holds `{name, policy, today, results, report}`: `report` is the whole `verdict-report/1` object for those
+records, compared field by field, so it also fixes which records each failed rule names.
+
 `crates/core/tests/golden.rs` runs every file and checks that `schema/check-result-1.schema.json` and the record type
 accept and refuse the same records, apart from the two differences below.
 
@@ -32,4 +38,4 @@ as a JSON object, and `weight` and `confidence` without a fraction.
 | `"weight": 50.0` (also `confidence`) | accepts | refuses | JSON Schema counts a zero fraction as an integer and has no keyword that refuses it |
 | a record, `part` or `suppression` as an array of its fields in order | refuses | accepts | the derived reader does this; refusing it needs hand-written readers, and a checked object is what producers write |
 
-A binding may refuse either input. A consumer that must reject arrays validates against the schema first.
+An implementation may refuse either input. A consumer that must reject arrays validates against the schema first.

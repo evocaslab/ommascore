@@ -3,6 +3,34 @@
 All notable changes to this project are documented here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- A `scan` workflow runs the ommascan static scan on pushes to `main` and pull requests; it skips with a notice until
+  the hosted runner has ommascan.
+
+## [0.2.0] - 2026-12-13
+
+### Added
+
+- `ommascore verdict --json` prints a `verdict-report/1` object (verdict, policy, health, coverage, every rule, and each
+  failed rule with the records behind it); `ommascore schema verdict` prints its schema
+  (`schema/verdict-report-1.schema.json`); golden cases in `golden/report/`.
+- `ommascore --help`, `verdict --help` and `schema --help` print the usage and exit 0.
+- `ommascore-sarif` (new crate): turns a SARIF 2.1.0 log into `check-result/1` records; a run that did not finish or
+  reports nothing is `error` or `unknown`, never a pass.
+- [`docs/spec.md`](docs/spec.md): the specification in no programming language (record, health, coverage, policies,
+  suppressions, report), tied to the schema, the built-in policies and the golden cases by tests.
+- A docs page (`docs/site/`, not published yet): paste records and see the verdict, health and coverage; it computes in
+  the browser and is tested against every golden case.
+
+### Changed
+
+- The built-in policy files moved to `crates/core/policies/`, inside the crate that compiles them in.
+- The crates carry the metadata crates.io needs and are no longer marked `publish = false`.
+- Rust 1.100 or newer is required (the latest stable).
+
 ## [0.1.1] - 2026-12-09
 
 First public tag. `0.1.0` was tagged before publication and is not part of this repository.
