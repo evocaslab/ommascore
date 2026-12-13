@@ -2,8 +2,9 @@
 
 Not yet reviewed.
 
-`ommascore` is a library: other tools (scanners, later Python and Vue bindings) pass it `check-result/1` records and get
-a health number and an accept/reject verdict back. It has no IO, no clock and no state.
+`ommascore` is a library: other tools (scanners, later Vue bindings) pass it `check-result/1` records and get
+a health number and an accept/reject verdict back. It has no IO, no clock and no state. A Python checker vendors
+`bindings/python/ommascore.py`, the same rules in one file.
 
 ## Context
 
@@ -12,6 +13,7 @@ flowchart LR
     accTitle: Context
     accDescr: Scanners produce records; the library turns them into health and a verdict; the CLI wraps it for shells.
     scanner["Scanner or checker [service]"] -->|"calls [Rust crate]"| core["ommascore-core [library]"]
+    checker["Python checker [service]"] -->|"calls [vendored file]"| binding["ommascore.py [library]"]
     cli["ommascore CLI [binary]"] -->|"calls [Rust crate]"| core
     user(["User [person]"]) -->|"runs [CLI]"| cli
     user -->|"tries records on [browser]"| page["Docs page [static files]"]
@@ -20,7 +22,7 @@ flowchart LR
     classDef person fill:#F2E6ED,stroke:#A8558A,stroke-width:2px,color:#1B1F24
     classDef service fill:#D9EAF3,stroke:#0072B2,stroke-width:2px,color:#1B1F24
     class user person
-    class scanner,core,cli,sarif,log,page service
+    class scanner,core,cli,sarif,log,page,checker,binding service
 ```
 
 ## Containers
@@ -31,6 +33,7 @@ flowchart LR
 | `crates/app` (`ommascore`) | the CLI: reads JSON lines, prints a verdict line or report (`--json`), exit 0, 1 or 2 |
 | `crates/sarif` (`ommascore-sarif`) | the converter: a SARIF 2.1.0 log in, `check-result/1` JSON lines out; does not judge |
 | `crates/core/policies/*.toml` | the built-in policies, compiled into the core crate |
+| `bindings/python/ommascore.py` | the standard in pure Python (standard library only), one file to vendor; embeds the built-in policies byte for byte |
 | `golden/`, `schema/` | the contract: golden cases and the committed JSON Schema |
 | `docs/site/` | the docs site (published to GitHub Pages): committed static pages written by `scripts/docs/site.py` from `docs/site-src/`, the README, `docs/method.md` and `docs/spec.md`; "Try it" has its own JavaScript verdict (`ommascore.js`), held to the golden cases by `docs/site-test/`; `scripts/docs/a11y/` runs axe on every page |
 
@@ -44,6 +47,8 @@ flowchart LR
 - `crates/core/src/bands.rs`: score levels, severity aliases (`data/severity-aliases.toml`).
 - `crates/sarif/src/convert.rs`: the SARIF mapping; `tests/convert.rs` holds its rules and golden logs of three tools.
 - `crates/core/tests/golden.rs`: runs `golden/**/*.json` and checks the schema files are current.
+- `bindings/python/ommascore.py`: record, health, policy, verdict and report in Python; `tests/test_ommascore.py` runs
+  the golden cases on it, `tests/test_ommascore_parity.py` compares it with the command byte for byte.
 
 ## Invariants
 

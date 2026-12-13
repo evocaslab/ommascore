@@ -8,8 +8,8 @@
 //! - [`bands`]: the level of a 0-100 score (critical 90-100 ... info 0), the alias table for foreign labels.
 //! - [`date`]: the strict `YYYY-MM-DD` check for `today` and suppression dates.
 //!
-//! The golden cases in `golden/` at the repo root are the contract every implementation must reproduce. This crate is
-//! the only one today; Python and Vue bindings are planned.
+//! The golden cases in `golden/` at the repo root are the contract every implementation must reproduce: this crate and
+//! the Python binding in `bindings/python/` today; Vue bindings are planned.
 
 pub mod bands;
 pub mod date;
