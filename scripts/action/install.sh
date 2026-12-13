@@ -25,5 +25,6 @@ gh release download "${OMMASCORE_VERSION}" --repo "${repo}" --pattern "${archive
 gh attestation verify "${dir}/${archive}" --repo "${repo}" \
     --signer-workflow "${repo}/.github/workflows/release.yml" \
     --source-ref "refs/tags/${OMMASCORE_VERSION}"
-tar -xzf "${dir}/${archive}" -C "${dir}"
+# From inside the folder: GNU tar on Windows reads `D:\...` as a remote host.
+(cd "${dir}" && tar -xzf "${archive}")
 echo "${dir}" >>"${GITHUB_PATH}"
