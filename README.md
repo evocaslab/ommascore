@@ -134,7 +134,7 @@ it fetches the hooks and dependencies and compiles the workspace (`dev-flow.toml
 network. Hook revisions are updated by hand (`just setup-upgrade`), never by a commit.
 
 Workflows, all on GitHub-hosted runners with actions pinned by commit SHA: `ci` runs `just q-check` on pushes to `main`
-and on pull requests; `scan` runs the ommascan static scan on pushes to `main` and on pull requests (it skips with a
+and on pull requests; `dev-flow` checks the development-flow rules (`tierline check`) on the same events; `scan` runs the ommascan static scan on pushes to `main` and on pull requests (it skips with a
 notice while the hosted runner has no ommascan); `nightly` runs `just q-check` on `main` every night at 01:17 UTC (`gh workflow run nightly.yml` starts it by
 hand); `release` turns a pushed `vX.Y.Z` tag into a GitHub release and, once the maintainer has set up trusted
 publishing, uploads the crates to crates.io.

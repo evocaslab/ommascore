@@ -3,4 +3,4 @@ kind: component
 name: "T2 land gate"
 tags: [tier]
 lane: Land
-description: "just q-check on the branch merged with origin/main (the repos-ship tool), plus just q-integrity."
+description: "A pull request with the required check gate (workflow ci: just q-check), opened by the repos-ship tool; just q-integrity by hand before it."

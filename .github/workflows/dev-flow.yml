@@ -1,0 +1,32 @@
+# The development-flow rules (the `dev-flow` prek hook) as their own check, on every push to `main` and pull request.
+# No path filter, so it can be required. GitHub-hosted runner, no secrets; actions are pinned by full commit SHA
+# (Dependabot updates pin and comment together), prek comes from uv.lock.
+name: dev-flow
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  merge_group:
+
+permissions: {}
+
+concurrency:
+  group: dev-flow-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  dev-flow:
+    name: dev-flow
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: dev-flow rules
+        run: uv run --locked prek run dev-flow --all-files
