@@ -71,7 +71,8 @@ This file holds only what is specific to this repo; it wins where the two differ
 - Conformance: dev-flow
 - T0 commit: `git commit` runs the `prek` pre-commit hooks (the maintainer's `repos-commit` tool wraps it).
   T1 push: `git push` runs the `pre-push` hooks; `just q-gate-bg` by hand is advisory.
-  T2 landing: the maintainer's `repos-ship evocaslab/ommascore <branch>` (runs `just q-check` on the merged tree).
+  T2 landing: a pull request with the required check `gate`, which runs `just q-check` (the maintainer's
+  `repos-ship evocaslab/ommascore <branch>` opens it).
   T3 after merge: `ci.yml` and `dev-flow.yml` (both also on pull requests). T4 nightly: `nightly.yml`. A red T3 or T4
   blocks a deploy and a release tag, never a landing.
 - A refusal at commit or landing is fixed at its cause on the branch, then run again. Never `--no-verify` or `SKIP=`,

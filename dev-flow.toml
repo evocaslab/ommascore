@@ -10,6 +10,6 @@ prepare = ["cargo check --workspace --all-targets --all-features --locked"]
 [tiers]
 T0 = "git commit"
 T1 = "git push"
-T2 = "just q-check"
+T2 = "gh pr create"
 T3 = ".github/workflows/ci.yml"
 T4 = ".github/workflows/nightly.yml"
