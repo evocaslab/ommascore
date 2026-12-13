@@ -8,7 +8,12 @@ import pytest
 
 _ROOT: Final[Path] = Path(__file__).resolve().parent.parent
 _GATE_WORKFLOWS: Final[tuple[str, ...]] = ("workflows/ci.yml", "workflows/nightly.yml")
-_WORKFLOWS: Final[tuple[str, ...]] = (*_GATE_WORKFLOWS, "workflows/release.yml", "workflows/scan.yml")
+_WORKFLOWS: Final[tuple[str, ...]] = (
+    *_GATE_WORKFLOWS,
+    "workflows/pages.yml",
+    "workflows/release.yml",
+    "workflows/scan.yml",
+)
 
 
 def _workflow(name: str) -> str:

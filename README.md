@@ -11,10 +11,9 @@ Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`
 [`crates/sarif`](crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records).
 The standard itself, independent of any code: **[specification](docs/spec.md)**.
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
-A page to try records and see the verdict live is in [docs/site/](docs/site/index.html); it is not published yet. To open
-it from a clone: `python -m http.server -d docs/site` (any static file server works), then <http://localhost:8000/>.
-The workflow that would publish it at <https://docs.evocaslab.com/ommascore/> is ready as a draft in
-[.github/workflow-drafts/pages.yml](.github/workflow-drafts/pages.yml).
+A page to try records and see the verdict live is in [docs/site/](docs/site/index.html); the `Pages` workflow
+publishes it on a merge to `main`. To open it from a clone: `python -m http.server -d docs/site` (any static file
+server works), then <http://localhost:8000/>.
 
 ## Quick start
 
