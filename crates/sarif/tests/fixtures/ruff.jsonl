@@ -1,0 +1,2 @@
+{"subject":"repo","check":"S605","checker":"ruff 0.17.6","outcome":"fail","weight":80,"confidence":70,"evidence":"Starting a process with a shell, possible injection detected","part":{"kind":"file","id":"sample.py:6"}}
+{"subject":"repo","check":"S307","checker":"ruff 0.17.6","outcome":"fail","weight":80,"confidence":70,"evidence":"Use of possibly insecure function; consider using `ast.literal_eval`","part":{"kind":"file","id":"sample.py:7"}}

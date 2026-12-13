@@ -162,8 +162,10 @@ apply yet. Start from the stubs `docs/runbook.md` and `docs/incidents/`.
   the tag differs from the pyproject version, the tree is dirty or the tag exists (point it at the released
   package's pyproject); SemVer for packages; release notes from `docs/changelog/`; publishing and promoting to
   production are the maintainer's steps; a service keeps the previous release and pre-migration backup for rollback.
-- Versioning: SemVer, one version for both crates in `[workspace.package]` of `Cargo.toml`, tagged `vX.Y.Z`.
-  Consumers pin the tag. Nothing is published to a registry (`publish = false`).
+- Versioning: SemVer, one version for every crate in `[workspace.package]` of `Cargo.toml` (and in the
+  `ommascore_core` workspace dependency), tagged `vX.Y.Z`. Consumers pin the tag or the crates.io version. The crates
+  are ready for crates.io; uploading is the maintainer's step (the first by token, later ones by the `publish` job
+  of `release.yml`).
 
 ## Rust service
 
@@ -172,7 +174,8 @@ This repo is a Rust workspace service (variant `rust-workspace` of the template;
 from the text above, this section wins.
 
 - The uv/Python part (`scripts/`, `tests/`) is repo tooling only; the code is the cargo workspace in `crates/`:
-  `core/` (package `ommascore-core`: pure domain, no IO, no async) and `app/` (package `ommascore`: the binary). Add an adapter crate per outside system
+  `core/` (package `ommascore-core`: pure domain, no IO, no async), `app/` (package `ommascore`: the binary) and
+  `sarif/` (package `ommascore-sarif`: the SARIF converter). Add an adapter crate per outside system
   and an API crate when a second one is needed; never put IO into core.
 - Lints live in the root `Cargo.toml` `[workspace.lints]` and every member has `[lints] workspace = true`; no
   `#![deny]`/`#![allow]` at crate roots. Suppress with `#[expect(lint, reason = "...")]` only. Production code has no

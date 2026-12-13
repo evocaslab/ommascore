@@ -11,6 +11,7 @@
 //! health. A record with an active suppression is left out; an expired or reasonless one counts as its outcome.
 //! One critical fail caps health (the `critical-cap` rule) so many small passes cannot hide it.
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::record::{CheckResult, Outcome};
@@ -41,7 +42,7 @@ pub struct CriticalCap {
 }
 
 /// The cap, when it lowered the number.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct CapApplied {
     /// The rule that capped health.
     pub rule: &'static str,

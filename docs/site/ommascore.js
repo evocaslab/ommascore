@@ -1,0 +1,296 @@
+// OmmaScore in the browser: a second implementation of docs/spec.md, for the docs page only.
+// It must give every golden case the same answer as the Rust crate (docs/site-test/golden.test.mjs).
+// No IO, no clock, no dependencies.
+
+export const POLICIES = {
+  "strict@1": {
+    name: "strict",
+    version: 1,
+    hash: "fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5",
+    looser: false,
+    score: {
+      warn_credit: 0.5,
+      confidence_weighting: true,
+      critical_cap: { health_max: 49, min_severity: 90, min_confidence: 70 },
+    },
+    accept: {
+      no_fail_at: { min_severity: 40, min_confidence: 0 },
+      min_health: 90,
+      min_coverage: 80,
+      required_members: "all-ran",
+      suppressions: "unexpired",
+      unknown_health: "reject",
+    },
+  },
+  "standard@1": {
+    name: "standard",
+    version: 1,
+    hash: "8a88a048cb65962a6741b25ffa9738fe15095cc2d763ccda819fa49ebe2148e9",
+    looser: true,
+    score: {
+      warn_credit: 0.5,
+      confidence_weighting: true,
+      critical_cap: { health_max: 49, min_severity: 90, min_confidence: 70 },
+    },
+    accept: {
+      no_fail_at: { min_severity: 90, min_confidence: 70 },
+      min_health: 50,
+      min_coverage: 50,
+      required_members: "all-ran",
+      suppressions: "unexpired",
+      unknown_health: "reject",
+    },
+  },
+};
+
+const OUTCOMES = ["pass", "good", "fail", "warn", "info", "n-a", "unknown", "error"];
+const KINDS = ["component", "package", "directory", "service", "dependency", "file"];
+const STATES = ["active", "expired", "unused", "no-reason"];
+// White space as the schema spells it (not the same set as `\s`, which also holds U+FEFF).
+const SPACES = [9, 10, 11, 12, 13, 32, 0x85, 0xa0, 0x1680, 0x2028, 0x2029, 0x202f, 0x205f, 0x3000];
+for (let point = 0x2000; point <= 0x200a; point += 1) SPACES.push(point);
+const isBlank = (value) => Array.from(value).every((c) => SPACES.includes(c.codePointAt(0)));
+const MAX_SUPPRESSION_DAYS = 90;
+
+/** Days since 1970-01-01 of a strict YYYY-MM-DD calendar date, or null. */
+export function dayNumber(text) {
+  const found = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(text);
+  if (!found) return null;
+  const [year, month, day] = found.slice(1).map(Number);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  if (days === undefined || day < 1 || day > days) return null;
+  const y = year - (month <= 2 ? 1 : 0);
+  const era = Math.floor(y / 400);
+  const yoe = y - era * 400;
+  const mp = month > 2 ? month - 3 : month + 9;
+  const doy = Math.floor((153 * mp + 2) / 5) + day - 1;
+  const doe = yoe * 365 + Math.floor(yoe / 4) - Math.floor(yoe / 100) + doy;
+  return era * 146097 + doe - 719468;
+}
+
+function fail(message) {
+  throw new Error(message);
+}
+
+function object(value, keys, what) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) fail(`${what} is not an object`);
+  for (const key of Object.keys(value)) {
+    if (!keys.includes(key)) fail(`${what}: unknown field ${key}`);
+  }
+  return value;
+}
+
+function text(value, what) {
+  if (typeof value !== "string") fail(`${what} is not a text`);
+  return value;
+}
+
+function choice(value, allowed, what) {
+  if (!allowed.includes(value)) fail(`${what} must be one of ${allowed.join(", ")}`);
+  return value;
+}
+
+function score(value, what) {
+  if (!Number.isInteger(value) || value < 0 || value > 100) fail(`${what} must be an integer 0 to 100`);
+  return value;
+}
+
+/** Copy the optional text fields that are present and not null. */
+function optionalTexts(from, to, keys, what) {
+  for (const key of keys) {
+    if (from[key] !== undefined && from[key] !== null) to[key] = text(from[key], `${what}${key}`);
+  }
+}
+
+function readPart(value) {
+  object(value, ["kind", "id", "parent"], "part");
+  const part = { kind: choice(value.kind, KINDS, "part.kind"), id: text(value.id, "part.id") };
+  optionalTexts(value, part, ["parent"], "part.");
+  return part;
+}
+
+function readSuppression(value) {
+  object(value, ["who", "why", "added", "until", "where", "state"], "suppression");
+  const out = {};
+  optionalTexts(value, out, ["who", "why", "added", "until", "where"], "suppression.");
+  if (value.state !== undefined && value.state !== null) {
+    out.state = choice(value.state, STATES, "suppression.state");
+  }
+  for (const key of ["added", "until"]) {
+    if (key in out && dayNumber(out[key]) === null) {
+      fail(`suppression.${key} ${JSON.stringify(out[key])} is not a YYYY-MM-DD calendar date`);
+    }
+  }
+  if ("where" in out && !/^(file|inline|baseline):[\s\S]/.test(out.where)) {
+    fail("suppression.where is not file:<path>, inline:<path:line> or baseline:<file>");
+  }
+  return out;
+}
+
+/** Read and check one record; returns it as a report writes it. */
+export function readRecord(value) {
+  object(
+    value,
+    ["subject", "check", "checker", "outcome", "weight", "severity", "confidence", "evidence", "part", "suppression"],
+    "record",
+  );
+  if ("weight" in value === "severity" in value) fail("a record needs exactly one of weight and severity");
+  const record = { subject: text(value.subject, "subject"), check: text(value.check, "check") };
+  for (const key of ["subject", "check"]) {
+    if (isBlank(record[key])) fail(`${key} is empty`);
+  }
+  record.outcome = choice(value.outcome, OUTCOMES, "outcome");
+  record.weight = score("weight" in value ? value.weight : value.severity, "weight");
+  record.confidence = score(value.confidence, "confidence");
+  optionalTexts(value, record, ["checker", "evidence"], "");
+  if (value.part !== undefined && value.part !== null) record.part = readPart(value.part);
+  if (value.suppression !== undefined && value.suppression !== null) {
+    record.suppression = readSuppression(value.suppression);
+  }
+  return record;
+}
+
+/** Read JSON Lines: one record per line, blank lines ignored. */
+export function readLines(source) {
+  const records = [];
+  source.split("\n").forEach((line, index) => {
+    if (line.trim() === "") return;
+    try {
+      records.push(readRecord(JSON.parse(line)));
+    } catch (error) {
+      fail(`line ${index + 1}: ${error.message}`);
+    }
+  });
+  return records;
+}
+
+export function isSuppressed(record, today) {
+  const s = record.suppression;
+  if (!s || s.why === undefined || isBlank(s.why)) return false;
+  if (s.state !== undefined && s.state !== "active") return false;
+  const now = dayNumber(today);
+  const added = s.added === undefined ? null : dayNumber(s.added);
+  if (now === null || added === null) return false;
+  let last = added + MAX_SUPPRESSION_DAYS;
+  if (s.until !== undefined) last = Math.min(last, dayNumber(s.until));
+  return now >= added && now <= last;
+}
+
+const roundHalfUp = (a, b) => Math.floor((2 * a + b) / (2 * b));
+const counted = (r) => ["pass", "good", "warn", "fail"].includes(r.outcome);
+const unchecked = (r) => r.outcome === "unknown" || r.outcome === "error";
+const bad = (r) => r.outcome === "fail" || r.outcome === "warn";
+
+/** Health and coverage of one subject's records. */
+export function aggregate(records, params, today) {
+  const warn = Math.round(params.warn_credit * 1000);
+  const cap = params.critical_cap;
+  let num = 0;
+  let den = 0;
+  let checkedWeight = 0;
+  let uncheckedWeight = 0;
+  let capFails = 0;
+  for (const r of records) {
+    if (isSuppressed(r, today)) continue;
+    if (counted(r)) {
+      const w = Math.max(r.weight, 1) * (params.confidence_weighting ? r.confidence : 100);
+      const credit = r.outcome === "fail" ? 0 : r.outcome === "warn" ? warn : 1000;
+      num += w * credit;
+      den += w * 1000;
+      checkedWeight += w;
+      if (cap && r.outcome === "fail" && r.weight >= cap.min_severity && r.confidence >= cap.min_confidence) {
+        capFails += 1;
+      }
+    } else if (unchecked(r)) {
+      uncheckedWeight += Math.max(r.weight, 1) * 100;
+    }
+  }
+  const uncapped = den > 0 ? roundHalfUp(100 * num, den) : null;
+  const capped = cap && capFails > 0 && uncapped !== null && uncapped > cap.health_max;
+  const total = checkedWeight + uncheckedWeight;
+  const coverage = total > 0 ? roundHalfUp(100 * checkedWeight, total) : null;
+  return {
+    health: capped ? cap.health_max : uncapped,
+    uncapped,
+    coverage,
+    partial: coverage !== null && coverage < 50,
+    cap: capped ? { rule: "critical-cap", fails: capFails, health_max: cap.health_max } : null,
+  };
+}
+
+function recordsBehind(rule, records, accept, today) {
+  const live = (r) => !isSuppressed(r, today);
+  const filters = {
+    no_fail_at: (r) =>
+      r.outcome === "fail" &&
+      live(r) &&
+      r.weight >= accept.no_fail_at.min_severity &&
+      r.confidence >= accept.no_fail_at.min_confidence,
+    min_health: (r) => live(r) && bad(r),
+    min_coverage: (r) => live(r) && unchecked(r),
+    required_members: (r) => r.outcome === "error",
+    suppressions: (r) => r.suppression !== undefined && live(r) && bad(r),
+    unknown_health: () => true,
+  };
+  return records.filter(filters[rule]);
+}
+
+/** The verdict-report/1 object; throws when the set is undecidable. */
+export function report(records, policyId, today) {
+  const policy = POLICIES[policyId] ?? fail(`unknown policy ${policyId}`);
+  if (dayNumber(today) === null) fail(`today ${JSON.stringify(today)} is not a YYYY-MM-DD calendar date`);
+  const other = records.find((r) => r.subject !== records[0].subject);
+  if (other) {
+    fail(
+      `records of different subjects (${JSON.stringify(records[0].subject)} and ` +
+        `${JSON.stringify(other.subject)}): judge one subject at a time`,
+    );
+  }
+  const a = policy.accept;
+  const health = aggregate(records, policy.score, today);
+  const behind = (rule) => recordsBehind(rule, records, a, today);
+  const rules = [];
+  const rule = (name, ok, detail) => rules.push({ rule: name, ok, detail });
+  if (a.no_fail_at) {
+    const hits = behind("no_fail_at");
+    const first = hits.length > 0 ? ` [check ${hits[0].check}]` : "";
+    rule(
+      "no_fail_at",
+      hits.length === 0,
+      `${hits.length} active fail at weight >= ${a.no_fail_at.min_severity} ` +
+        `and confidence >= ${a.no_fail_at.min_confidence}${first}`,
+    );
+  }
+  if (health.health === null) rule("min_health", true, "health unknown, see unknown_health");
+  else rule("min_health", health.health >= a.min_health, `health ${health.health} >= ${a.min_health}`);
+  const coverage = health.coverage ?? 0;
+  rule("min_coverage", coverage >= a.min_coverage, `coverage ${coverage} % >= ${a.min_coverage}`);
+  const errors = behind("required_members").length;
+  rule("required_members", a.required_members === "any" || errors === 0, `${errors} checker(s) did not run`);
+  const valid = records.filter((r) => isSuppressed(r, today)).length;
+  const expired = behind("suppressions").length;
+  rule(
+    "suppressions",
+    a.suppressions === "ignore" || expired === 0,
+    `${valid} valid, ${expired} expired or without a reason`,
+  );
+  const known = health.health !== null;
+  rule("unknown_health", known || a.unknown_health === "accept", known ? "health known" : "no counted result");
+  return {
+    schema: "verdict-report/1",
+    verdict: rules.every((r) => r.ok) ? "accept" : "reject",
+    subject: records.length > 0 ? records[0].subject : null,
+    today,
+    policy: { name: policy.name, version: policy.version, hash: policy.hash, looser_than_default: policy.looser },
+    health: health.health,
+    health_uncapped: health.uncapped,
+    coverage: health.coverage,
+    partial: health.partial,
+    cap: health.cap,
+    rules,
+    failed: rules
+      .filter((r) => !r.ok)
+      .map((r) => ({ rule: r.rule, detail: r.detail, records: behind(r.rule) })),
+  };
+}

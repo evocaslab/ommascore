@@ -5,7 +5,10 @@ use std::process::Command;
 
 fn main() {
     // `--exclude=*` ignores every tag, so the answer is always the short sha, with `-dirty` on a changed tree.
-    let commit = git(&["describe", "--always", "--dirty", "--exclude=*"])
+    // A packaged crate (`cargo install` from crates.io) says its commit in `.cargo_vcs_info.json`; asking git there
+    // could answer for whatever repository surrounds the cargo home.
+    let commit = packaged_commit()
+        .or_else(|| git(&["describe", "--always", "--dirty", "--exclude=*"]))
         .unwrap_or_else(|| "unknown".to_owned());
     println!("cargo::rustc-env=OMMASCORE_COMMIT={commit}");
 
@@ -25,6 +28,14 @@ fn main() {
     ] {
         watch(path);
     }
+}
+
+/// The short sha `cargo package` recorded; `None` in a checkout.
+fn packaged_commit() -> Option<String> {
+    let info = std::fs::read_to_string(".cargo_vcs_info.json").ok()?;
+    let (_, after) = info.split_once("\"sha1\"")?;
+    let sha = after.split('"').nth(1)?;
+    sha.get(..7).map(str::to_owned)
 }
 
 fn watch(path: &str) {

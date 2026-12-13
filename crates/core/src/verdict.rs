@@ -7,14 +7,15 @@
 
 use std::fmt;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::health::{Health, MixedSubjects, ScoreParams, aggregate};
 use crate::record::{CheckResult, Outcome, Polarity};
 
-const STRICT_TOML: &str = include_str!("../../../policies/strict.toml");
-const STANDARD_TOML: &str = include_str!("../../../policies/standard.toml");
+const STRICT_TOML: &str = include_str!("../policies/strict.toml");
+const STANDARD_TOML: &str = include_str!("../policies/standard.toml");
 
 /// The default policy name and version.
 pub const DEFAULT_POLICY: &str = "strict@1";
@@ -249,7 +250,7 @@ fn hex_digit(nibble: u8) -> char {
 }
 
 /// The result of one accept rule.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct RuleResult {
     /// The rule name as in the policy file.
     pub rule: &'static str,
@@ -260,7 +261,7 @@ pub struct RuleResult {
 }
 
 /// Which policy judged: name, version and file hash.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 pub struct PolicyRef {
     /// The policy name.
     pub name: String,
@@ -339,6 +340,36 @@ impl fmt::Display for Verdict {
     }
 }
 
+/// The records that count against `rule`: what a reader has to look at when it does not hold. The one place that
+/// says which record fails which rule, shared by [`verdict()`] and the report.
+pub(crate) fn records_behind<'a>(
+    rule: &str,
+    results: &'a [CheckResult],
+    accept: AcceptRules,
+    today: &str,
+) -> Vec<&'a CheckResult> {
+    let live = |r: &CheckResult| !r.is_suppressed(today);
+    let bad = |r: &CheckResult| r.outcome.polarity() == Polarity::Bad;
+    results
+        .iter()
+        .filter(|r| match rule {
+            "no_fail_at" => accept.no_fail_at.is_some_and(|b| {
+                r.outcome == Outcome::Fail
+                    && live(r)
+                    && r.weight >= b.min_severity
+                    && r.confidence >= b.min_confidence
+            }),
+            "min_health" => live(r) && bad(r),
+            "min_coverage" => live(r) && matches!(r.outcome, Outcome::Unknown | Outcome::Error),
+            "required_members" => r.outcome == Outcome::Error,
+            "suppressions" => r.suppression.is_some() && live(r) && bad(r),
+            // No record counted, so each of them is why.
+            "unknown_health" => true,
+            _ => false,
+        })
+        .collect()
+}
+
 /// Judge `results` (one subject) with `policy`. `today` (`YYYY-MM-DD`) decides which suppressions still hold.
 ///
 /// # Errors
@@ -353,15 +384,7 @@ pub fn verdict(
     let mut rules = Vec::with_capacity(6);
 
     if let Some(b) = a.no_fail_at {
-        let hits: Vec<&CheckResult> = results
-            .iter()
-            .filter(|r| {
-                r.outcome == Outcome::Fail
-                    && !r.is_suppressed(today)
-                    && r.weight >= b.min_severity
-                    && r.confidence >= b.min_confidence
-            })
-            .collect();
+        let hits = records_behind("no_fail_at", results, *a, today);
         let first = hits
             .first()
             .map_or_default(|r| format!(" [check {}]", r.check));
@@ -395,29 +418,15 @@ pub fn verdict(
         detail: format!("coverage {cov} % >= {}", a.min_coverage),
     });
 
-    let errors = results
-        .iter()
-        .filter(|r| r.outcome == Outcome::Error)
-        .count();
+    let errors = records_behind("required_members", results, *a, today).len();
     rules.push(RuleResult {
         rule: "required_members",
         ok: a.required_members == RequiredMembers::Any || errors == 0,
         detail: format!("{errors} checker(s) did not run"),
     });
 
-    let (valid, bad) =
-        results
-            .iter()
-            .filter(|r| r.suppression.is_some())
-            .fold((0_usize, 0_usize), |(v, b), r| {
-                if r.is_suppressed(today) {
-                    (v + 1, b)
-                } else if r.outcome.polarity() == Polarity::Bad {
-                    (v, b + 1)
-                } else {
-                    (v, b)
-                }
-            });
+    let valid = results.iter().filter(|r| r.is_suppressed(today)).count();
+    let bad = records_behind("suppressions", results, *a, today).len();
     rules.push(RuleResult {
         rule: "suppressions",
         ok: a.suppressions == SuppressionRule::Ignore || bad == 0,
@@ -512,7 +521,7 @@ mod tests {
 
     #[test]
     fn a_loosened_score_section_is_looser_than_default() {
-        let strict = include_str!("../../../policies/strict.toml");
+        let strict = include_str!("../policies/strict.toml");
         let cap = "critical_cap = { health_max = 49, min_severity = 90, min_confidence = 70 }";
         let looser = |from: &str, to: &str| {
             assert!(strict.contains(from), "{from}");
@@ -594,14 +603,14 @@ mod tests {
             Policy::parse("name = 1"),
             Err(PolicyError::Parse(_))
         ));
-        let text = include_str!("../../../policies/strict.toml")
+        let text = include_str!("../policies/strict.toml")
             .replace("warn_credit = 0.5", "warn_credit = 1.5");
         assert!(matches!(
             Policy::parse(&text),
             Err(PolicyError::WarnCredit(_))
         ));
-        let text = include_str!("../../../policies/strict.toml")
-            .replace("min_health = 90", "min_health = 190");
+        let text =
+            include_str!("../policies/strict.toml").replace("min_health = 90", "min_health = 190");
         assert_eq!(
             Policy::parse(&text),
             Err(PolicyError::Threshold("min_health"))

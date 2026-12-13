@@ -14,10 +14,13 @@ flowchart LR
     scanner["Scanner or checker [service]"] -->|"calls [Rust crate]"| core["ommascore-core [library]"]
     cli["ommascore CLI [binary]"] -->|"calls [Rust crate]"| core
     user(["User [person]"]) -->|"runs [CLI]"| cli
+    user -->|"tries records on [browser]"| page["Docs page [static files]"]
+    log["SARIF log [file]"] -->|"is read by [file or stdin]"| sarif["ommascore-sarif [binary]"]
+    sarif -->|"builds records with [Rust crate]"| core
     classDef person fill:#F2E6ED,stroke:#A8558A,stroke-width:2px,color:#1B1F24
     classDef service fill:#D9EAF3,stroke:#0072B2,stroke-width:2px,color:#1B1F24
     class user person
-    class scanner,core,cli service
+    class scanner,core,cli,sarif,log,page service
 ```
 
 ## Containers
@@ -25,9 +28,11 @@ flowchart LR
 | Container | What |
 | --- | --- |
 | `crates/core` (`ommascore-core`) | the library: pure domain, no IO, no clock, no async |
-| `crates/app` (`ommascore`) | the CLI: reads JSON lines, prints one verdict line, exit 0, 1 or 2 |
-| `policies/*.toml` | the built-in policies, compiled into the core crate |
+| `crates/app` (`ommascore`) | the CLI: reads JSON lines, prints a verdict line or report (`--json`), exit 0, 1 or 2 |
+| `crates/sarif` (`ommascore-sarif`) | the converter: a SARIF 2.1.0 log in, `check-result/1` JSON lines out; does not judge |
+| `crates/core/policies/*.toml` | the built-in policies, compiled into the core crate |
 | `golden/`, `schema/` | the contract: golden cases and the committed JSON Schema |
+| `docs/site/` | the docs page: static files with their own JavaScript verdict (`ommascore.js`), held to the golden cases by `docs/site-test/`; not published |
 
 ## Codemap
 
@@ -35,8 +40,10 @@ flowchart LR
 - `crates/core/src/health.rs`: `aggregate()`, health, coverage, critical-cap, the one-subject check.
 - `crates/core/src/date.rs`: strict `YYYY-MM-DD` and the day count behind the suppression cap.
 - `crates/core/src/verdict.rs`: `Policy` (parse, built-ins, hash), `verdict()`, the one-line report.
+- `crates/core/src/report.rs`: `report()`, the verdict as data (`verdict-report/1`) with the records behind it.
 - `crates/core/src/bands.rs`: score levels, severity aliases (`data/severity-aliases.toml`).
-- `crates/core/tests/golden.rs`: runs `golden/*.json` and checks the schema file is current.
+- `crates/sarif/src/convert.rs`: the SARIF mapping; `tests/convert.rs` holds its rules and golden logs of three tools.
+- `crates/core/tests/golden.rs`: runs `golden/**/*.json` and checks the schema files are current.
 
 ## Invariants
 
