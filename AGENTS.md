@@ -58,9 +58,8 @@ This file holds only what is specific to this repo; it wins where the two differ
   `pyproject.toml` cooldown also covers the `uv run --script` helpers under `scripts/`.
 - Conformance: hook-revs-by-sha, uv-scripts-cooldown
 - **Needs**: `needs.yaml` states what the repo needs per context (tools, packages, services, display, env names,
-  network); add a new need in the same commit that introduces it, then `scripts/needs.py lint` and `render` (the README
-  table between the markers is generated). Never copy a pinned version into it. `scripts/needs.py` is a vendored copy:
-  do not edit it. Details:
+  network); add a new need in the same commit that introduces it, then `needs lint` and `render` (the README
+  table between the markers is generated). Never copy a pinned version into it. `needs` is an installed app (`evocaslab-needs`, pinned where the hooks call it). Details:
   shared practice `needs-by-context.md`.
 - Change repo files with the Edit and Write tools, never `cat >`, `sed -i` or a heredoc through Bash: the command guard
   denies them and every denial costs a turn. For a change in many files, Write a script and run it. Reasons:
