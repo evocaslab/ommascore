@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A `scan` workflow runs the ommascan static scan on pushes to `main` and pull requests; it skips with a notice until
+  the hosted runner has ommascan.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added

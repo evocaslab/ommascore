@@ -13,6 +13,8 @@ The standard itself, independent of any code: **[specification](docs/spec.md)**.
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
 A page to try records and see the verdict live is in [docs/site/](docs/site/index.html); it is not published yet. To open
 it from a clone: `python -m http.server -d docs/site` (any static file server works), then <http://localhost:8000/>.
+The workflow that would publish it at <https://docs.evocaslab.com/ommascore/> is ready as a draft in
+[.github/workflow-drafts/pages.yml](.github/workflow-drafts/pages.yml).
 
 ## Quick start
 
@@ -128,7 +130,8 @@ it fetches the hooks and dependencies and compiles the workspace (`dev-flow.toml
 network. Hook revisions are updated by hand (`just setup-upgrade`), never by a commit.
 
 Workflows, all on GitHub-hosted runners with actions pinned by commit SHA: `ci` runs `just q-check` on pushes to `main`
-and on pull requests; `nightly` runs it on `main` every night at 01:17 UTC (`gh workflow run nightly.yml` starts it by
+and on pull requests; `scan` runs the ommascan static scan on pushes to `main` and on pull requests (it skips with a
+notice while the hosted runner has no ommascan); `nightly` runs `just q-check` on `main` every night at 01:17 UTC (`gh workflow run nightly.yml` starts it by
 hand); `release` turns a pushed `vX.Y.Z` tag into a GitHub release and, once the maintainer has set up trusted
 publishing, uploads the crates to crates.io.
 
