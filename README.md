@@ -126,7 +126,8 @@ network. Hook revisions are updated by hand (`just setup-upgrade`), never by a c
 
 Workflows, all on GitHub-hosted runners with actions pinned by commit SHA: `ci` runs `just q-check` on pushes to `main`
 and on pull requests; `nightly` runs it on `main` every night at 01:17 UTC (`gh workflow run nightly.yml` starts it by
-hand); `release` turns a pushed `vX.Y.Z` tag into a GitHub release.
+hand); `release` turns a pushed `vX.Y.Z` tag into a GitHub release and, once the maintainer has set up trusted
+publishing, uploads the crates to crates.io.
 
 Security reports: [SECURITY.md](SECURITY.md).
 

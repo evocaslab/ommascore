@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-13
+
 ### Added
 
 - `ommascore verdict --json` prints a `verdict-report/1` object (verdict, policy, health, coverage, every rule, and each
@@ -17,6 +19,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 ### Changed
 
 - The built-in policy files moved to `crates/core/policies/`, inside the crate that compiles them in.
+- The crates carry the metadata crates.io needs and are no longer marked `publish = false`.
+- Rust 1.100 or newer is required (the latest stable).
 
 ## [0.1.1] - 2026-12-09
 
