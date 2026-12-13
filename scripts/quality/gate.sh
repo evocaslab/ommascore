@@ -99,7 +99,7 @@ ty_changed() {
     return 0
   fi
   # shellcheck disable=SC2086 # one path per word
-  uv run ty check --extra-search-path scripts/docs --extra-search-path scripts/quality ${files}
+  uv run ty check --extra-search-path scripts/docs --extra-search-path scripts/quality --extra-search-path bindings/python ${files}
 }
 
 report_fixed() {
