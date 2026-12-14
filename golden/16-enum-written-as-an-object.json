@@ -1,0 +1,9 @@
+{
+  "name": "an outcome written as an object is not an outcome: the whole set is refused",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": { "pass": null }, "weight": 60, "confidence": 100 }
+  ],
+  "expect": { "refused": "outcome" }
+}

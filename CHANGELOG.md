@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The Rust reader refuses an enum written as an object (`"outcome": {"pass": null}`, also `part.kind`,
+  `suppression.state` and the policy rules), as the schema and the Python binding already did.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

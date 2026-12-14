@@ -269,6 +269,7 @@ file names its records, policy, day and numbers:
 | `13-suppression-past-the-90-day-cap.json` | the 90-day limit |
 | `14-invalid-date.json` | an impossible date refuses the set |
 | `15-mixed-subjects.json` | two subjects refuse the set |
+| `16-enum-written-as-an-object.json` | an enum is its name: an object refuses the set |
 | `report/01-accept.json` | a whole accepting report |
 | `report/02-reject.json` | a whole rejecting report |
 | `report/03-unknown.json` | a report with unknown health |

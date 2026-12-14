@@ -11,7 +11,6 @@ No IO and no clock: `today` (`YYYY-MM-DD`) is an argument. Everything refused ra
 Where it refuses what the Rust crate reads (it fails closed, it never gives another number):
 
 - a record, `part`, `suppression` or policy table written as an array of its fields in order;
-- an enum value written as an object (`"outcome": {"pass": null}`) instead of a text;
 - a policy file that needs TOML 1.1 (for example a multi-line inline table): `tomllib` reads TOML 1.0;
 - in `aggregate`, `verdict` and `report`, a `today` that is not a calendar date (the Rust command refuses it too).
 """

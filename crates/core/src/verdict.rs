@@ -11,6 +11,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use crate::by_name::{self, Named};
 use crate::health::{Health, MixedSubjects, ScoreParams, aggregate};
 use crate::record::{CheckResult, Outcome, Polarity};
 
@@ -40,6 +41,10 @@ pub enum RequiredMembers {
     Any,
 }
 
+impl Named for RequiredMembers {
+    const EXPECTING: &'static str = "the name of a required_members rule";
+}
+
 /// What `suppressions` asks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -50,6 +55,10 @@ pub enum SuppressionRule {
     Ignore,
 }
 
+impl Named for SuppressionRule {
+    const EXPECTING: &'static str = "the name of a suppressions rule";
+}
+
 /// What a set with no counted result does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -58,6 +67,10 @@ pub enum UnknownHealth {
     Reject,
     /// Accept.
     Accept,
+}
+
+impl Named for UnknownHealth {
+    const EXPECTING: &'static str = "the name of a unknown_health rule";
 }
 
 /// The `[accept]` table: every rule must hold.
@@ -72,10 +85,13 @@ pub struct AcceptRules {
     /// The lowest coverage (percent) that accepts.
     pub min_coverage: u8,
     /// Whether an `error` record rejects.
+    #[serde(deserialize_with = "by_name::read")]
     pub required_members: RequiredMembers,
     /// How suppressions are judged.
+    #[serde(deserialize_with = "by_name::read")]
     pub suppressions: SuppressionRule,
     /// What no counted result does.
+    #[serde(deserialize_with = "by_name::read")]
     pub unknown_health: UnknownHealth,
 }
 
@@ -505,6 +521,20 @@ mod tests {
             Policy::builtin("nope@1"),
             Err(PolicyError::Unknown("nope@1".into()))
         );
+    }
+
+    #[test]
+    fn a_policy_enum_written_as_a_table_is_refused() {
+        for name in [r#""all-ran""#, r#""unexpired""#, r#""reject""#] {
+            let value = name.trim_matches('"');
+            let object = format!("{{ {value} = {{}} }}");
+            assert!(STRICT_TOML.contains(name), "{name}");
+            let text = STRICT_TOML.replacen(name, &object, 1);
+            assert!(
+                matches!(Policy::parse(&text), Err(PolicyError::Parse(_))),
+                "{object}"
+            );
+        }
     }
 
     #[test]
