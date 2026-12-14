@@ -227,6 +227,10 @@ PLAIN = '"subject":"r","check":"c","outcome":"pass","weight":50,"confidence":1'
         '{"subject":"r","check":"c","outcome":"pass","weight":50,"confidence":' + "1" * 5000 + "}",
         '{"subject":"\\u001c","check":"c","outcome":"pass","weight":50,"confidence":1}',
         '{"subject":"\\u3000","check":"c","outcome":"pass","weight":50,"confidence":1}',
+        # An enum written as an object: both refuse it.
+        '{"subject":"r","check":"c","outcome":{"pass":null},"weight":50,"confidence":1}',
+        "{" + PLAIN + ',"part":{"kind":{"file":null},"id":"a"}}',
+        "{" + PLAIN + ',"suppression":{"state":{"active":null}}}',
     ],
 )
 def test_edge_inputs(binary: str, text: str) -> None:
@@ -246,6 +250,7 @@ def test_edge_inputs(binary: str, text: str) -> None:
         ("[accept]", "[accept]\nextra = 1"),
         ("# strict@1", "\ufeff# strict@1"),
         ("version = 1\n", "version = 1\r\n"),
+        ('"all-ran"', "{ all-ran = {} }"),
     ],
 )
 def test_edge_policy_files(binary: str, tmp_path: Path, old: str, new: str) -> None:
@@ -258,8 +263,6 @@ def test_edge_policy_files(binary: str, tmp_path: Path, old: str, new: str) -> N
     "line",
     [
         '["r","c",null,"pass",50,1]',
-        '{"subject":"r","check":"c","outcome":{"pass":null},"weight":50,"confidence":1}',
-        "{" + PLAIN + ',"part":{"kind":{"file":null},"id":"a"}}',
         "{" + PLAIN + ',"part":["file","a"]}',
         "{" + PLAIN + ',"suppression":[]}',
     ],
