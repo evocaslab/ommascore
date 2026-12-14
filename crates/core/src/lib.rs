@@ -13,6 +13,7 @@
 //! the Python binding in `bindings/python/` today; Vue bindings are planned.
 
 pub mod bands;
+mod by_name;
 pub mod date;
 pub mod diff;
 pub mod health;

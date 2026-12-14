@@ -205,6 +205,12 @@ fn the_schema_and_the_record_type_accept_the_same_records() {
     ] {
         check(&with(&json!({ "suppression": suppression }), &[]), accepted);
     }
+    // An enum is its name: the object form serde would also read is refused.
+    check(&with(&json!({"outcome": {"fail": null}}), &[]), false);
+    let part = json!({"kind": {"file": null}, "id": "a.rs"});
+    check(&with(&json!({ "part": part }), &[]), false);
+    let suppression = json!({"state": {"expired": null}});
+    check(&with(&json!({ "suppression": suppression }), &[]), false);
 }
 
 /// The two intended differences (`golden/README.md`, "Where the schema and the type differ"). A change here changes

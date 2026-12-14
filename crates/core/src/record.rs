@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::bands::{Level, MAX_SCORE};
+use crate::by_name::{self, Named};
 use crate::date::{day_number, is_calendar_date};
 
 /// The schema id written into every record set and schema file.
@@ -40,6 +41,10 @@ pub enum Outcome {
     Unknown,
     /// The checker itself broke (crash, timeout).
     Error,
+}
+
+impl Named for Outcome {
+    const EXPECTING: &'static str = "the name of an outcome";
 }
 
 /// Whether an outcome speaks for or against the subject; derived, never stored.
@@ -104,11 +109,16 @@ pub enum PartKind {
     File,
 }
 
+impl Named for PartKind {
+    const EXPECTING: &'static str = "the name of a part.kind";
+}
+
 /// The piece of the subject a record is about.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Part {
     /// What kind of piece it is.
+    #[serde(deserialize_with = "by_name::read")]
     pub kind: PartKind,
     /// Its id (a path, a package name with version).
     pub id: String,
@@ -144,6 +154,10 @@ pub enum SuppressionState {
     NoReason,
 }
 
+impl Named for SuppressionState {
+    const EXPECTING: &'static str = "the name of a suppression.state";
+}
+
 /// A suppression on a record: a reasoned, expiring decision to look away (design section 12).
 ///
 /// It holds from `added` to `until`, both inclusive, and never longer than [`MAX_SUPPRESSION_DAYS`] days after
@@ -170,7 +184,11 @@ pub struct Suppression {
     #[schemars(regex(pattern = r"^(file|inline|baseline):[\s\S]"))]
     pub location: Option<String>,
     /// The state the writing tool saw. It can end a suppression, never revive one: [`Suppression::state`] decides.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "by_name::read_optional",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub state: Option<SuppressionState>,
 }
 
@@ -259,6 +277,7 @@ pub struct CheckResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checker: Option<String>,
     /// What happened.
+    #[serde(deserialize_with = "by_name::read")]
     pub outcome: Outcome,
     /// How much the check counts in health, 0-100 (the harm if it fails; a pass of weight 80 earns what a fail costs).
     /// Read from `severity` too, for one minor release.
