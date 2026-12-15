@@ -1,7 +1,8 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.14"
-# dependencies = ["markdown-it-py>=4", "pygments>=2.19", "typer>=0.15"]
+# dependencies = ["markdown-it-py>=4", "pygments>=2.19",
+#     "types-pygments>=2.19", "typer>=0.15"]
 # ///
 """Build the docs site of docs/site/ from docs/site-src/, the README and the method documents.
 
@@ -32,7 +33,7 @@ from markdown_it.token import Token
 from markdown_it.utils import OptionsDict
 from pygments import highlight
 from pygments.formatters.html import HtmlFormatter
-from pygments.lexers import get_lexer_by_name
+from pygments.lexers import find_lexer_class_by_name
 
 ROOT: Final = Path(__file__).resolve().parents[2]
 SITE: Final = ROOT / "docs/site"
@@ -237,7 +238,8 @@ def code_block(code: str, language: str, attributes: str = "") -> str:
     """A code block: a bar with the language and a copy button (shown by copy.js), then the coloured text."""
     label, lexer = LANGUAGES.get(language, ("Text", "text"))
     body_ = code.rstrip("\n")
-    coloured = highlight(body_, get_lexer_by_name(lexer), HtmlFormatter(nowrap=True)).rstrip("\n")
+    formatter: HtmlFormatter[str] = HtmlFormatter(nowrap=True)
+    coloured = highlight(body_, find_lexer_class_by_name(lexer)(), formatter).rstrip("\n")
     return (
         f'<div class="code"><div class="code-bar"><span>{label}</span>'
         f'<button type="button" class="copy" aria-label="Copy the {label} code" hidden>Copy</button></div>'
@@ -260,15 +262,20 @@ def written_blocks(text: str) -> str:
     """The `<pre data-lang="…">` blocks of a hand-written page, made like the fenced ones."""
 
     def block(found: re.Match[str]) -> str:
-        return code_block(entities.unescape(found[3]), found[1], found[2]).rstrip("\n")
+        return code_block(entities.unescape(str(found[3])), str(found[1]), str(found[2])).rstrip("\n")
 
     return re.sub(r'(?s)<pre data-lang="([a-z]+)"([^>]*)>(.*?)</pre>', block, text)
 
 
+# One heading is no list.
+LIST_FROM: Final = 2
+
+
 def contents(html: str) -> str:
     """The table of contents of a page, from its `h2` and `h3`; none for a page with fewer than two."""
-    headings = re.findall(r'(?s)<h([23]) id="([^"]+)"[^>]*>(.*?)</h\1>', html)
-    if len(headings) < 2:  # noqa: PLR2004 (one heading is no list)
+    found = re.finditer(r'(?s)<h([23]) id="([^"]+)"[^>]*>(.*?)</h\1>', html)
+    headings = [(str(one[1]), str(one[2]), str(one[3])) for one in found]
+    if len(headings) < LIST_FROM:
         return ""
     items = "\n".join(
         f'        <li class="level-{level}"><a href="#{anchor}">{re.sub(r"<[^>]+>", "", text).strip()}</a></li>'
@@ -284,9 +291,10 @@ def anchors(text: str) -> str:
     """Anchors for the headings of a hand-written page, as a rendered document has them."""
 
     def anchored(found: re.Match[str]) -> str:
-        words = re.sub(r"<[^>]+>|\{\{[^}]*\}\}", "", found[2])
+        level, inner = str(found[1]), str(found[2])
+        words = re.sub(r"<[^>]+>|\{\{[^}]*\}\}", "", inner)
         # Prefixed: the page's own scripts look elements up by id, and "Rules" is also a table of theirs.
-        return f'<h{found[1]} id="part-{slug(words)}">{found[2]}</h{found[1]}>'
+        return f'<h{level} id="part-{slug(words)}">{inner}</h{level}>'
 
     return re.sub(r"(?s)<h([23])>(.*?)</h\1>", anchored, text)
 
@@ -312,7 +320,11 @@ def markdown(text: str, source: str) -> str:
     parser.add_render_rule("fence", fence)
     tokens = parser.parse(text)
     decorate(tokens, source)
-    html = parser.renderer.render(tokens, parser.options, {})
+    renderer = parser.renderer
+    if not isinstance(renderer, RendererHTML):
+        message = "the Markdown parser has no HTML renderer"
+        raise TypeError(message)
+    html = renderer.render(tokens, parser.options, {})
     # A wide table or code block scrolls by itself and takes the keyboard focus, so it can be scrolled without a mouse.
     html = html.replace("<table>", '<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>')
     return html.replace("</table>", "</table></div>")
