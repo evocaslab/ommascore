@@ -1,7 +1,7 @@
-# feat/import-more-formats
+# claude/fill-261213-import-more-formats
 
-- New crate `ommascore-import` and binary of the same name: `--format junit|clippy-json|semgrep-json|cargo-deny` turns
-  the output of a tool into `check-result/1` records (see [crates/import/README.md](../../crates/import/README.md)).
-  A run that did not finish is an `error`, a run that found nothing is one `unknown` (a `pass` only with
-  `--clean-pass`), and input that is not the format is refused with exit 2.
-- Each reader has a fixture from a real run and a golden test. The release workflow builds and packs the new binary.
+- `ommascore-import` (new crate and binary): JUnit XML, `cargo clippy --message-format=json`, `semgrep --json` and
+  `cargo deny --format json check` become `check-result/1` records. Input that is not the format is refused (exit 2,
+  nothing on stdout); a run that did not finish is an `error` record and a run that found nothing an `unknown` one.
+  Each format has a fixture and a test (`crates/import/tests/import.rs`). Ships in the release archives.
+- Closes `B-261213-import-more-formats`.

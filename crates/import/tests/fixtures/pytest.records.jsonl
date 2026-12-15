@@ -1,6 +1,0 @@
-{"subject":"repo","check":"test_sample::test_adds","outcome":"pass","weight":50,"confidence":90}
-{"subject":"repo","check":"test_sample::test_wrong","outcome":"fail","weight":70,"confidence":90,"evidence":"AssertionError: arithmetic & logic <disagree>"}
-{"subject":"repo","check":"test_sample::test_gpu","outcome":"unknown","weight":40,"confidence":90,"evidence":"needs a GPU"}
-{"subject":"repo","check":"test_sample::test_errors","outcome":"error","weight":70,"confidence":90,"evidence":"failed on setup with \"RuntimeError: fixture blew up\""}
-{"subject":"repo","check":"test_sample::test_each[1]","outcome":"pass","weight":50,"confidence":90}
-{"subject":"repo","check":"test_sample::test_each[2]","outcome":"pass","weight":50,"confidence":90}

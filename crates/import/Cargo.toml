@@ -1,6 +1,6 @@
 [package]
 name = "ommascore-import"
-description = "Turn JUnit, clippy, semgrep and cargo-deny output into OmmaScore check-result/1 records"
+description = "Turn JUnit XML, clippy, semgrep and cargo-deny output into OmmaScore check-result/1 records"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,7 +16,7 @@ path = "src/main.rs"
 
 [dependencies]
 ommascore_core.workspace = true
-quick-xml.workspace = true
+roxmltree.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 

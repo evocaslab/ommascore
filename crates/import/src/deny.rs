@@ -1,85 +1,75 @@
-//! `cargo deny --format json check`: one JSON object per line, written to standard error. A `diagnostic` is a
-//! finding; the closing `summary` says the run reached its end, so an output without one did not finish.
+//! `cargo deny --format json check`: one JSON object per line, `diagnostic` lines and a closing `summary`.
+//! A run without its `summary` did not finish.
 
 use ommascore_core::{CheckResult, Outcome, Part, PartKind};
 use serde_json::Value;
 
-use crate::common::{ConvertError, Format, Options, Records, Severity, list};
+use crate::common::{ImportError, Maker, json_lines, str_of};
 
-/// cargo-deny reports what its configuration says is wrong: a firm rule match.
-const CONFIDENCE: u8 = 90;
+const FORMAT: &str = "cargo-deny JSON";
 
-pub fn convert(input: &str, options: &Options) -> Result<Vec<CheckResult>, ConvertError> {
-    let lines: Vec<Value> = input
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .filter(|v| v["type"].is_string())
-        .collect();
-    if lines.is_empty() {
-        return Err(ConvertError::unreadable(
-            Format::CargoDeny,
-            "no cargo-deny JSON line (run `cargo deny --format json check`; it writes to standard error)",
+pub fn convert(
+    input: &str,
+    subject: &str,
+    clean_pass: bool,
+) -> Result<Vec<CheckResult>, ImportError> {
+    let lines = json_lines(input)?;
+    if !lines.iter().any(|l| l["type"].is_string()) {
+        return Err(ImportError::not(
+            FORMAT,
+            "no line has a `type`; was it run with --format json?",
         ));
     }
-    let records = Records::new(Format::CargoDeny, options, Some("cargo-deny".to_owned()));
+    let maker = Maker {
+        subject,
+        checker: "cargo-deny",
+        clean_pass,
+    };
     let mut out: Vec<CheckResult> = lines
         .iter()
-        .filter(|l| l["type"] == "diagnostic")
-        .filter_map(|l| diagnostic(&records, &l["fields"]))
+        .filter(|l| l["type"].as_str() == Some("diagnostic"))
+        .filter_map(|l| diagnostic(&maker, &l["fields"]))
         .collect();
-    if !lines.iter().any(|l| l["type"] == "summary") {
-        out.push(records.about_run(
-            "run",
+    if !lines.iter().any(|l| l["type"].as_str() == Some("summary")) {
+        out.push(maker.about_run(
+            "deny.run",
             Outcome::Error,
-            "no summary line: the run did not finish",
+            "no summary line: cargo-deny did not finish",
         ));
-    } else if out.is_empty() {
-        out.push(records.nothing_found(
-            "the run reports no diagnostic, which does not say that anything was checked",
+    }
+    if out.is_empty() {
+        out.push(maker.nothing_found(
+            "deny",
+            "deny.no-findings",
+            "the run reports no diagnostics, which does not say which checks ran",
         ));
     }
     Ok(out)
 }
 
-/// One diagnostic as a record; a `help` only adds to the one before it.
-fn diagnostic(records: &Records<'_>, fields: &Value) -> Option<CheckResult> {
-    let severity = match fields["severity"].as_str()? {
-        "error" => Severity::Error,
-        "warning" => Severity::Warning,
-        "note" => Severity::Note,
-        _ => return None,
+/// One diagnostic; `None` for `help`, which only adds to the one before it.
+fn diagnostic(maker: &Maker<'_>, fields: &Value) -> Option<CheckResult> {
+    let check = str_of(fields, "code").unwrap_or("deny.diagnostic");
+    let text = fields["message"].as_str().unwrap_or_default();
+    let (outcome, weight) = match fields["severity"].as_str()? {
+        "error" => (Outcome::Fail, 80),
+        "warning" => (Outcome::Warn, 40),
+        "note" => (Outcome::Info, 0),
+        "help" => return None,
+        other => {
+            let why = format!("unreadable: unknown severity {other:?}: {text}");
+            return Some(maker.about_run(check, Outcome::Error, &why));
+        }
     };
-    let code = fields["code"].as_str().unwrap_or("diagnostic");
-    let message = fields["message"].as_str().unwrap_or_default();
-    let why = match fields["advisory"]["id"].as_str() {
-        Some(id) => format!("{id}: {message}"),
-        None => message.to_owned(),
-    };
-    Some(records.finding(
-        &format!("cargo-deny.{code}"),
-        severity,
-        CONFIDENCE,
-        &why,
-        dependency(fields),
-    ))
-}
-
-/// The first crate of the first graph, as `name@version`.
-fn dependency(fields: &Value) -> Option<Part> {
-    let graph = list(&fields["graphs"]).next()?;
-    // The crate sits under `Krate` in the current output and is the graph itself in older ones.
-    let krate = if graph["Krate"].is_object() {
-        &graph["Krate"]
-    } else {
-        graph
-    };
-    let name = krate["name"].as_str()?;
-    let id = krate["version"]
-        .as_str()
-        .map_or_else(|| name.to_owned(), |v| format!("{name}@{v}"));
-    Some(Part {
-        kind: PartKind::Dependency,
-        id,
-        parent: None,
-    })
+    let mut record = maker.record(check, outcome, weight, 90, text);
+    record.part = fields["graphs"][0]["Krate"]["name"].as_str().map(|name| {
+        let id = str_of(&fields["graphs"][0]["Krate"], "version")
+            .map_or_else(|| name.to_owned(), |v| format!("{name} {v}"));
+        Part {
+            kind: PartKind::Dependency,
+            id,
+            parent: None,
+        }
+    });
+    Some(record)
 }

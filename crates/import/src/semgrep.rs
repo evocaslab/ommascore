@@ -1,116 +1,99 @@
-//! `semgrep --json`: one object with `results` (findings) and `errors` (files or rules that could not be handled).
-//! A report without a `results` array is a run that did not finish.
+//! `semgrep --json`: an object with `results` (findings) and `errors` (what went wrong while scanning).
 
 use ommascore_core::{CheckResult, Outcome};
 use serde_json::Value;
 
-use crate::common::{
-    ConvertError, DEFAULT_CONFIDENCE, Format, Options, Records, Severity, file_part, list,
-};
+use crate::common::{ImportError, Maker, file_part, one_line, str_of};
 
-/// The weight of a file or rule semgrep could not handle: it is a hole in the coverage, not a finding.
-const SKIPPED_WEIGHT: u8 = 40;
+const FORMAT: &str = "semgrep JSON";
 
-pub fn convert(input: &str, options: &Options) -> Result<Vec<CheckResult>, ConvertError> {
-    let report: Value = serde_json::from_str(input)
-        .map_err(|e| ConvertError::unreadable(Format::SemgrepJson, format!("not JSON: {e}")))?;
-    if !report.is_object() {
-        return Err(ConvertError::unreadable(
-            Format::SemgrepJson,
-            "the JSON is not an object",
-        ));
-    }
-    let checker = report["version"]
-        .as_str()
-        .map_or_else(|| "semgrep".to_owned(), |v| format!("semgrep {v}"));
-    let records = Records::new(Format::SemgrepJson, options, Some(checker));
-    let Some(results) = report["results"].as_array() else {
-        return Ok(vec![records.about_run(
-            "run",
-            Outcome::Error,
-            "the report has no results array: the tool did not finish",
-        )]);
+pub fn convert(
+    input: &str,
+    subject: &str,
+    clean_pass: bool,
+) -> Result<Vec<CheckResult>, ImportError> {
+    let log: Value = serde_json::from_str(input).map_err(|e| ImportError::Parse(e.to_string()))?;
+    let results = log["results"]
+        .as_array()
+        .ok_or_else(|| ImportError::not(FORMAT, "no `results` array"))?;
+    let checker = match str_of(&log, "version") {
+        Some(v) => format!("semgrep {v}"),
+        None => "semgrep".to_owned(),
     };
-    let mut out: Vec<CheckResult> = list(&report["errors"])
-        .map(|error| tool_error(&records, error))
+    let maker = Maker {
+        subject,
+        checker: &checker,
+        clean_pass,
+    };
+    let mut out: Vec<CheckResult> = log["errors"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|e| {
+            let what = str_of(e, "type")
+                .or_else(|| e["type"][0].as_str())
+                .unwrap_or("error");
+            let text = str_of(e, "long_msg")
+                .or_else(|| str_of(e, "message"))
+                .unwrap_or("no message");
+            maker.about_run("semgrep.error", Outcome::Error, &format!("{what}: {text}"))
+        })
         .collect();
-    let tool_ok = out.is_empty();
-    out.extend(results.iter().map(|result| finding(&records, result)));
-    if results.is_empty() && tool_ok {
-        out.push(if list(&report["paths"]["scanned"]).next().is_some() {
-            records.nothing_found(
-                "the run reports no result, which does not say that the rules fit the code",
+    out.extend(results.iter().map(|r| finding(&maker, r)));
+    if out.is_empty() {
+        // A pass needs proof that something was scanned; a run that looked at no file stays unknown.
+        let scanned = log["paths"]["scanned"]
+            .as_array()
+            .is_some_and(|files| !files.is_empty());
+        out.push(if scanned {
+            maker.nothing_found(
+                "semgrep",
+                "semgrep.no-results",
+                "the run reports no results, which does not say which rules ran",
             )
         } else {
-            records.about_run(
-                "no-files",
+            maker.about_run(
+                "semgrep.no-results",
                 Outcome::Unknown,
-                "the run scanned no file, so nothing was checked",
+                "the run reports no results and no scanned file, so nothing is known to be checked",
             )
         });
     }
     Ok(out)
 }
 
-/// An entry of `errors`: a level `error` is a broken run, anything else a file or rule left out.
-fn tool_error(records: &Records<'_>, error: &Value) -> CheckResult {
-    let text = error["message"]
-        .as_str()
-        .or_else(|| error["long_msg"].as_str())
-        .or_else(|| error["type"].as_str())
-        .unwrap_or("no message");
-    let mut record = if error["level"].as_str() == Some("error") {
-        records.about_run("error", Outcome::Error, text)
-    } else {
-        let mut r = records.about_run("skipped", Outcome::Unknown, text);
-        r.weight = SKIPPED_WEIGHT;
-        r
-    };
-    record.part = error["path"].as_str().and_then(|p| file_part(p, None));
-    record
-}
-
-/// One result. A severity or a confidence that cannot be read gives an `error` record, never a guess.
-fn finding(records: &Records<'_>, result: &Value) -> CheckResult {
-    let part = result["path"]
-        .as_str()
-        .and_then(|p| file_part(p, result["start"]["line"].as_u64()));
-    let Some(id) = result["check_id"]
-        .as_str()
-        .filter(|id| !id.trim().is_empty())
-    else {
-        return records.about_run(
-            "unreadable-result",
+fn finding(maker: &Maker<'_>, result: &Value) -> CheckResult {
+    let Some(id) = str_of(result, "check_id") else {
+        return maker.about_run(
+            "semgrep.unreadable-result",
             Outcome::Error,
-            "a result names no rule",
+            "a result has no check_id",
         );
     };
     let extra = &result["extra"];
     let (outcome, weight) = match extra["severity"].as_str() {
-        Some("ERROR" | "HIGH" | "CRITICAL") => (Outcome::Fail, Severity::Error.weight()),
-        Some("WARNING" | "MEDIUM") => (Outcome::Fail, Severity::Warning.weight()),
-        Some("INFO" | "LOW") => (Outcome::Warn, Severity::Note.weight()),
+        Some("ERROR" | "HIGH" | "CRITICAL") => (Outcome::Fail, 80),
+        Some("WARNING" | "MEDIUM") => (Outcome::Fail, 55),
+        Some("INFO" | "LOW") => (Outcome::Warn, 25),
         Some("INVENTORY" | "EXPERIMENT") => (Outcome::Info, 0),
         other => {
-            let mut r = records.record(id, Outcome::Error, crate::common::RUN_WEIGHT, 100);
-            r.evidence = Some(format!("unreadable: severity {other:?}"));
-            r.part = part;
-            return r;
+            let why = format!("unreadable: unknown severity {other:?}");
+            return maker.about_run(id, Outcome::Error, &why);
         }
     };
     let confidence = match extra["metadata"]["confidence"].as_str() {
-        Some("HIGH") => 90,
+        Some("HIGH") => 80,
         Some("MEDIUM") => 65,
         Some("LOW") => 35,
-        _ => DEFAULT_CONFIDENCE,
+        _ => 70,
     };
-    let mut why = extra["message"].as_str().unwrap_or_default().to_owned();
-    if extra["is_ignored"] == Value::Bool(true) {
-        // A `nosemgrep` comment has no start date, so it cannot hold here; the record counts as its outcome.
-        why = format!("ignored in the code, counted: {why}");
-    }
-    let mut record = records.record(id, outcome, weight, confidence);
-    record.evidence = Some(crate::common::one_line(&why)).filter(|e| !e.is_empty());
-    record.part = part;
+    let mut record = maker.record(
+        id,
+        outcome,
+        weight,
+        confidence,
+        &one_line(extra["message"].as_str().unwrap_or_default()),
+    );
+    record.part = str_of(result, "path").map(|p| file_part(p, result["start"]["line"].as_u64()));
     record
 }

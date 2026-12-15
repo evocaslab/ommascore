@@ -1,2 +1,3 @@
-{"subject":"repo","check":"unused_variables","checker":"clippy","outcome":"fail","weight":55,"confidence":70,"evidence":"unused variable: `x`","part":{"kind":"file","id":"src/lib.rs:2"}}
-{"subject":"repo","check":"clippy::ptr_arg","checker":"clippy","outcome":"fail","weight":55,"confidence":70,"evidence":"writing `&Vec` instead of `&[_]` involves a new object where a slice will do","part":{"kind":"file","id":"src/lib.rs:1"}}
+{"subject":"repo","check":"clippy::needless_return","checker":"clippy","outcome":"fail","weight":55,"confidence":90,"evidence":"unneeded `return` statement","part":{"kind":"file","id":"crates/core/src/lib.rs:42"}}
+{"subject":"repo","check":"clippy::if_same_then_else","checker":"clippy","outcome":"fail","weight":80,"confidence":90,"evidence":"this `if` has identical blocks","part":{"kind":"file","id":"crates/core/src/verdict.rs:7"}}
+{"subject":"repo","check":"clippy.run","checker":"clippy","outcome":"error","weight":80,"confidence":100,"evidence":"the build did not succeed, so clippy may not have checked everything"}

@@ -1,43 +1,50 @@
 # ommascore-import
 
-Reads the output of a tool and writes [OmmaScore](https://github.com/evocaslab/ommascore) `check-result/1` records,
-one JSON line each. It never runs a tool and never judges: pipe it into `ommascore verdict`.
+Turns the output of four tools into [OmmaScore](https://github.com/evocaslab/ommascore) `check-result/1` records, one
+JSON line each. (SARIF has its own crate, `ommascore-sarif`.) The tool is run elsewhere: this crate only reads text.
 
 ```bash
-ommascore-import --format junit --subject my-repo results.xml | ommascore verdict
+ommascore-import --format junit --subject my-repo report.xml | ommascore verdict
+cargo clippy --message-format=json 2>/dev/null | ommascore-import --format clippy-json --subject my-repo | ommascore verdict
 ```
 
-From a clone: `cargo run -q -p ommascore-import -- --format junit --subject my-repo results.xml`.
+Until the crates are published, from a clone: `cargo run -q -p ommascore-import -- --format junit --subject r report.xml`.
 
-`--format` is `junit`, `clippy-json`, `semgrep-json` or `cargo-deny`; `--subject` is required. Without a file name (or
-with `-`) the input is read from stdin. Exit codes: 0 converted; 2 not converted (the input is not that format, bad
-usage), with nothing on stdout. As a library: `ommascore_import::convert(format, input, &Options { subject, clean_pass })`.
+`--format` is `junit`, `clippy-json`, `semgrep-json` or `cargo-deny`; `--subject` is required. Without a file name
+(or with `-`) the input is read from stdin. Exit codes: 0 converted; 2 not converted (not that format, bad usage),
+with nothing on stdout, so `ommascore verdict` then rejects an empty input. The converter does not judge.
+
+As a library: `ommascore_import::convert(Format::Junit, text, "my-repo")`.
 
 ## Silence is never a pass
 
-| The output says | Record |
-| --- | --- |
-| a run that did not finish (no `build-finished`, no `summary`, no `results` array) | `error`, check `<format>.run` |
-| a tool error (semgrep `errors[]` of level `error`) | `error`, check `<format>.error` |
-| a skipped file (semgrep, other levels) | `unknown`, check `<format>.skipped` |
-| a run that found nothing | one `unknown`, check `<format>.no-findings` |
-| a result that cannot be read (no rule id, unknown severity) | `error` |
+| Format | The input says | Record |
+| --- | --- | --- |
+| all | not the format, or a line that is not JSON | refused, no records |
+| junit | no `testcase` | one `unknown`, check `junit.no-tests` |
+| junit | a test case without a name | `error`, check `junit.unreadable-testcase` |
+| clippy-json | no `build-finished` line | `error`, check `clippy.run` |
+| clippy-json | `build-finished` with `success: false` | `error`, check `clippy.run` |
+| clippy-json | no finding | one `unknown`, check `clippy.no-findings` |
+| semgrep-json | each entry of `errors` | `error`, check `semgrep.error` |
+| semgrep-json | no result and no error | one `unknown`, check `semgrep.no-results` |
+| semgrep-json | a result without `check_id` or with an unknown severity | `error` |
+| cargo-deny | no `summary` line | `error`, check `deny.run` |
+| cargo-deny | no diagnostic | one `unknown`, check `deny.no-findings` |
 
-`--clean-pass` turns "found nothing" into one `pass`, check `<format>.run`, only for a run that finished and looked at
-something. A `pass` otherwise comes only from a JUnit test that passed.
+A tool that found nothing cannot tell which checks it ran, so by default only a JUnit test case that ran and passed is
+a `pass`. When you know the run is a real gate, `--clean-pass` (library: `convert_with(.., true)`) turns a finished run
+that found nothing into one `pass` (check `clippy.run`, `semgrep.run` or `deny.run`). It never applies to a run that
+did not finish, a tool error, a semgrep run whose `paths.scanned` is empty, or a JUnit report with no test.
 
-## Formats
+## Mapping
 
-| Format | Input | Check | Outcome and weight |
+| Format | check | outcome and weight | part |
 | --- | --- | --- | --- |
-| `junit` | JUnit XML, `<testsuites>` or `<testsuite>` (pytest, nextest, Maven, Gradle) | `classname::name` | no result element: pass 50; `failure`: fail 70; `error`: error 70; `skipped`: unknown 40; `flakyFailure`, `flakyError`: warn 25 |
-| `clippy-json` | `cargo clippy --message-format=json` | the lint code (`clippy::ptr_arg`), `rustc.error` | error: fail 80; warning: fail 55; the same lint at the same place counts once |
-| `semgrep-json` | `semgrep --json` | the rule id | ERROR, HIGH, CRITICAL: fail 80; WARNING, MEDIUM: fail 55; INFO, LOW: warn 25; INVENTORY, EXPERIMENT: info 0 |
-| `cargo-deny` | `cargo deny --format json check` | `cargo-deny.<code>` | error: fail 80; warning: fail 55; note: warn 25 |
+| junit | `classname.name` (or `name`) | `failure` fail, `error` error, `skipped` unknown (did not run), `flakyFailure` / `flakyError` warn 25 (passed after a retry), else pass; weight 60, confidence 100 | `file` attribute |
+| clippy-json | the lint code (`clippy::needless_return`) | `error` fail 80, `warning` fail 55; a message with no code is `clippy.compile`, error; notes, help and "N warnings emitted" are skipped; confidence 90 | primary span `file:line` |
+| semgrep-json | `check_id` | `ERROR`/`HIGH`/`CRITICAL` fail 80, `WARNING`/`MEDIUM` fail 55, `INFO`/`LOW` warn 25, `INVENTORY`/`EXPERIMENT` info 0; confidence from `metadata.confidence` (HIGH 80, MEDIUM 65, LOW 35, else 70) | `path:line` |
+| cargo-deny | diagnostic `code` (`vulnerability`, `banned`, ...) | `error` fail 80, `warning` warn 40, `note` info 0; `help` is skipped; confidence 90 | the first graph's crate, `name version` |
 
-The part of a record is the file (`path:line`) for clippy and semgrep, the dependency (`name@version`) for cargo-deny,
-and the `file` attribute for JUnit when the report has one. Semgrep confidence follows its `confidence` metadata (HIGH
-90, MEDIUM 65, LOW 35); a finding the code marks as ignored is still counted, and the evidence says so.
-
-Each reader has a fixture of a real run in `tests/fixtures/` and a golden file next to it (`UPDATE_GOLDEN=1 cargo test
--p ommascore-import` rewrites them; read the diff). Running the tools belongs in the scanner repo, not here.
+`checker` is `junit-xml`, `clippy`, `semgrep <version>` or `cargo-deny`. `evidence` is the first line of the message,
+cut to 200 characters.

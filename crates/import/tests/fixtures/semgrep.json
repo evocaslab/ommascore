@@ -1,85 +1,13 @@
 {
-  "version": "1.189.0",
+  "version": "1.100.0",
   "results": [
-    {
-      "check_id": "sample.no-print",
-      "path": "app.py",
-      "start": {
-        "line": 5,
-        "col": 5,
-        "offset": 32
-      },
-      "end": {
-        "line": 5,
-        "col": 16,
-        "offset": 43
-      },
-      "extra": {
-        "message": "print() left in the code",
-        "metadata": {},
-        "severity": "WARNING",
-        "fingerprint": "requires login",
-        "lines": "requires login",
-        "validation_state": "NO_VALIDATOR",
-        "engine_kind": "OSS"
-      }
-    },
-    {
-      "check_id": "sample.todo",
-      "path": "app.py",
-      "start": {
-        "line": 5,
-        "col": 20,
-        "offset": 47
-      },
-      "end": {
-        "line": 5,
-        "col": 24,
-        "offset": 51
-      },
-      "extra": {
-        "message": "a TODO marker",
-        "metadata": {},
-        "severity": "INFO",
-        "fingerprint": "requires login",
-        "lines": "requires login",
-        "validation_state": "NO_VALIDATOR",
-        "engine_kind": "OSS"
-      }
-    },
-    {
-      "check_id": "sample.no-eval",
-      "path": "app.py",
-      "start": {
-        "line": 6,
-        "col": 12,
-        "offset": 71
-      },
-      "end": {
-        "line": 6,
-        "col": 22,
-        "offset": 81
-      },
-      "extra": {
-        "message": "eval() runs any text it is given",
-        "metadata": {
-          "confidence": "HIGH"
-        },
-        "severity": "ERROR",
-        "fingerprint": "requires login",
-        "lines": "requires login",
-        "validation_state": "NO_VALIDATOR",
-        "engine_kind": "OSS"
-      }
-    }
+    {"check_id": "python.lang.security.audit.eval-detected", "path": "./app/run.py", "start": {"line": 12, "col": 1}, "end": {"line": 12, "col": 20},
+     "extra": {"message": "Detected eval(). This is dangerous.\nMore text.", "severity": "ERROR", "metadata": {"confidence": "HIGH"}}},
+    {"check_id": "python.lang.best-practice.open-never-closed", "path": "app/io.py", "start": {"line": 3},
+     "extra": {"message": "file opened and never closed", "severity": "WARNING", "metadata": {"confidence": "LOW"}}},
+    {"check_id": "generic.todo", "path": "app/io.py", "start": {"line": 9},
+     "extra": {"message": "a TODO", "severity": "INFO", "metadata": {}}}
   ],
-  "errors": [],
-  "paths": {
-    "scanned": [
-      "app.py"
-    ]
-  },
-  "engine_requested": "OSS",
-  "skipped_rules": [],
-  "profiling_results": []
+  "errors": [{"type": "Syntax error", "level": "warn", "long_msg": "Syntax error at line app/bad.py:1"}],
+  "paths": {"scanned": ["app/run.py", "app/io.py"]}
 }

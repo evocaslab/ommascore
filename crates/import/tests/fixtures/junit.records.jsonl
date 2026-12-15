@@ -1,0 +1,5 @@
+{"subject":"repo","check":"ommascore_core::record.parses_a_record","checker":"junit-xml","outcome":"pass","weight":60,"confidence":100,"part":{"kind":"file","id":"crates/core/src/record.rs"}}
+{"subject":"repo","check":"ommascore_core::record.rejects_blank_subject","checker":"junit-xml","outcome":"fail","weight":60,"confidence":100,"evidence":"assertion failed: left == right"}
+{"subject":"repo","check":"ommascore_core::verdict.crashes","checker":"junit-xml","outcome":"error","weight":60,"confidence":100,"evidence":"timed out after 20s"}
+{"subject":"repo","check":"ommascore_core::verdict.needs_network","checker":"junit-xml","outcome":"unknown","weight":60,"confidence":100,"evidence":"skipped, so not run"}
+{"subject":"repo","check":"no_class","checker":"junit-xml","outcome":"pass","weight":60,"confidence":100}
