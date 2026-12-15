@@ -16,6 +16,7 @@ repository = "https://github.com/evocaslab/ommascore"
 # `cargo publish` needs the version too; cargo refuses a build where it does not match the path crate.
 ommascore_core = { package = "ommascore-core", path = "crates/core", version = "0.3.0" }
 thiserror = "2.0"
+roxmltree = "0.21"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 schemars = "1"

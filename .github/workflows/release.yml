@@ -63,7 +63,7 @@ jobs:
           TARGET: ${{ matrix.target }}
         run: |
           rustup target add "$TARGET"
-          cargo build --release --locked --target "$TARGET" -p ommascore -p ommascore-sarif
+          cargo build --release --locked --target "$TARGET" -p ommascore -p ommascore-sarif -p ommascore-import
       - name: Pack
         id: pack
         shell: bash
@@ -72,7 +72,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           mkdir dist
-          for name in ommascore ommascore-sarif; do
+          for name in ommascore ommascore-sarif ommascore-import; do
             exe="target/$TARGET/release/$name"
             [[ -f "$exe.exe" ]] && exe="$exe.exe"
             cp "$exe" dist/

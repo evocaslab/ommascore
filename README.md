@@ -11,7 +11,8 @@ every implementation must reproduce: the Rust crate and the [Python binding](#us
 are planned.
 
 Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`, a small CLI) and
-[`crates/sarif`](crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records).
+[`crates/sarif`](crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records) and
+[`crates/import`](crates/import/README.md) (`ommascore-import`, JUnit, clippy, semgrep and cargo-deny output to records).
 The standard itself, independent of any code: **[specification](docs/spec.md)**.
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
 The docs site is [docs/site/](docs/site/index.html): try records and see the verdict live, how a verdict is made, the
@@ -109,6 +110,17 @@ cargo run -q -p ommascore-sarif -- --subject r crates/sarif/tests/fixtures/ruff.
 ```
 
 The mapping and the options: [crates/sarif/README.md](crates/sarif/README.md).
+
+### Other formats
+
+`ommascore-import --format junit|clippy-json|semgrep-json|cargo-deny` does the same for JUnit XML, `cargo clippy
+--message-format=json`, `semgrep --json` and `cargo deny --format json check`:
+
+```bash
+cargo run -q -p ommascore-import -- --format junit --subject r crates/import/tests/fixtures/junit.xml | cargo run -q -p ommascore -- verdict
+```
+
+The mapping: [crates/import/README.md](crates/import/README.md).
 
 ## Suppressions
 
