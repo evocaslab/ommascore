@@ -21,7 +21,7 @@ concurrency:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    # Longer than a pure Python gate: the Rust tools below build from source.
+    # Longer than a pure Python gate: the Rust workspace builds from nothing.
     timeout-minutes: 30
     permissions:
       contents: read
@@ -38,7 +38,10 @@ jobs:
       # The compiler comes from rust-toolchain.toml; rustup installs it on first use.
       - run: rustup show
       # The same versions as `.github/workflows/nightly.yml` (a test compares them).
-      - run: cargo install --locked cargo-nextest@0.9.152 cargo-deny@0.22.3
+      # Prebuilt binaries: compiling the two tools from source took about six of the job's eight minutes.
+      - uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
+        with:
+          tool: cargo-nextest@0.9.152,cargo-deny@0.22.3
       - run: uv sync --all-packages --all-groups --locked
       - run: uv run just q-check
       # Fixers must not change anything in CI: a diff means someone skipped the hooks.
