@@ -1,4 +1,5 @@
 id: rules--then--reject
 from: rules
 to: reject
-label: "no"
+guard: "no"
+kind: no

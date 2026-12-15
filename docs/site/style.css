@@ -7,6 +7,13 @@
   --muted: #43554d;
   --accent: #0a6b4a;
   --bad: #a3231c;
+  --code: #eef3f1;
+  --code-bar: #e0e9e5;
+  --hl-key: #0b5394;
+  --hl-string: #7a3e00;
+  --hl-number: #7b2d8e;
+  --hl-word: #8a1c4c;
+  --hl-comment: #4b5d55;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -18,6 +25,13 @@
     --muted: #a7bbb2;
     --accent: #4fd1a5;
     --bad: #ff9a92;
+    --code: #05100c;
+    --code-bar: #1d2d27;
+    --hl-key: #8cc7ff;
+    --hl-string: #f0c179;
+    --hl-number: #d9a6f0;
+    --hl-word: #ff9ec0;
+    --hl-comment: #93a89e;
   }
 }
 
@@ -27,7 +41,7 @@
 
 body {
   margin: 0 auto;
-  max-width: 62rem;
+  max-width: 92rem;
   padding: 1.5rem 1rem 4rem;
   background: var(--bg);
   color: var(--text);
@@ -170,6 +184,7 @@ label .icon {
 
 .diagram img {
   display: block;
+  width: auto;
   max-width: 100%;
   height: auto;
   margin-inline: auto;
@@ -282,5 +297,168 @@ pre {
   overflow-x: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  font-size: 0.85rem;
+  line-height: 1.55;
+  padding: 0.9rem 1rem;
+  background: var(--code);
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.code {
+  margin-block: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: var(--code);
+}
+
+.code pre {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+/* Inside the clipped box the ring would be cut off. */
+.code pre:focus-visible {
+  outline-offset: -3px;
+}
+
+.code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.5rem 0.25rem 1rem;
+  background: var(--code-bar);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
   font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.copy {
+  font-size: 0.8rem;
+  padding-block: 0.15rem;
+}
+
+.copy[hidden] {
+  display: none;
+}
+
+.nt,
+.na,
+.nb,
+.nv {
+  color: var(--hl-key);
+}
+
+.s,
+.s1,
+.s2,
+.sb,
+.sh,
+.sx,
+.se,
+.si,
+.sd {
+  color: var(--hl-string);
+}
+
+.m,
+.mi,
+.mf,
+.kc {
+  color: var(--hl-number);
+}
+
+.k,
+.kd,
+.kn,
+.kt,
+.kr {
+  color: var(--hl-word);
+  font-weight: 700;
+}
+
+.c,
+.c1,
+.cm,
+.ch {
+  color: var(--hl-comment);
+  font-style: italic;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* An identifier in a table stays one word; a wide table scrolls instead. */
+td code {
+  overflow-wrap: normal;
+}
+
+/* Phone and tablet: one column, no side list. */
+.toc {
+  display: none;
+}
+
+main p,
+main li,
+main h1,
+main h2,
+main h3 {
+  max-width: 46rem;
+}
+
+@media (min-width: 64rem) {
+  .page {
+    display: grid;
+    grid-template-columns: 14rem minmax(0, 1fr);
+    gap: 2.5rem;
+    align-items: start;
+  }
+
+  /* A page without a list (no `.toc` before it) keeps the whole width. */
+  .page > main:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .toc {
+    display: block;
+    position: sticky;
+    inset-block-start: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+    margin: 1.5rem 0 0;
+    font-size: 0.9rem;
+  }
+
+  .toc p {
+    margin: 0 0 0.25rem;
+    font-weight: 700;
+  }
+
+  .toc ul {
+    display: block;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .toc a {
+    display: flex;
+    min-height: 1.75rem;
+    padding-block: 0.15rem;
+  }
+
+  .toc .level-3 {
+    padding-inline-start: 1rem;
+  }
 }

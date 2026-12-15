@@ -82,6 +82,8 @@ for (const screen of SCREENS) {
         assert.equal(await page.locator('nav [aria-current="page"]').count(), 1, `${name}: the current page`);
         const unnamed = await page.locator("svg.icon:not([aria-hidden=true])").count();
         assert.equal(unnamed, 0, `${name}: an icon a screen reader would read`);
+        const ids = await page.evaluate(() => [...document.querySelectorAll("[id]")].map((node) => node.id));
+        assert.deepEqual(ids.filter((id, at) => ids.indexOf(id) !== at), [], `${name}: an id used twice`);
         assert.deepEqual(errors, [], name);
       }
       await context.close();

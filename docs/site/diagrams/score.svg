@@ -1,1 +1,622 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1357 222" width="1357" height="222" font-family="DejaVu Sans, Noto Sans, Arial, Helvetica, sans-serif" role="img" aria-label="From records to a verdict"><title>From records to a verdict</title><desc>Diagram, left to right: 9 boxes, 9 arrows. Coverage, 0 to 100 -&gt; Do all policy rules hold? (number or unknown); Health, 0 to 100 -&gt; Do all policy rules hold? (number or unknown); Records, one per check -&gt; Can the set be judged? (read); Can the set be judged? -&gt; Set aside active suppressions (yes); Can the set be judged? -&gt; Undecidable, exit 2 (no); Do all policy rules hold? -&gt; Accept, exit 0 (yes); Do all policy rules hold? -&gt; Reject, exit 1 (no); Set aside active suppressions -&gt; Coverage, 0 to 100 (counted and unchecked); Set aside active suppressions -&gt; Health, 0 to 100 (counted);</desc><style>@media (prefers-color-scheme: dark){.f-bg{fill:#0F141A;}.f-ink{fill:#E6EDF3;}.f-muted{fill:#A9B4C2;}.f-arrow{stroke:#A9B4C2;}.f-head{fill:#A9B4C2;}.f-halo{fill:#0F141A;stroke:#0F141A;}.f-step{fill:#16263B;stroke:#7DA9E8;}.f-decision{fill:#33270C;stroke:#E2B04A;}.f-terminal{fill:#11291B;stroke:#5FBF85;}.f-state{fill:#231B38;stroke:#A88BEB;}.f-note{fill:#29261A;stroke:#A3A08A;}.f-solid{fill:#E6EDF3;stroke:#E6EDF3;}.f-ring{fill:#0F141A;stroke:#E6EDF3;}.f-lanehead{fill:#1B222C;stroke:#4A5568;}.f-lanebody{fill:#0F141A;stroke:#4A5568;}.f-composite{fill:#17132A;stroke:#A88BEB;}.f-legend{fill:#0F141A;stroke:#4A5568;}}</style><rect width="1357" height="222" class="f-bg" fill="#FFFFFF"/><path d="M878,52L987,52 Q993,52 993,58L993,59 Q993,65 999,65L1015,65" fill="none" class="f-arrow" stroke="#4A5568" stroke-width="1.5" stroke-linejoin="round"/><polygon points="1023,65 1014,69 1014,61" class="f-head" fill="#4A5568"/><path d="M867,122L985,122 Q993,122 993,114L993,73 Q993,65 1001,65L1015,65" fill="none" class="f-arrow" stroke="#4A5568" stroke-width="1.5" stroke-linejoin="round"/><polygon points="1023,65 1014,69 1014,61" class="f-head" fill="#4A5568"/><path d="M38,119L125,119" fill="none" class="f-arrow" stroke="#4A5568" stroke-width="1.5" stroke-linejoin="round"/><polygon points="133,119 124,123 124,115" class="f-head" fill="#4A5568"/><path d="M319,107L382,107 Q390,107 390,99L390,60 Q390,52 398,52L412,52" fill="none" class="f-arrow" stroke="#4A5568" stroke-width="1.5" stroke-linejoin="round"/><polygon points="420,52 411,56 411,48" class="f-head" fill="#4A5568"/><path d="M319,131L382,131 Q390,131 390,139L390,141 Q390,149 398,149L469,149" fill="none" class="f-arrow" stroke="#4A5568" stroke-width="1.5" stroke-linejoin="round"/><polygon points="477,149 468,153 468,145" class="f-head" fill="#4A5568"/><path d="M1214,65L1307,65" fill="none" class="f-arrow" stroke="#4A5568" stroke-width="1.5" stroke-linejoin="round"/><polygon points="1315,65 1306,69 1306,61" class="f-head" fill="#4A5568"/><path d="M1214,77L1277,77 Q1285,77 1285,85L1285,117 Q1285,125 1293,125L1307,125" fill="none" class="f-arrow" stroke="#4A5568" stroke-width="1.5" stroke-linejoin="round"/><polygon points="1315,125 1306,129 1306,121" class="f-head" fill="#4A5568"/><path d="M560,52L713,52" fill="none" class="f-arrow" stroke="#4A5568" stroke-width="1.5" stroke-linejoin="round"/><polygon points="721,52 712,56 712,48" class="f-head" fill="#4A5568"/><path d="M560,66L683,66 Q691,66 691,74L691,114 Q691,122 699,122L724,122" fill="none" class="f-arrow" stroke="#4A5568" stroke-width="1.5" stroke-linejoin="round"/><polygon points="732,122 723,126 723,118" class="f-head" fill="#4A5568"/><g><title>Accept, exit 0</title><circle cx="1328" cy="65" r="12" class="f-ring" fill="#FFFFFF" stroke="#1A202C" stroke-width="1"/><circle cx="1328" cy="65" r="7" class="f-solid" fill="#1A202C" stroke="#1A202C"/></g><g><title>Coverage, 0 to 100</title><rect x="721" y="34" width="157" height="36" rx="6" class="f-step" fill="#EAF1FB" stroke="#3B6FB6" stroke-width="1"/><text x="799" y="56" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="799" dy="0">Coverage, 0 to 100</tspan></text></g><g><title>Health, 0 to 100</title><rect x="732" y="104" width="135" height="36" rx="6" class="f-step" fill="#EAF1FB" stroke="#3B6FB6" stroke-width="1"/><text x="799" y="126" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="799" dy="0">Health, 0 to 100</tspan></text></g><g><title>Records, one per check</title><circle cx="27" cy="119" r="11" class="f-solid" fill="#1A202C" stroke="#1A202C"/></g><g><title>Can the set be judged?</title><rect x="133" y="101" width="186" height="36" rx="6" class="f-step" fill="#EAF1FB" stroke="#3B6FB6" stroke-width="1"/><text x="226" y="123" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="226" dy="0">Can the set be judged?</tspan></text></g><g><title>Reject, exit 1</title><circle cx="1328" cy="125" r="12" class="f-ring" fill="#FFFFFF" stroke="#1A202C" stroke-width="1"/><circle cx="1328" cy="125" r="7" class="f-solid" fill="#1A202C" stroke="#1A202C"/></g><g><title>Do all policy rules hold?</title><rect x="1023" y="47" width="191" height="36" rx="6" class="f-step" fill="#EAF1FB" stroke="#3B6FB6" stroke-width="1"/><text x="1118" y="69" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="1118" dy="0">Do all policy rules hold?</tspan></text></g><g><title>Set aside active suppressions</title><rect x="420" y="27" width="140" height="50" rx="6" class="f-step" fill="#EAF1FB" stroke="#3B6FB6" stroke-width="1"/><text x="490" y="48" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="490" dy="0">Set aside active</tspan><tspan x="490" dy="16">suppressions</tspan></text></g><g><title>Undecidable, exit 2</title><circle cx="490" cy="149" r="12" class="f-ring" fill="#FFFFFF" stroke="#1A202C" stroke-width="1"/><circle cx="490" cy="149" r="7" class="f-solid" fill="#1A202C" stroke="#1A202C"/></g><rect class="f-halo f-plate" x="892" y="36" width="87" height="32" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="1" stroke-opacity="1"/><rect x="892" y="36" width="87" height="32" rx="3" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1"/><g class="f-chevron" data-dir="right"><path d="M972,47 L977,52 L972,57" fill="none" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1.6"/></g><text x="930" y="48" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="930" dy="0">number or</tspan><tspan x="930" dy="16">unknown</tspan></text><text x="930" y="48" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="930" dy="0">number or</tspan><tspan x="930" dy="16">unknown</tspan></text><rect class="f-halo f-plate" x="887" y="106" width="87" height="32" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="1" stroke-opacity="1"/><rect x="887" y="106" width="87" height="32" rx="3" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1"/><g class="f-chevron" data-dir="right"><path d="M967,117 L972,122 L967,127" fill="none" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1.6"/></g><text x="925" y="118" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="925" dy="0">number or</tspan><tspan x="925" dy="16">unknown</tspan></text><text x="925" y="118" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="925" dy="0">number or</tspan><tspan x="925" dy="16">unknown</tspan></text><rect class="f-halo f-plate" x="52" y="111" width="49" height="16" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="1" stroke-opacity="1"/><rect x="52" y="111" width="49" height="16" rx="3" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1"/><g class="f-chevron" data-dir="right"><path d="M94,114 L99,119 L94,124" fill="none" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1.6"/></g><text x="71" y="123" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="71" dy="0">read</tspan></text><text x="71" y="123" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="71" dy="0">read</tspan></text><rect class="f-halo f-plate" x="339" y="89" width="30" height="16" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="0.92" stroke-opacity="0.92"/><text x="354" y="101" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="354" dy="0">yes</tspan></text><text x="354" y="101" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="354" dy="0">yes</tspan></text><rect class="f-halo f-plate" x="337" y="123" width="35" height="16" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="1" stroke-opacity="1"/><rect x="337" y="123" width="35" height="16" rx="3" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1"/><g class="f-chevron" data-dir="right"><path d="M365,126 L370,131 L365,136" fill="none" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1.6"/></g><text x="349" y="135" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="349" dy="0">no</tspan></text><text x="349" y="135" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="349" dy="0">no</tspan></text><rect class="f-halo f-plate" x="1257" y="57" width="43" height="16" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="1" stroke-opacity="1"/><rect x="1257" y="57" width="43" height="16" rx="3" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1"/><g class="f-chevron" data-dir="right"><path d="M1293,60 L1298,65 L1293,70" fill="none" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1.6"/></g><text x="1273" y="69" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="1273" dy="0">yes</tspan></text><text x="1273" y="69" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="1273" dy="0">yes</tspan></text><rect class="f-halo f-plate" x="1273" y="88" width="25" height="26" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="1" stroke-opacity="1"/><rect x="1273" y="88" width="25" height="26" rx="3" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1"/><g class="f-chevron" data-dir="down"><path d="M1280,107 L1285,112 L1290,107" fill="none" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1.6"/></g><text x="1285" y="100" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="1285" dy="0">no</tspan></text><text x="1285" y="100" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="1285" dy="0">no</tspan></text><rect class="f-halo f-plate" x="580" y="18" width="90" height="32" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="0.92" stroke-opacity="0.92"/><text x="625" y="30" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="625" dy="0">counted and</tspan><tspan x="625" dy="16">unchecked</tspan></text><text x="625" y="30" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="625" dy="0">counted and</tspan><tspan x="625" dy="16">unchecked</tspan></text><rect class="f-halo f-plate" x="659" y="81" width="64" height="26" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="1" stroke-opacity="1"/><rect x="659" y="81" width="64" height="26" rx="3" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1"/><g class="f-chevron" data-dir="down"><path d="M686,100 L691,105 L696,100" fill="none" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1.6"/></g><text x="691" y="93" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="691" dy="0">counted</tspan></text><text x="691" y="93" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="691" dy="0">counted</tspan></text><g aria-hidden="true"><rect x="16" y="174" width="239" height="32" rx="4" class="f-legend" fill="#FFFFFF" stroke="#CBD5E0" stroke-width="1"/><rect x="24" y="183" width="24" height="14" rx="6" class="f-step" fill="#EAF1FB" stroke="#3B6FB6" stroke-width="1"/><text x="54" y="194" font-size="13" class="f-muted" fill="#4A5568">action</text><circle cx="125" cy="190" r="6" class="f-solid" fill="#1A202C" stroke="#1A202C"/><text x="143" y="194" font-size="13" class="f-muted" fill="#4A5568">start</text><circle cx="204" cy="190" r="7" class="f-ring" fill="#FFFFFF" stroke="#1A202C" stroke-width="1"/><circle cx="204" cy="190" r="2" class="f-solid" fill="#1A202C" stroke="#1A202C"/><text x="222" y="194" font-size="13" class="f-muted" fill="#4A5568">end</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1443 308" width="1443" height="308" font-family="DejaVu Sans, Noto Sans, Arial, Helvetica, sans-serif" role="group" aria-label="From records to a verdict" class="atlas-i"><title>From records to a verdict</title><desc>Diagram, left to right: 9 boxes, 9 arrows. Coverage, 0 to 100 -&gt; Do all policy rules hold? (number or unknown); Health, 0 to 100 -&gt; Do all policy rules hold? (number or unknown); Records, one per check -&gt; Can the set be judged? (read); Can the set be judged? -&gt; Set aside active suppressions ([yes]); Can the set be judged? -&gt; Undecidable, exit 2 ([no]); Do all policy rules hold? -&gt; Accept, exit 0 ([yes]); Do all policy rules hold? -&gt; Reject, exit 1 ([no]); Set aside active suppressions -&gt; Coverage, 0 to 100 (all, ran or not); Set aside active suppressions -&gt; Health, 0 to 100 (checks that ran);</desc><style>@media (prefers-color-scheme: dark){.f-bg{fill:#0F141A;}.f-ink{fill:#E6EDF3;}.f-muted{fill:#A9B4C2;}.f-arrow{stroke:#A9B4C2;}.f-head{fill:#A9B4C2;}.f-halo{fill:#0F141A;stroke:#0F141A;}.f-step{fill:#16263B;stroke:#7DA9E8;}.f-decision{fill:#33270C;stroke:#E2B04A;}.f-terminal{fill:#11291B;stroke:#5FBF85;}.f-state{fill:#231B38;stroke:#A88BEB;}.f-note{fill:#29261A;stroke:#A3A08A;}.f-solid{fill:#E6EDF3;stroke:#E6EDF3;}.f-ring{fill:#0F141A;stroke:#E6EDF3;}.f-lanehead{fill:#1B222C;stroke:#4A5568;}.f-lanebody{fill:#0F141A;stroke:#4A5568;}.f-composite{fill:#17132A;stroke:#A88BEB;}.f-legend{fill:#0F141A;stroke:#4A5568;}}</style><style>@media (prefers-color-scheme: dark){.k-line-4{stroke:#4FD1A5}.k-fill-4{fill:#4FD1A5}.k-line-5{stroke:#FF8A80}.k-fill-5{fill:#FF8A80}}</style><rect width="1443" height="308" class="f-bg" fill="#FFFFFF"/><g class="m-edge atlas-edge" data-from="coverage" data-to="rules" data-atlas-id="coverage--then--rules"><path d="M948,72L1057,72 Q1063,72 1063,78L1063,79 Q1063,85 1069,85L1085,85" fill="none" class="f-arrow" stroke="#4A5568" stroke-width="1.5" stroke-linejoin="round"/><polygon points="1093,85 1084,89 1084,81" class="f-head" fill="#4A5568"/></g><g class="m-edge atlas-edge" data-from="health" data-to="rules" data-atlas-id="health--then--rules"><path d="M937,142L1055,142 Q1063,142 1063,134L1063,93 Q1063,85 1071,85L1085,85" fill="none" class="f-arrow" stroke="#4A5568" stroke-width="1.5" stroke-linejoin="round"/><polygon points="1093,85 1084,89 1084,81" class="f-head" fill="#4A5568"/></g><g class="m-edge atlas-edge" data-from="records" data-to="refuse" data-atlas-id="records--then--refuse"><path d="M38,139L125,139" fill="none" class="f-arrow" stroke="#4A5568" stroke-width="1.5" stroke-linejoin="round"/><polygon points="133,139 124,143 124,135" class="f-head" fill="#4A5568"/></g><g class="m-edge atlas-edge" data-from="refuse" data-to="suppress" data-atlas-id="refuse--then--suppress"><path d="M323,139L397,139 Q405,139 405,131L405,80 Q405,72 413,72L459,72" fill="none" class="k-line-4" stroke="#00694E" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="9 4"/><polygon points="467,72 458,76 458,68" class="k-fill-4" fill="#00694E"/></g><g class="m-edge atlas-edge" data-from="refuse" data-to="undecidable" data-atlas-id="refuse--then--undecidable"><path d="M323,139L397,139 Q405,139 405,147L405,161 Q405,169 413,169L516,169" fill="none" class="k-line-5" stroke="#B3261E" stroke-width="1.5" stroke-linejoin="round"/><polygon points="524,169 515,173 515,165" class="k-fill-5" fill="#B3261E"/></g><g class="m-edge atlas-edge" data-from="rules" data-to="accept" data-atlas-id="rules--then--accept"><path d="M1257,85L1393,85" fill="none" class="k-line-4" stroke="#00694E" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="9 4"/><polygon points="1401,85 1392,89 1392,81" class="k-fill-4" fill="#00694E"/></g><g class="m-edge atlas-edge" data-from="rules" data-to="reject" data-atlas-id="rules--then--reject"><path d="M1257,85L1331,85 Q1339,85 1339,93L1339,137 Q1339,145 1347,145L1393,145" fill="none" class="k-line-5" stroke="#B3261E" stroke-width="1.5" stroke-linejoin="round"/><polygon points="1401,145 1392,149 1392,141" class="k-fill-5" fill="#B3261E"/></g><g class="m-edge atlas-edge" data-from="suppress" data-to="coverage" data-atlas-id="suppress--then--coverage"><path d="M607,72L783,72" fill="none" class="f-arrow" stroke="#4A5568" stroke-width="1.5" stroke-linejoin="round"/><polygon points="791,72 782,76 782,68" class="f-head" fill="#4A5568"/></g><g class="m-edge atlas-edge" data-from="suppress" data-to="health" data-atlas-id="suppress--then--health"><path d="M607,86L753,86 Q761,86 761,94L761,134 Q761,142 769,142L794,142" fill="none" class="f-arrow" stroke="#4A5568" stroke-width="1.5" stroke-linejoin="round"/><polygon points="802,142 793,146 793,138" class="f-head" fill="#4A5568"/></g><g class="m-node atlas-node atlas-final" data-n="accept" data-atlas-id="accept" role="button" tabindex="0"><title>Accept, exit 0</title><circle cx="1414" cy="85" r="12" class="f-ring" fill="#FFFFFF" stroke="#1A202C" stroke-width="1"/><circle cx="1414" cy="85" r="7" class="f-solid" fill="#1A202C" stroke="#1A202C"/></g><g class="m-node atlas-node atlas-step" data-n="coverage" data-atlas-id="coverage" role="button" tabindex="0"><title>Coverage, 0 to 100</title><rect x="791" y="54" width="157" height="36" rx="6" class="f-step" fill="#EAF1FB" stroke="#3B6FB6" stroke-width="1"/><text x="869" y="76" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="869" dy="0">Coverage, 0 to 100</tspan></text></g><g class="m-node atlas-node atlas-step" data-n="health" data-atlas-id="health" role="button" tabindex="0"><title>Health, 0 to 100</title><rect x="802" y="124" width="135" height="36" rx="6" class="f-step" fill="#EAF1FB" stroke="#3B6FB6" stroke-width="1"/><text x="869" y="146" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="869" dy="0">Health, 0 to 100</tspan></text></g><g class="m-node atlas-node atlas-initial" data-n="records" data-atlas-id="records" role="button" tabindex="0"><title>Records, one per check</title><circle cx="27" cy="139" r="11" class="f-solid" fill="#1A202C" stroke="#1A202C"/></g><g class="m-node atlas-node atlas-decision" data-n="refuse" data-atlas-id="refuse" role="button" tabindex="0"><title>Can the set be judged?</title><polygon points="228,70 323,139 228,208 133,139" class="f-decision" fill="#FFF3D1" stroke="#B7791F" stroke-width="1.5"/><g class="ico ico-question" transform="translate(220 113)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g class="f-arrow" style="fill:none" stroke="#4A5568"><circle cx="8" cy="8" r="6.5"/><path d="M6 6.2a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.3v.4M8 11.6v.1"/></g></g><text x="228" y="145" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="228" dy="0">Can the set be</tspan><tspan x="228" dy="16">judged?</tspan></text></g><g class="m-node atlas-node atlas-final" data-n="reject" data-atlas-id="reject" role="button" tabindex="0"><title>Reject, exit 1</title><circle cx="1414" cy="145" r="12" class="f-ring" fill="#FFFFFF" stroke="#1A202C" stroke-width="1"/><circle cx="1414" cy="145" r="7" class="f-solid" fill="#1A202C" stroke="#1A202C"/></g><g class="m-node atlas-node atlas-decision" data-n="rules" data-atlas-id="rules" role="button" tabindex="0"><title>Do all policy rules hold?</title><polygon points="1175,16 1257,85 1175,154 1093,85" class="f-decision" fill="#FFF3D1" stroke="#B7791F" stroke-width="1.5"/><g class="ico ico-question" transform="translate(1167 59)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><g class="f-arrow" style="fill:none" stroke="#4A5568"><circle cx="8" cy="8" r="6.5"/><path d="M6 6.2a2 2 0 1 1 2.8 1.8c-.5.3-.8.7-.8 1.3v.4M8 11.6v.1"/></g></g><text x="1175" y="91" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="1175" dy="0">Do all policy</tspan><tspan x="1175" dy="16">rules hold?</tspan></text></g><g class="m-node atlas-node atlas-step" data-n="suppress" data-atlas-id="suppress" role="button" tabindex="0"><title>Set aside active suppressions</title><rect x="467" y="47" width="140" height="50" rx="6" class="f-step" fill="#EAF1FB" stroke="#3B6FB6" stroke-width="1"/><text x="537" y="68" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="537" dy="0">Set aside active</tspan><tspan x="537" dy="16">suppressions</tspan></text></g><g class="m-node atlas-node atlas-final" data-n="undecidable" data-atlas-id="undecidable" role="button" tabindex="0"><title>Undecidable, exit 2</title><circle cx="537" cy="169" r="12" class="f-ring" fill="#FFFFFF" stroke="#1A202C" stroke-width="1"/><circle cx="537" cy="169" r="7" class="f-solid" fill="#1A202C" stroke="#1A202C"/></g><g class="m-elabel atlas-label" data-from="coverage" data-to="rules" data-atlas-id="coverage--then--rules"><rect class="f-halo f-plate" x="962" y="56" width="87" height="32" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="1" stroke-opacity="1"/><rect x="962" y="56" width="87" height="32" rx="3" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1"/><g class="f-chevron" data-dir="right"><path d="M1042,67 L1047,72 L1042,77" fill="none" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1.6"/></g><text x="1000" y="68" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="1000" dy="0">number or</tspan><tspan x="1000" dy="16">unknown</tspan></text><text x="1000" y="68" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="1000" dy="0">number or</tspan><tspan x="1000" dy="16">unknown</tspan></text></g><g class="m-elabel atlas-label" data-from="health" data-to="rules" data-atlas-id="health--then--rules"><rect class="f-halo f-plate" x="957" y="126" width="87" height="32" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="1" stroke-opacity="1"/><rect x="957" y="126" width="87" height="32" rx="3" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1"/><g class="f-chevron" data-dir="right"><path d="M1037,137 L1042,142 L1037,147" fill="none" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1.6"/></g><text x="995" y="138" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="995" dy="0">number or</tspan><tspan x="995" dy="16">unknown</tspan></text><text x="995" y="138" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="995" dy="0">number or</tspan><tspan x="995" dy="16">unknown</tspan></text></g><g class="m-elabel atlas-label" data-from="records" data-to="refuse" data-atlas-id="records--then--refuse"><rect class="f-halo f-plate" x="52" y="131" width="49" height="16" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="1" stroke-opacity="1"/><rect x="52" y="131" width="49" height="16" rx="3" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1"/><g class="f-chevron" data-dir="right"><path d="M94,134 L99,139 L94,144" fill="none" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1.6"/></g><text x="71" y="143" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="71" dy="0">read</tspan></text><text x="71" y="143" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="71" dy="0">read</tspan></text></g><g class="m-elabel atlas-label" data-from="refuse" data-to="suppress" data-atlas-id="refuse--then--suppress"><rect class="f-halo f-plate" x="383" y="105" width="44" height="26" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="1" stroke-opacity="1"/><rect x="383" y="105" width="44" height="26" rx="3" fill="none" class="k-frame k-line-4" stroke="#00694E" stroke-width="1.2"/><g class="f-chevron" data-dir="up"><path d="M400,112 L405,107 L410,112" fill="none" class="k-line-4" stroke="#00694E" stroke-width="1.6"/></g><text x="405" y="127" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="405" dy="0">[yes]</tspan></text><text x="405" y="127" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="405" dy="0">[yes]</tspan></text></g><g class="m-elabel atlas-label" data-from="refuse" data-to="undecidable" data-atlas-id="refuse--then--undecidable"><rect class="f-halo f-plate" x="407" y="143" width="34" height="16" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="0.92" stroke-opacity="0.92"/><rect x="407" y="143" width="34" height="16" rx="3" fill="none" class="k-frame k-line-5" stroke="#B3261E" stroke-width="1.2"/><text x="410" y="155" text-anchor="start" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="410" dy="0">[no]</tspan></text><text x="410" y="155" text-anchor="start" font-size="13" class="f-ink" fill="#1A202C"><tspan x="410" dy="0">[no]</tspan></text></g><g class="m-elabel atlas-label" data-from="rules" data-to="accept" data-atlas-id="rules--then--accept"><rect class="f-halo f-plate" x="1322" y="67" width="42" height="16" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="0.92" stroke-opacity="0.92"/><rect x="1322" y="67" width="42" height="16" rx="3" fill="none" class="k-frame k-line-4" stroke="#00694E" stroke-width="1.2"/><text x="1343" y="79" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="1343" dy="0">[yes]</tspan></text><text x="1343" y="79" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="1343" dy="0">[yes]</tspan></text></g><g class="m-elabel atlas-label" data-from="rules" data-to="reject" data-atlas-id="rules--then--reject"><rect class="f-halo f-plate" x="1321" y="93" width="36" height="26" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="1" stroke-opacity="1"/><rect x="1321" y="93" width="36" height="26" rx="3" fill="none" class="k-frame k-line-5" stroke="#B3261E" stroke-width="1.2"/><g class="f-chevron" data-dir="down"><path d="M1334,112 L1339,117 L1344,112" fill="none" class="k-line-5" stroke="#B3261E" stroke-width="1.6"/></g><text x="1339" y="105" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="1339" dy="0">[no]</tspan></text><text x="1339" y="105" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="1339" dy="0">[no]</tspan></text></g><g class="m-elabel atlas-label" data-from="suppress" data-to="coverage" data-atlas-id="suppress--then--coverage"><rect class="f-halo f-plate" x="630" y="64" width="108" height="16" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="1" stroke-opacity="1"/><rect x="630" y="64" width="108" height="16" rx="3" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1"/><g class="f-chevron" data-dir="right"><path d="M731,67 L736,72 L731,77" fill="none" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1.6"/></g><text x="679" y="76" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="679" dy="0">all, ran or not</tspan></text><text x="679" y="76" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="679" dy="0">all, ran or not</tspan></text></g><g class="m-elabel atlas-label" data-from="suppress" data-to="health" data-atlas-id="suppress--then--health"><rect class="f-halo f-plate" x="703" y="96" width="116" height="26" rx="3" fill="#FFFFFF" stroke="#FFFFFF" fill-opacity="1" stroke-opacity="1"/><rect x="703" y="96" width="116" height="26" rx="3" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1"/><g class="f-chevron" data-dir="down"><path d="M756,115 L761,120 L766,115" fill="none" class="f-arrow" style="fill:none" stroke="#4A5568" stroke-width="1.6"/></g><text x="761" y="108" text-anchor="middle" font-size="13" class="f-halo f-halo-line" fill="#FFFFFF" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"><tspan x="761" dy="0">checks that ran</tspan></text><text x="761" y="108" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C"><tspan x="761" dy="0">checks that ran</tspan></text></g><g aria-hidden="true"><rect x="16" y="220" width="586" height="32" rx="4" class="f-legend" fill="#FFFFFF" stroke="#CBD5E0" stroke-width="1"/><rect x="24" y="229" width="24" height="14" rx="6" class="f-step" fill="#EAF1FB" stroke="#3B6FB6" stroke-width="1"/><text x="54" y="240" font-size="13" class="f-muted" fill="#4A5568">action</text><polygon points="125,228 136,236 125,244 114,236" class="f-decision" fill="#FFF3D1" stroke="#B7791F" stroke-width="1.5"/><text x="143" y="240" font-size="13" class="f-muted" fill="#4A5568">decision</text><circle cx="229" cy="236" r="6" class="f-solid" fill="#1A202C" stroke="#1A202C"/><text x="247" y="240" font-size="13" class="f-muted" fill="#4A5568">start</text><circle cx="308" cy="236" r="7" class="f-ring" fill="#FFFFFF" stroke="#1A202C" stroke-width="1"/><circle cx="308" cy="236" r="2" class="f-solid" fill="#1A202C" stroke="#1A202C"/><text x="326" y="240" font-size="13" class="f-muted" fill="#4A5568">end</text><text x="379" y="240" text-anchor="middle" font-size="13" class="f-ink" fill="#1A202C">[x]</text><text x="397" y="240" font-size="13" class="f-muted" fill="#4A5568">condition</text><polyline points="476,236 492,236" fill="none" class="k-line-5" stroke="#B3261E" stroke-width="2"/><polygon points="500,236 491,240 491,232" class="k-fill-5" fill="#B3261E"/><text x="506" y="240" font-size="13" class="f-muted" fill="#4A5568">no</text><polyline points="539,236 555,236" fill="none" class="k-line-4" stroke="#00694E" stroke-width="2" stroke-dasharray="9 4"/><polygon points="563,236 554,240 554,232" class="k-fill-4" fill="#00694E"/><text x="569" y="240" font-size="13" class="f-muted" fill="#4A5568">yes</text></g><g class="atlas-play" role="button" tabindex="0" aria-pressed="false" data-play="Play the flow" data-pause="Pause" data-step="Step"><rect x="16" y="260" width="137" height="32" rx="16" class="f-legend" fill="#FFFFFF" stroke="#CBD5E0" stroke-width="1.5"/><g class="f-ink" fill="#1A202C"><path class="atlas-i-play" d="M30,270l9,6l-9,6z"/><path class="atlas-i-pause" display="none" d="M30,270h3.5v12h-3.5zM36,270h3.5v12h-3.5z"/><path class="atlas-i-step" display="none" d="M30,270l7,6l-7,6zM37,270h2.5v12h-2.5z"/></g><text x="48" y="281" font-size="13" class="f-ink" fill="#1A202C">Play the flow</text></g><style>svg.atlas-i .atlas-play{display:none}
+svg.atlas-i.atlas-js .atlas-play{display:inline}
+svg.atlas-i .atlas-node,svg.atlas-i .atlas-edge,svg.atlas-i .atlas-play,svg.atlas-i .atlas-btn{cursor:pointer}
+svg.atlas-i{--atlas-ink:#1F2328;--atlas-btn:#F6F8FA;--atlas-line:#6E7781}
+@media (prefers-color-scheme:dark){svg.atlas-i{--atlas-ink:#E6EDF3;--atlas-btn:#21262D;--atlas-line:#8B949E}}
+:root[data-theme="light"] svg.atlas-i{--atlas-ink:#1F2328;--atlas-btn:#F6F8FA;--atlas-line:#6E7781}
+:root[data-theme="dark"] svg.atlas-i{--atlas-ink:#E6EDF3;--atlas-btn:#21262D;--atlas-line:#8B949E}
+svg.atlas-i .atlas-btn rect{fill:var(--atlas-btn);stroke:var(--atlas-line);stroke-width:1.5}
+svg.atlas-i .atlas-btn text{fill:var(--atlas-ink);pointer-events:none;font-family:inherit}
+svg.atlas-i .atlas-btn path.f{fill:var(--atlas-ink);pointer-events:none}
+svg.atlas-i .atlas-btn path.s{fill:none;stroke:var(--atlas-ink);stroke-width:1.6;pointer-events:none}
+svg.atlas-i .atlas-btn[aria-pressed="true"] rect{stroke:var(--atlas-hl);stroke-width:2.5}
+svg.atlas-i .atlas-btn.atlas-off,svg.atlas-i .atlas-btn[aria-disabled="true"]{opacity:.55}
+svg.atlas-i .atlas-btn:focus{outline:none}
+svg.atlas-i .atlas-btn:focus-visible rect{stroke:#D97706;stroke-width:3}
+svg.atlas-i{--atlas-on-hl:#FFFFFF}
+@media (prefers-color-scheme:dark){svg.atlas-i{--atlas-on-hl:#1F2328}}
+:root[data-theme="light"] svg.atlas-i{--atlas-on-hl:#FFFFFF}
+:root[data-theme="dark"] svg.atlas-i{--atlas-on-hl:#1F2328}
+svg.atlas-i .atlas-main rect{fill:var(--atlas-hl);stroke:var(--atlas-hl)}
+svg.atlas-i .atlas-main text,svg.atlas-i .atlas-main path.f{fill:var(--atlas-on-hl);font-weight:600}
+svg.atlas-i .atlas-main path.s{stroke:var(--atlas-on-hl)}
+svg.atlas-i .atlas-main:focus-visible rect{stroke:var(--atlas-ink);stroke-width:3}
+svg.atlas-i .atlas-sep{stroke:var(--atlas-line);stroke-width:1.5}
+svg.atlas-i .atlas-count text{fill:var(--atlas-ink);font-variant-numeric:tabular-nums}
+svg.atlas-i .atlas-tip{pointer-events:none}
+svg.atlas-i .atlas-tip rect{fill:var(--atlas-ink)}
+svg.atlas-i .atlas-tip text{fill:var(--atlas-btn)}
+svg.atlas-i:not(.atlas-js) .atlas-bar,svg.atlas-i:not(.atlas-js) .atlas-tip{display:none}
+@media print{svg.atlas-i .atlas-tip{display:none}}
+svg.atlas-i .atlas-jump{touch-action:none}
+svg.atlas-i .atlas-jump circle{pointer-events:none}
+svg.atlas-i .atlas-jump .atlas-tick{fill:var(--atlas-line)}
+svg.atlas-i .atlas-jump .atlas-thumb{fill:var(--atlas-hl);stroke:var(--atlas-ink);stroke-width:1.5}
+svg.atlas-i .atlas-label{cursor:pointer}
+svg.atlas-i .atlas-hit{pointer-events:stroke}
+svg.atlas-i{--atlas-hl:#C2410C;--atlas-up:#1D4ED8;--atlas-hint:#57606A}
+@media (prefers-color-scheme:dark){svg.atlas-i{--atlas-hl:#FBBF24;--atlas-up:#60A5FA;--atlas-hint:#9AA4AF}}
+:root[data-theme="light"] svg.atlas-i{--atlas-hl:#C2410C;--atlas-up:#1D4ED8;--atlas-hint:#57606A}
+:root[data-theme="dark"] svg.atlas-i{--atlas-hl:#FBBF24;--atlas-up:#60A5FA;--atlas-hint:#9AA4AF}
+svg.atlas-i .atlas-hint{fill:var(--atlas-hint);pointer-events:none}
+svg.atlas-i:not(.atlas-js) .atlas-hint{display:none}
+svg.atlas-i.atlas-dim .atlas-node,svg.atlas-i.atlas-dim .atlas-edge,svg.atlas-i.atlas-dim .atlas-label{opacity:.18}
+svg.atlas-i.atlas-dim .atlas-path{opacity:.75}
+svg.atlas-i.atlas-dim.atlas-pinned .atlas-path{opacity:1}
+svg.atlas-i.atlas-dim .atlas-seen{opacity:.8}
+svg.atlas-i.atlas-dim .atlas-on{opacity:1}
+svg.atlas-i .atlas-on.atlas-edge path:not(.atlas-hit){stroke-width:3}
+svg.atlas-i.atlas-c4 .atlas-on.atlas-edge path.ln,svg.atlas-i.atlas-c4 .atlas-on.atlas-edge.trunk path:not(.atlas-hit){stroke-width:4}
+svg.atlas-i .atlas-on.atlas-node>rect,svg.atlas-i .atlas-on.atlas-node>polygon,svg.atlas-i .atlas-on.atlas-node>circle{stroke-width:3}
+svg.atlas-i.atlas-c4 .atlas-on.atlas-node>rect:first-of-type,svg.atlas-i.atlas-c4 .atlas-on.atlas-node>path.form-database,svg.atlas-i.atlas-c4 .atlas-on.atlas-node>path.form-note{stroke-width:3.5}
+svg.atlas-i.atlas-dim .atlas-on.atlas-edge path:not(.atlas-hit),svg.atlas-i.atlas-dim .atlas-path.atlas-edge path:not(.atlas-hit),svg.atlas-i.atlas-dim .atlas-seen.atlas-edge path:not(.atlas-hit){stroke:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-path.atlas-edge path:not(.atlas-hit){stroke-width:2.5}
+svg.atlas-i.atlas-dim .atlas-up.atlas-edge path:not(.atlas-hit){stroke:var(--atlas-up)}
+svg.atlas-i.atlas-dim .atlas-down.atlas-edge path:not(.atlas-hit){stroke:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-on.atlas-edge polygon,svg.atlas-i.atlas-dim .atlas-path.atlas-edge polygon{fill:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-up.atlas-edge polygon{fill:var(--atlas-up)}
+svg.atlas-i.atlas-dim .atlas-down.atlas-edge polygon{fill:var(--atlas-hl)}
+svg.atlas-i .atlas-on.atlas-label .k-frame{stroke-width:3}
+svg.atlas-i.atlas-dim .atlas-on.atlas-label .k-frame,svg.atlas-i.atlas-dim .atlas-path.atlas-label .k-frame,svg.atlas-i.atlas-dim .atlas-down.atlas-label .k-frame{stroke:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-up.atlas-label .k-frame{stroke:var(--atlas-up)}
+svg.atlas-i.atlas-dim .atlas-up.atlas-node>rect:first-of-type,svg.atlas-i.atlas-dim .atlas-up.atlas-node>polygon,svg.atlas-i.atlas-dim .atlas-up.atlas-node>circle,svg.atlas-i.atlas-dim .atlas-up.atlas-node>path.form-database,svg.atlas-i.atlas-dim .atlas-up.atlas-node>path.form-note{stroke:var(--atlas-up)}
+svg.atlas-i.atlas-dim .atlas-down.atlas-node>rect:first-of-type,svg.atlas-i.atlas-dim .atlas-down.atlas-node>polygon,svg.atlas-i.atlas-dim .atlas-down.atlas-node>circle,svg.atlas-i.atlas-dim .atlas-down.atlas-node>path.form-database,svg.atlas-i.atlas-dim .atlas-down.atlas-node>path.form-note{stroke:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-on.atlas-node>rect:first-of-type,svg.atlas-i.atlas-dim .atlas-on.atlas-node>polygon,svg.atlas-i.atlas-dim .atlas-on.atlas-node>circle,svg.atlas-i.atlas-dim .atlas-on.atlas-node>path.form-database,svg.atlas-i.atlas-dim .atlas-on.atlas-node>path.form-note,svg.atlas-i.atlas-dim .atlas-path.atlas-node>rect:first-of-type,svg.atlas-i.atlas-dim .atlas-path.atlas-node>polygon,svg.atlas-i.atlas-dim .atlas-path.atlas-node>circle,svg.atlas-i.atlas-dim .atlas-path.atlas-node>path.form-database,svg.atlas-i.atlas-dim .atlas-path.atlas-node>path.form-note{stroke:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-on.atlas-node>rect:first-of-type,svg.atlas-i.atlas-dim .atlas-on.atlas-node>polygon,svg.atlas-i.atlas-dim .atlas-on.atlas-node>circle,svg.atlas-i.atlas-dim .atlas-on.atlas-node>path.form-database,svg.atlas-i.atlas-dim .atlas-on.atlas-node>path.form-note{stroke:var(--atlas-hl)}
+svg.atlas-i.atlas-dim .atlas-on.atlas-node{filter:drop-shadow(0 0 3px var(--atlas-hl))}
+svg.atlas-i.atlas-go.atlas-dim .atlas-path.atlas-edge path:not(.atlas-hit){stroke-dasharray:7 5;animation:atlas-flow .9s linear infinite}
+@keyframes atlas-flow{to{stroke-dashoffset:-12}}
+@media print{svg.atlas-i .atlas-bar{display:none}}
+svg.atlas-i .atlas-sel>rect:first-of-type,svg.atlas-i .atlas-sel>polygon,svg.atlas-i .atlas-sel>circle,svg.atlas-i .atlas-sel>path.form-database,svg.atlas-i .atlas-sel>path.form-note{stroke:#D97706;stroke-width:4}
+svg.atlas-i .atlas-node:focus,svg.atlas-i .atlas-play:focus{outline:none}
+svg.atlas-i .atlas-node:focus-visible>rect:first-of-type,svg.atlas-i .atlas-node:focus-visible>polygon,svg.atlas-i .atlas-node:focus-visible>circle,svg.atlas-i .atlas-node:focus-visible>path.form-database,svg.atlas-i .atlas-node:focus-visible>path.form-note,svg.atlas-i .atlas-play:focus-visible rect{stroke:#D97706;stroke-width:3}
+@media (prefers-reduced-motion:no-preference){svg.atlas-i .atlas-node,svg.atlas-i .atlas-edge,svg.atlas-i .atlas-label{transition:opacity .18s}}
+@media print{svg.atlas-i.atlas-dim .atlas-node,svg.atlas-i.atlas-dim .atlas-edge,svg.atlas-i.atlas-dim .atlas-label{opacity:1}}
+</style><script><![CDATA[(function () {
+  var sc = document.currentScript;
+  var svg = sc && sc.ownerSVGElement;
+  if (!svg || svg.__atlas) return;
+  svg.__atlas = 1;
+  var all = function (sel) { return Array.prototype.slice.call(svg.querySelectorAll(sel)); };
+  // Flow views mark their parts with atlas-* classes; C4 views draw g.node, g.edge and g.trunk. Both end up with the
+  // same classes, so one set of rules and one script serve every view kind.
+  var nodes = all(".atlas-node,g.node"), edges = all(".atlas-edge,g.edge,g.trunk"), labels = all(".atlas-label");
+  svg.classList.add("atlas-i");
+  if (svg.querySelector("g.node")) svg.classList.add("atlas-c4");
+  var nid = function (n) { return n.getAttribute("data-atlas-id") || n.getAttribute("data-id"); };
+  var efrom = function (e) { return e.getAttribute("data-from") || e.getAttribute("data-source"); };
+  var eto = function (e) { return e.getAttribute("data-to"); };
+  var byId = {};
+  nodes.forEach(function (n) {
+    n.classList.add("atlas-node");
+    n.setAttribute("aria-pressed", "false");
+    byId[nid(n)] = n;
+  });
+  edges.forEach(function (e) {
+    e.classList.add("atlas-edge");
+    // A wide invisible copy of the line, so a thin line is easy to point at.
+    var p = e.querySelector("path");
+    if (p) {
+      var h = p.cloneNode(false);
+      ["class", "data-hops", "stroke-dasharray", "marker-end", "marker-start"].forEach(function (a) { h.removeAttribute(a); });
+      h.setAttribute("class", "atlas-hit");
+      h.setAttribute("fill", "none");
+      h.setAttribute("stroke", "transparent");
+      h.setAttribute("stroke-width", "14");
+      p.parentNode.insertBefore(h, p);
+    }
+  });
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var playing = false, level = -1, timer = 0, pin = null, hov = null, loop = false, moving = !reduce, speed = 1;
+  var btn = svg.querySelector(".atlas-play");
+  svg.classList.add("atlas-js");
+  // Loop and speed are kept for the session (a private window may refuse the storage: then they are not kept).
+  function load(k) { try { return sessionStorage.getItem("atlas." + k); } catch (e) { return null; } }
+  function save(k, v) { try { sessionStorage.setItem("atlas." + k, String(v)); } catch (e) { return; } }
+  if (!reduce) loop = load("loop") === "1";
+  if (/^[012]$/.test(load("speed") || "")) speed = +load("speed");
+
+  // A visible line under the picture: what to do, and while something is lit, what is traced. The viewBox grows by
+  // one line; the words follow the language of the nearest `lang` (Ukrainian or English).
+  var lang = ((svg.closest && svg.closest("[lang]")) || document.documentElement).getAttribute("lang") || "en";
+  // `rates` are the speeds as the button shows them; `count` is the readout next to the slider.
+  var say = /^uk/i.test(lang) ? {
+    hint: "Наведіть або натисніть блок, щоб простежити шлях · Esc скидає",
+    node: "{n}: {b} до нього (синій), {a} після нього (помаранчевий) · Esc скидає",
+    line: "Лінія {n}: {b} до неї (синій), {a} після неї (помаранчевий) · Esc скидає",
+    step: "Крок {k} з {m}: {t}", count: "Крок {k} з {m}",
+    play: "Показати хід", pause: "Пауза", replay: "Ще раз", next: "Крок уперед", back: "Крок назад", reset: "На початок",
+    loop: "Повтор", speed: "Швидкість", flow: "Рух ліній", clear: "Скинути все", on: "увімкнено", off: "вимкнено",
+    rates: ["0,5×", "1×", "2×"], change: "натисніть, щоб змінити", space: "Пробіл",
+    bar: "Керування діаграмою", jump: "Перейти до кроку", start: "Початок"
+  } : {
+    hint: "Hover or click a box to trace its path · Esc clears",
+    node: "{n}: {b} before it (blue), {a} after it (orange) · Esc clears",
+    line: "Line {n}: {b} before it (blue), {a} after it (orange) · Esc clears",
+    step: "Step {k} of {m}: {t}", count: "Step {k} of {m}",
+    play: "Show the flow", pause: "Pause", replay: "Replay", next: "Step forward", back: "Step back", reset: "Back to start",
+    loop: "Loop", speed: "Speed", flow: "Moving lines", clear: "Clear all", on: "on", off: "off",
+    rates: ["0.5×", "1×", "2×"], change: "click to change", space: "Space",
+    bar: "Diagram controls", jump: "Jump to step", start: "Start"
+  };
+  // fs: the type size and bh: the button height, in picture units; base: the viewBox and height before the bar.
+  var hint = null, bar = null, tip = null, ruler = null, fs = 13, bh = 30, vbs = null, base = null, y0 = 0;
+  var said = say.hint, room = 0, lines = 0, built = 0;
+  function mk(tag, attrs, parent) {
+    var e = document.createElementNS(svg.namespaceURI, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  // Give the picture `dy` more units of height under it (a negative `dy` gives room back).
+  function grow(dy) {
+    var h = svg.getAttribute("height"), hn = parseFloat(h);
+    if (hn > 0 && /^[\d.]+(px)?$/.test(h)) svg.setAttribute("height", String(Math.round(hn * (vbs[3] + dy) / vbs[3])));
+    vbs[3] += dy;
+    svg.setAttribute("viewBox", vbs.join(" "));
+  }
+  (function () {
+    var vb = (svg.getAttribute("viewBox") || "").split(/[ ,]+/).map(Number);
+    if (vb.length !== 4 || vb.some(isNaN)) return;
+    vbs = vb;
+    // The flow's own play button gives its row to the bar.
+    if (btn) { grow(-40); btn.parentNode.removeChild(btn); btn = null; }
+    base = { vb: vbs.slice(), h: svg.getAttribute("height") };
+  })();
+  // The type size for the width the picture has on screen: at least 12 px when a wide diagram is scaled down to a
+  // phone, and never more than a sixteenth of the picture. Without a width on screen (hidden), it grows with the picture.
+  function sizeFor() {
+    var f = Math.max(13, Math.round(base.vb[2] / 85)), r = 0;
+    try { r = svg.getBoundingClientRect().width; } catch (e) { r = 0; }
+    if (r > 0) f = Math.min(Math.max(f, Math.ceil(12 * base.vb[2] / r)), Math.round(base.vb[2] / 16));
+    return f;
+  }
+  // The width of `s` in the bar's type: measured when the picture is on screen, estimated otherwise.
+  function measure(s) {
+    var w = 0;
+    ruler.textContent = s;
+    try { w = ruler.getComputedTextLength(); } catch (e) { w = 0; }
+    return w > 0 ? w : s.length * fs * 0.6;
+  }
+  // The hint under the bar, wrapped into lines as wide as the picture; the picture grows when the text needs more
+  // lines than it has room for (it never shrinks back, so the page does not jump while the pointer moves).
+  function setHint(s) {
+    if (s === said && hint && hint.firstChild) return;
+    said = s;
+    if (!hint) return;
+    var out = [], cur = "", lh = Math.round(fs * 1.35);
+    s.split(" ").forEach(function (w) {
+      var t = cur ? cur + " " + w : w;
+      if (cur && measure(t) > room) { out.push(cur); cur = w; } else cur = t;
+    });
+    out.push(cur);
+    if (out.length > lines) { grow((out.length - lines) * lh); lines = out.length; }
+    while (hint.firstChild) hint.removeChild(hint.firstChild);
+    out.forEach(function (l, i) { mk("tspan", { x: hint.getAttribute("x"), dy: String(i ? lh : 0) }, hint).textContent = l; });
+  }
+  function name(el) {
+    var t = el.querySelector && el.querySelector("title");
+    return (el.getAttribute("aria-label") || (t && t.textContent) || nid(el) || "").trim();
+  }
+  function tell(kind, who, before, after) {
+    setHint(kind ? say[kind].replace("{n}", who).replace("{b}", before).replace("{a}", after) : say.hint);
+  }
+  function clear() {
+    svg.classList.remove("atlas-dim", "atlas-pinned");
+    all(".atlas-on,.atlas-seen,.atlas-path,.atlas-sel,.atlas-up,.atlas-down").forEach(function (e) { e.classList.remove("atlas-on", "atlas-seen", "atlas-path", "atlas-sel", "atlas-up", "atlas-down"); });
+    tell(null);
+  }
+  function same(l, e) {
+    var a = l.getAttribute("data-atlas-id"), b = e.getAttribute("data-atlas-id");
+    if (a && b) return a === b;
+    return l.getAttribute("data-from") === efrom(e) && l.getAttribute("data-to") === eto(e);
+  }
+  function onEdge(e, cls) {
+    e.classList.add(cls);
+    labels.forEach(function (l) { if (same(l, e)) l.classList.add(cls); });
+  }
+  // The boxes and lines reachable from box `id` along the arrows (dir 1) or against them (dir -1).
+  function reach(id, dir) {
+    var seen = {}, lines = [], todo = [id];
+    seen[id] = 1;
+    while (todo.length) {
+      var i = todo.shift();
+      edges.forEach(function (e) {
+        var a = dir > 0 ? efrom(e) : eto(e), b = dir > 0 ? eto(e) : efrom(e);
+        if (a !== i) return;
+        if (lines.indexOf(e) < 0) lines.push(e);
+        if (!seen[b]) { seen[b] = 1; todo.push(b); }
+      });
+    }
+    return { ids: Object.keys(seen), lines: lines };
+  }
+  // `dir` is "atlas-down" for what comes after the lit box and "atlas-up" for what comes before it.
+  function trace(ids, lines, cls, dir) {
+    ids.forEach(function (i) { if (byId[i]) byId[i].classList.add(cls, dir); });
+    lines.forEach(function (e) { onEdge(e, cls); e.classList.add(dir); });
+  }
+  // Light `el` (a box or a line): the box and the lines at it strongly, their neighbours next, and the rest of the
+  // path in both directions fainter; a pinned selection shows the whole path at full strength.
+  function light(el, pinned) {
+    clear();
+    if (!el) return;
+    svg.classList.add("atlas-dim");
+    if (pinned) svg.classList.add("atlas-pinned");
+    if (el.classList.contains("atlas-node")) {
+      var id = nid(el), down = reach(id, 1), up = reach(id, -1);
+      trace(up.ids, up.lines, "atlas-path", "atlas-up");
+      trace(down.ids, down.lines, "atlas-path", "atlas-down");
+      tell("node", name(el), up.ids.length - 1, down.ids.length - 1);
+      edges.forEach(function (e) {
+        var f = efrom(e), t = eto(e);
+        if (f === id || t === id) {
+          onEdge(e, "atlas-on");
+          var o = byId[f === id ? t : f];
+          if (o) o.classList.add("atlas-seen");
+        }
+      });
+      el.classList.add("atlas-on");
+      if (pinned) el.classList.add("atlas-sel");
+    } else {
+      var f2 = efrom(el), t2 = eto(el), after = reach(t2, 1), before = reach(f2, -1);
+      trace(before.ids, before.lines, "atlas-path", "atlas-up");
+      trace(after.ids, after.lines, "atlas-path", "atlas-down");
+      tell("line", (byId[f2] ? name(byId[f2]) : f2) + " → " + (byId[t2] ? name(byId[t2]) : t2), before.ids.length - 1, after.ids.length - 1);
+      onEdge(el, "atlas-on");
+      [f2, t2].forEach(function (i) { if (byId[i]) byId[i].classList.add("atlas-on"); });
+    }
+  }
+  function refresh() {
+    if (playing || level >= 0) return;
+    nodes.forEach(function (n) { n.setAttribute("aria-pressed", n === pin ? "true" : "false"); });
+    if (pin) light(pin, true);
+    else light(hov, false);
+  }
+  function target(ev) {
+    var t = ev.target;
+    return t && t.closest ? t.closest(".atlas-node,.atlas-edge,.atlas-label") : null;
+  }
+  function pick(el) {
+    if (el && el.classList.contains("atlas-label")) {
+      return edges.filter(function (e) { return same(el, e); })[0] || null;
+    }
+    return el;
+  }
+  svg.addEventListener("mouseover", function (ev) { hov = pick(target(ev)); refresh(); });
+  svg.addEventListener("mouseout", function () { hov = null; refresh(); });
+  svg.addEventListener("focusin", function (ev) { hov = pick(target(ev)); refresh(); });
+  svg.addEventListener("focusout", function () { hov = null; refresh(); });
+  // A click pins the box or line under it (the path through it stays lit); the same one again, or the background,
+  // lets go. Enter and Space do the same on a focused box.
+  function toggle(el) {
+    if (playing || level >= 0) { stop(); level = -1; words(); }
+    pin = el && el !== pin ? el : null;
+    refresh();
+  }
+  svg.addEventListener("click", function (ev) {
+    if (ev.target.closest && ev.target.closest(".atlas-bar")) return;
+    toggle(pick(target(ev)));
+  });
+
+  // Steps: breadth-first from the start boxes; each step lights the boxes it reaches and the arrows into them.
+  var steps = (function () {
+    var starts = nodes.filter(function (n) { return n.classList.contains("atlas-initial"); });
+    if (!starts.length) {
+      starts = nodes.filter(function (n) {
+        var i = nid(n);
+        return !edges.some(function (e) { return eto(e) === i; });
+      });
+    }
+    if (!starts.length && nodes.length) starts = [nodes[0]];
+    var seen = {}, out = [{ n: starts, e: [] }];
+    starts.forEach(function (n) { seen[nid(n)] = 1; });
+    for (var k = 0; k < out.length; k++) {
+      var next = [], arrows = [];
+      out[k].n.forEach(function (n) {
+        var i = nid(n);
+        edges.forEach(function (e) {
+          var t = eto(e);
+          if (efrom(e) !== i || !byId[t]) return;
+          if (!seen[t]) { seen[t] = 1; next.push(byId[t]); }
+          if (next.indexOf(byId[t]) >= 0) arrows.push(e);
+        });
+      });
+      if (next.length) out.push({ n: next, e: arrows });
+    }
+    return out;
+  })();
+
+  function show(k) {
+    clear();
+    svg.classList.add("atlas-dim");
+    for (var j = 0; j <= k; j++) {
+      var cls = j === k ? "atlas-on" : "atlas-seen";
+      steps[j].n.forEach(function (n) { n.classList.add(cls); });
+      steps[j].e.forEach(function (e) { onEdge(e, cls); });
+    }
+  }
+  // The three speeds are 0.5×, 1× and 2× of 900 ms a step.
+  var last = steps.length - 1, MS = [1800, 900, 450], ctl = {};
+  function stepText(k) {
+    return steps[k].n.map(name).join(", ");
+  }
+  // Light step `k` and say which one it is; -1 is the start: nothing lit.
+  function stepSay(k) { return say.step.replace("{k}", k + 1).replace("{m}", steps.length).replace("{t}", stepText(k)); }
+  function go(k) {
+    level = k;
+    if (k < 0) { clear(); } else {
+      show(k);
+      setHint(stepSay(k));
+    }
+    words();
+  }
+  function stop() { clearTimeout(timer); timer = 0; playing = false; words(); }
+  function tick() {
+    timer = 0;
+    if (!playing) return;
+    if (level >= last) level = -1;
+    go(level + 1);
+    if (level >= last && !loop) { stop(); return; }
+    // After the last step a loop waits a little longer, then starts again.
+    timer = setTimeout(tick, level >= last ? MS[speed] * 2 : MS[speed]);
+  }
+  function play() {
+    pin = null;
+    if (playing) { stop(); return; }
+    if (level >= last) level = -1;
+    playing = true; words();
+    tick();
+  }
+  function stepBy(d) {
+    pin = null; stop();
+    var k = level + d;
+    go(k < -1 ? last : k > last ? -1 : k);
+  }
+  function reset() { pin = null; hov = null; stop(); go(-1); refresh(); }
+  // Jump straight to step `k` (-1 is the start), from the slider.
+  function jumpTo(k) {
+    k = Math.max(-1, Math.min(last, k));
+    if (k === level && !playing) return;
+    pin = null; stop(); go(k); refresh();
+  }
+  function clearAll() { stop(); level = -1; pin = null; hov = null; clear(); refresh(); words(); }
+  // Under reduced motion the main button steps by hand; nothing runs by itself.
+  function main() { if (reduce) stepBy(1); else play(); }
+
+  // The control bar: buttons drawn as SVG groups (an icon, and words where there is room), so a copied diagram keeps
+  // them. Four groups with a thin line between them: playback (the main button first, filled and wider), the step
+  // slider with its "step n of m" readout, the view toggles, and clear. Each control works with Tab, Enter and Space
+  // and with the mouse, has a name in the page's language, a tooltip on hover and on focus that names its key, and
+  // aria-keyshortcuts; the toggles say their state with aria-pressed.
+  var ICON = {
+    play: "M0,0l10,6l-10,6z", pause: "M0,0h3.5v12h-3.5zM6.5,0h3.5v12h-3.5z", next: "M7.5,0h2.5v12h-2.5zM0,0l7,6l-7,6z",
+    back: "M0,0h2.5v12h-2.5zM10,0v12l-7,-6z", replay: "M2,7a4,4 0 1 0 1.2,-3.2M1,0.5v4h4", loop: "M1,6v-1a3,3 0 0 1 3,-3h6M8,0l2.5,2l-2.5,2M11,7v1a3,3 0 0 1 -3,3h-6M4,13l-2.5,-2l2.5,-2",
+    flow: "M0,6h2M3.5,6h2M7,6h4.5M8.5,3l3,3l-3,3", clear: "M1,1l10,10M11,1l-10,10", reset: "M1,6a5,5 0 1 0 1.5,-3.5M1,0v4h4"
+  };
+  var STROKED = { replay: 1, loop: 1, flow: 1, clear: 1, reset: 1 };
+  // The key each control answers to: as the tooltip writes it, and as aria-keyshortcuts names it.
+  var KEYS = { main: [say.space, "Space"], back: ["←", "ArrowLeft"], next: ["→", "ArrowRight"], reset: ["Home", "Home"], clear: ["Esc", "Escape"], jump: ["← → Home End", ""] };
+  var GROUPS = [["main", "back", "next", "reset"], ["jump", "count"], ["loop", "speed", "flow"], ["clear"]];
+  function widest(list) { return list.reduce(function (a, s) { return Math.max(a, Math.ceil(measure(s))); }, 0); }
+  // `name` is the accessible name. `o.label`: 0 an icon only, 1 words too where the row has room, 2 always words (no
+  // icon); `o.widest` lists every text the button may show (the longest sets its width); `o.toggle` adds aria-pressed.
+  function add(id, icon, name, fn, o) {
+    o = o || {};
+    var g = mk("g", { "class": "atlas-btn" + (id === "main" ? " atlas-main" : ""), role: "button", tabindex: "0", "aria-label": name, "data-ctl": id }, bar);
+    if (o.toggle) g.setAttribute("aria-pressed", "false");
+    if (KEYS[id]) g.setAttribute("aria-keyshortcuts", KEYS[id][1]);
+    g.__r = mk("rect", { height: String(bh), rx: String(bh / 2) }, g);
+    g.__ic = icon ? mk("path", { "class": STROKED[icon] ? "s" : "f", d: ICON[icon] }, g) : null;
+    g.__t = mk("text", { y: String(Math.round(bh / 2 + fs * 0.35)), "font-size": String(fs) }, g);
+    g.__t.textContent = name;
+    g.__icon = icon; g.__label = o.label || 0; g.__tw = widest(o.widest || [name]);
+    g.addEventListener("click", function (ev) { ev.stopPropagation(); fn(); });
+    g.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.stopPropagation(); fn(); }
+    });
+    hover(g);
+    ctl[id] = g;
+  }
+  // Size button `g` as an icon or with its words (`words`: 2 on every button that has them, 1 on the main one only,
+  // 0 on none); returns its width.
+  function fit(g, words) {
+    var pad = Math.round(bh * 0.42), iw = Math.round(bh * 0.5);
+    var wide = g.__label === 2 || (g.__label === 1 && (words === 2 || (words === 1 && g.__main)));
+    var tx = g.__ic ? pad + iw + Math.round(fs * 0.5) : pad;
+    var w = wide ? Math.max(bh, tx + g.__tw + pad) : g.__main ? Math.round(bh * 1.6) : bh;
+    if (g.__ic) g.__ic.setAttribute("transform", "translate(" + (wide ? pad : Math.round((w - iw) / 2)) + "," + Math.round((bh - iw) / 2) + ") scale(" + iw / 12 + ")");
+    g.__t.setAttribute("x", String(tx));
+    if (wide) g.__t.removeAttribute("display"); else g.__t.setAttribute("display", "none");
+    g.__r.setAttribute("width", String(w));
+    g.__w = w;
+    return w;
+  }
+  function hover(g) {
+    g.addEventListener("pointerenter", function () { showTip(g); });
+    g.addEventListener("pointerleave", hideTip);
+    g.addEventListener("focus", function () { showTip(g); });
+    g.addEventListener("blur", hideTip);
+  }
+  function tipText(id) {
+    var g = ctl[id], n = g.getAttribute("aria-label"), k = KEYS[id];
+    if (g.hasAttribute("aria-pressed")) n += ": " + (g.getAttribute("aria-pressed") === "true" ? say.on : say.off);
+    if (id === "speed") n += " · " + say.change;
+    return k ? n + " (" + k[0] + ")" : n;
+  }
+  // The tooltip: above the control, inside the picture's width, gone on leave, blur and Esc.
+  function showTip(g) {
+    if (!tip) return;
+    var s = tipText(g.getAttribute("data-ctl")), h = Math.round(fs * 1.9), w = Math.ceil(measure(s)) + fs;
+    var x = Math.max(vbs[0] + 2, Math.min(vbs[0] + 12 + g.__x + g.__w / 2 - w / 2, vbs[0] + vbs[2] - w - 2));
+    tip.__for = g;
+    tip.firstChild.setAttribute("width", String(w));
+    tip.firstChild.setAttribute("height", String(h));
+    tip.lastChild.textContent = s;
+    tip.lastChild.setAttribute("y", String(Math.round(h / 2 + fs * 0.35)));
+    tip.setAttribute("transform", "translate(" + Math.round(x) + "," + Math.max(vbs[1], y0 + g.__y - h - 6) + ")");
+    tip.removeAttribute("display");
+  }
+  function hideTip() { if (tip) { tip.setAttribute("display", "none"); tip.__for = null; } }
+  // Jump to a step: a slider (role "slider"), a dot per position, 0 the start and 1..m the steps. The arrows, Home,
+  // End, Page Up and Page Down move it, Space plays or pauses; a click or a drag on it scrubs.
+  function slider(w) {
+    var n = steps.length, x0 = bh / 2, x1 = w - bh / 2, y = String(bh / 2);
+    var g = mk("g", { "class": "atlas-btn atlas-jump", role: "slider", tabindex: "0", "aria-label": say.jump, "aria-valuemin": "0", "aria-valuemax": String(n), "data-ctl": "jump" }, bar);
+    mk("rect", { width: String(w), height: String(bh), rx: String(bh / 2) }, g);
+    mk("path", { "class": "s", d: "M" + x0 + "," + y + "H" + x1 }, g);
+    var pos = function (k) { return String(Math.round(x0 + (x1 - x0) * (k + 1) / n)); };
+    for (var k = -1; k < n; k++) mk("circle", { "class": "atlas-tick", cx: pos(k), cy: y, r: String(Math.max(1.5, fs * 0.15)) }, g);
+    g.__th = mk("circle", { "class": "atlas-thumb", cy: y, r: String(Math.round(bh * 0.3)) }, g);
+    g.__pos = pos; g.__fixed = w; g.__w = w;
+    var drag = false;
+    function at(ev) {
+      var m = g.getScreenCTM && g.getScreenCTM();
+      if (!m) return;
+      var p = svg.createSVGPoint();
+      p.x = ev.clientX; p.y = ev.clientY;
+      jumpTo(Math.round((p.matrixTransform(m.inverse()).x - x0) / (x1 - x0) * n) - 1);
+    }
+    g.addEventListener("pointerdown", function (ev) { drag = true; try { g.setPointerCapture(ev.pointerId); } catch (e) { drag = true; } at(ev); });
+    g.addEventListener("pointermove", function (ev) { if (drag) at(ev); });
+    g.addEventListener("pointerup", function () { drag = false; });
+    g.addEventListener("pointercancel", function () { drag = false; });
+    g.addEventListener("click", function (ev) { ev.stopPropagation(); });
+    g.addEventListener("keydown", function (ev) {
+      if (ev.key === " ") { ev.preventDefault(); ev.stopPropagation(); main(); return; }
+      var d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 3, PageDown: -3 }[ev.key];
+      var to = ev.key === "Home" ? -1 : ev.key === "End" ? last : d ? level + d : null;
+      if (to === null) return;
+      ev.preventDefault(); ev.stopPropagation(); jumpTo(to);
+    });
+    hover(g);
+    ctl.jump = g;
+  }
+  function relabel(id, icon, name, show) {
+    var g = ctl[id];
+    if (g.__t.textContent !== show) g.__t.textContent = show;
+    g.setAttribute("aria-label", name);
+    if (icon && g.__icon !== icon) { g.__icon = icon; g.__ic.setAttribute("d", ICON[icon]); g.__ic.setAttribute("class", STROKED[icon] ? "s" : "f"); }
+  }
+  function count(k) { return say.count.replace("{k}", k).replace("{m}", steps.length); }
+  function words() {
+    if (!bar) return;
+    // The main button changes its name and icon (play, pause, replay); it has no aria-pressed, as the name says it.
+    var key = reduce ? "next" : playing ? "pause" : level >= last && level >= 0 ? "replay" : "play";
+    relabel("main", key, say[key], say[key]);
+    ctl.loop.setAttribute("aria-pressed", loop ? "true" : "false");
+    ctl.flow.setAttribute("aria-pressed", moving ? "true" : "false");
+    relabel("speed", null, say.speed + " " + say.rates[speed], say.rates[speed]);
+    svg.classList.toggle("atlas-go", moving);
+    ctl.back.classList.toggle("atlas-off", level < 0);
+    ctl.reset.classList.toggle("atlas-off", level < 0 && !playing);
+    var j = ctl.jump;
+    j.__th.setAttribute("cx", j.__pos(level));
+    j.setAttribute("aria-valuenow", String(level + 1));
+    j.setAttribute("aria-valuetext", level < 0 ? say.start : stepSay(level));
+    ctl.count.__t.textContent = count(level + 1);
+    if (tip && tip.__for) showTip(tip.__for);
+  }
+  function controls() {
+    add("main", "play", say.play, main, { label: 1, widest: [say.play, say.pause, say.replay, say.next] });
+    // Its words are semibold: a tenth more room than the ruler measures.
+    ctl.main.__main = 1; ctl.main.__tw = Math.ceil(ctl.main.__tw * 1.1);
+    add("back", "back", say.back, function () { stepBy(-1); });
+    if (!reduce) add("next", "next", say.next, function () { stepBy(1); });
+    add("reset", "reset", say.reset, reset);
+    // The slider takes up to a width that grows with the number of steps; the readout beside it is as wide as its
+    // longest text.
+    var cw = widest([count(steps.length)]), gap = Math.round(fs * 0.45);
+    var want = Math.round(Math.min(fs * 14, Math.max(fs * 6, steps.length * fs * 1.2)) + bh);
+    slider(Math.max(bh * 3, Math.min(want, room - cw - gap)));
+    var c = mk("g", { "class": "atlas-count", "aria-hidden": "true", "data-ctl": "count" }, bar);
+    c.__t = mk("text", { y: String(Math.round(bh / 2 + fs * 0.35)), "font-size": String(fs) }, c);
+    c.__fixed = cw; c.__w = cw;
+    ctl.count = c;
+    add("loop", "loop", say.loop, reduce ? function () { return; } : function () { loop = !loop; save("loop", loop ? 1 : 0); words(); }, { toggle: 1, label: 1 });
+    if (reduce) ctl.loop.setAttribute("aria-disabled", "true");
+    add("speed", null, say.speed, function () { speed = (speed + 1) % 3; save("speed", speed); words(); }, { label: 2, widest: say.rates });
+    add("flow", "flow", say.flow, function () { moving = !moving; words(); }, { toggle: 1, label: 1 });
+    add("clear", "clear", say.clear, clearAll);
+  }
+  // Place the groups in rows as wide as the picture, a new row when a group does not fit; `apply` moves the controls
+  // and draws the lines between groups. Returns the rows and their height.
+  function layout(words, apply) {
+    var gap = Math.round(fs * 0.45), split = Math.round(fs * 1.4), rg = Math.round(fs * 0.6), x = 0, row = 0, seps = [];
+    GROUPS.forEach(function (ids) {
+      ids = ids.filter(function (i) { return ctl[i]; });
+      var ws = ids.map(function (i) { return ctl[i].__fixed || fit(ctl[i], words); });
+      var gw = ws.reduce(function (a, b) { return a + b; }, 0) + gap * (ws.length - 1);
+      if (x > 0 && x + split + gw > room) { row++; x = 0; } else if (x > 0) { seps.push([x + split / 2, row]); x += split; }
+      ids.forEach(function (i, k) {
+        var g = ctl[i];
+        if (apply) { g.__x = x; g.__y = row * (bh + rg); g.setAttribute("transform", "translate(" + x + "," + g.__y + ")"); }
+        x += ws[k] + gap;
+      });
+      x -= gap;
+    });
+    if (apply) {
+      seps.forEach(function (s) { mk("path", { "class": "atlas-sep", d: "M" + s[0] + "," + (s[1] * (bh + rg) + Math.round(bh * 0.2)) + "v" + Math.round(bh * 0.6) }, bar); });
+    }
+    return { rows: row + 1, h: (row + 1) * bh + row * rg };
+  }
+  // Draw the bar, the hint and the tooltip for the width the picture has now (again when that width changes a lot).
+  function build() {
+    [bar, hint, tip, ruler].forEach(function (e) { if (e && e.parentNode) e.parentNode.removeChild(e); });
+    vbs = base.vb.slice();
+    if (base.h === null) svg.removeAttribute("height"); else svg.setAttribute("height", base.h);
+    svg.setAttribute("viewBox", vbs.join(" "));
+    fs = built = sizeFor(); bh = Math.round(fs * 2.3); room = vbs[2] - 24; ctl = {}; hint = null;
+    y0 = vbs[1] + vbs[3] + 4;
+    ruler = mk("text", { "font-size": String(fs), visibility: "hidden", "aria-hidden": "true" }, svg);
+    bar = mk("g", { "class": "atlas-bar", role: "group", "aria-label": say.bar, transform: "translate(" + (vbs[0] + 12) + "," + y0 + ")" }, svg);
+    // In the bar, the arrows step, Home goes to the start and End to the last step (the slider handles its own keys).
+    bar.addEventListener("keydown", function (ev) {
+      if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      var f = { ArrowLeft: function () { stepBy(-1); }, ArrowRight: function () { stepBy(1); }, Home: reset, End: function () { jumpTo(last); } }[ev.key];
+      if (!f) return;
+      ev.preventDefault(); ev.stopPropagation(); f();
+    });
+    controls();
+    // Words on the buttons as far as they cost no extra row: on all of them, else on the main one, else icons only.
+    var least = layout(0, false).rows, wide = [2, 1, 0].filter(function (k) { return layout(k, false).rows <= least; })[0];
+    var res = layout(wide, true), lh = Math.round(fs * 1.35);
+    // Room for two lines of hint; setHint grows it when a text needs more.
+    grow(4 + res.h + Math.round(fs * 2) + lh);
+    lines = 2;
+    hint = mk("text", { "class": "atlas-hint", x: String(vbs[0] + 12), y: String(y0 + res.h + Math.round(fs * 1.3)), "font-size": String(fs), "aria-live": "polite" }, svg);
+    tip = mk("g", { "class": "atlas-tip", "aria-hidden": "true", display: "none" }, svg);
+    mk("rect", { rx: String(Math.round(fs * 0.4)) }, tip);
+    mk("text", { x: String(Math.round(fs / 2)), "font-size": String(fs) }, tip);
+    words();
+    var s = said;
+    said = null;
+    setHint(s);
+  }
+  if (base) {
+    build();
+    // A picture hidden at load (a closed tab, the other language) or resized to a phone gets its bar drawn again.
+    if (window.ResizeObserver) new ResizeObserver(function () { if (Math.abs(sizeFor() - built) > 1) build(); }).observe(svg);
+  }
+
+  // Keyboard: Enter or Space pins the focused box, Escape lets go; the arrows walk the graph (right along an arrow,
+  // left against it, up and down through the boxes in reading order) and carry the pin with them.
+  function walk(from, key) {
+    var id = nid(from), i = nodes.indexOf(from);
+    if (key === "ArrowUp" || key === "ArrowDown") return nodes[i + (key === "ArrowDown" ? 1 : -1)] || null;
+    var out = key === "ArrowRight";
+    if (!out && key !== "ArrowLeft") return null;
+    var hit = edges.filter(function (e) { return (out ? efrom(e) : eto(e)) === id && byId[out ? eto(e) : efrom(e)]; })[0];
+    return hit ? byId[out ? eto(hit) : efrom(hit)] : null;
+  }
+  svg.addEventListener("keydown", function (ev) {
+    var el = ev.target && ev.target.classList && ev.target.classList.contains("atlas-node") ? ev.target : null;
+    if (ev.key === "Escape") { hideTip(); clearAll(); return; }
+    if (!el) return;
+    if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(el); return; }
+    if (ev.key.indexOf("Arrow") === 0) {
+      var next = walk(el, ev.key);
+      if (next) { ev.preventDefault(); if (pin) pin = next; next.focus(); refresh(); }
+    }
+  });
+})();
+]]></script></svg>

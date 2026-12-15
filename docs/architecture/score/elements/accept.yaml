@@ -3,3 +3,4 @@ kind: component
 name: "Accept, exit 0"
 tags: [final]
 description: "Every rule holds."
+icon: check

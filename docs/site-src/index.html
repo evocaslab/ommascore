@@ -50,7 +50,7 @@
       <p>One JSON object per check, one per line. These three lines give health 76 and, under
         <code>strict@1</code>, the verdict reject. Schema:
         <a href="https://github.com/evocaslab/ommascore/blob/main/schema/check-result-1.schema.json">check-result-1</a>.</p>
-      <pre id="example">{"subject":"repo:demo","check":"tests","outcome":"pass","weight":80,"confidence":100}
+      <pre data-lang="json" id="example">{"subject":"repo:demo","check":"tests","outcome":"pass","weight":80,"confidence":100}
 {"subject":"repo:demo","check":"lint","outcome":"pass","weight":50,"confidence":100}
 {"subject":"repo:demo","check":"readme","outcome":"fail","weight":40,"confidence":100}</pre>
 
@@ -80,4 +80,4 @@
 
       <h2>{{icon:tag}}Badge</h2>
       <p>A project that uses the record format or the verdict rules may show it:</p>
-      <pre tabindex="0">[![uses OmmaScore](https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg)](https://github.com/evocaslab/ommascore)</pre>
+      <pre data-lang="markdown">[![uses OmmaScore](https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg)](https://github.com/evocaslab/ommascore)</pre>

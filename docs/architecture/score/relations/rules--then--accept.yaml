@@ -1,4 +1,5 @@
 id: rules--then--accept
 from: rules
 to: accept
-label: "yes"
+guard: "yes"
+kind: yes

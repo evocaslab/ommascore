@@ -3,3 +3,4 @@ kind: component
 name: "Undecidable, exit 2"
 tags: [final]
 description: "No health, no coverage, no verdict."
+icon: question
