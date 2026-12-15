@@ -22,6 +22,8 @@ schemars = "1"
 toml = "1"
 sha2 = "0.11"
 jsonschema = { version = "0.64", default-features = false }
+# JUnit XML for `ommascore-import`; no default features (no encoding detection, no serde): UTF-8 input only.
+quick-xml = { version = "0.42", default-features = false }
 
 [profile.release]
 # An overflow panics instead of wrapping: the cheap stand-in for clippy::arithmetic_side_effects.

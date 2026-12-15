@@ -1,0 +1,1 @@
+{"subject":"repo","check":"cargo-deny.banned","checker":"cargo-deny","outcome":"fail","weight":80,"confidence":90,"evidence":"crate 'sample = 0.1.0' is explicitly banned","part":{"kind":"dependency","id":"sample@0.1.0"}}

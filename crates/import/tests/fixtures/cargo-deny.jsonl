@@ -1,0 +1,2 @@
+{"fields":{"code":"banned","graphs":[{"Krate":{"name":"sample","version":"0.1.0"}}],"labels":[{"column":20,"line":3,"message":"banned here","span":"sample"}],"message":"crate 'sample = 0.1.0' is explicitly banned","severity":"error"},"type":"diagnostic"}
+{"fields":{"bans":{"errors":1,"helps":0,"notes":0,"warnings":0}},"type":"summary"}

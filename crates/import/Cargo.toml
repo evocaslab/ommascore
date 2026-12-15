@@ -1,0 +1,24 @@
+[package]
+name = "ommascore-import"
+description = "Turn JUnit, clippy, semgrep and cargo-deny output into OmmaScore check-result/1 records"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["junit", "clippy", "semgrep", "cargo-deny", "ommascore"]
+categories = ["command-line-utilities", "development-tools"]
+
+[[bin]]
+name = "ommascore-import"
+path = "src/main.rs"
+
+[dependencies]
+ommascore_core.workspace = true
+quick-xml.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

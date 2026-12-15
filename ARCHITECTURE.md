@@ -19,10 +19,12 @@ flowchart LR
     user -->|"tries records on [browser]"| page["Docs page [static files]"]
     log["SARIF log [file]"] -->|"is read by [file or stdin]"| sarif["ommascore-sarif [binary]"]
     sarif -->|"builds records with [Rust crate]"| core
+    out["Tool output [file]"] -->|"is read by [file or stdin]"| imp["ommascore-import [binary]"]
+    imp -->|"builds records with [Rust crate]"| core
     classDef person fill:#F2E6ED,stroke:#A8558A,stroke-width:2px,color:#1B1F24
     classDef service fill:#D9EAF3,stroke:#0072B2,stroke-width:2px,color:#1B1F24
     class user person
-    class scanner,core,cli,sarif,log,page,checker,binding service
+    class scanner,core,cli,sarif,log,out,imp,page,checker,binding service
 ```
 
 ## Containers
@@ -32,6 +34,7 @@ flowchart LR
 | `crates/core` (`ommascore-core`) | the library: pure domain, no IO, no clock, no async |
 | `crates/app` (`ommascore`) | the CLI: reads JSON lines, prints a verdict or diff (line or `--json`), exit 0, 1 or 2 |
 | `crates/sarif` (`ommascore-sarif`) | the converter: a SARIF 2.1.0 log in, `check-result/1` JSON lines out; does not judge |
+| `crates/import` (`ommascore-import`) | the readers: `JUnit` XML, clippy, semgrep and cargo-deny JSON in, `check-result/1` JSON lines out; does not judge or run any tool |
 | `crates/core/policies/*.toml` | the built-in policies, compiled into the core crate |
 | `bindings/python/ommascore.py` | the standard in pure Python (standard library only), one file to vendor; embeds the built-in policies byte for byte |
 | `action.yml`, `scripts/action/` | the GitHub Action: downloads the attested release binaries (built by `release.yml`) and judges a records file |

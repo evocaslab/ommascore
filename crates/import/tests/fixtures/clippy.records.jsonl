@@ -1,0 +1,2 @@
+{"subject":"repo","check":"unused_variables","checker":"clippy","outcome":"fail","weight":55,"confidence":70,"evidence":"unused variable: `x`","part":{"kind":"file","id":"src/lib.rs:2"}}
+{"subject":"repo","check":"clippy::ptr_arg","checker":"clippy","outcome":"fail","weight":55,"confidence":70,"evidence":"writing `&Vec` instead of `&[_]` involves a new object where a slice will do","part":{"kind":"file","id":"src/lib.rs:1"}}
