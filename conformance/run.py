@@ -18,27 +18,35 @@ case names. It prints one line per failed case and a summary, and exits 0 when a
 usage error. Standard library only; the contract is `golden/README.md` and `docs/conformance.md`.
 """
 
-import argparse
 import json
 import shlex
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Final
+from typing import Final, TypeIs
 
 EXIT_FAIL: Final = 1
 EXIT_USAGE: Final = 2
 TIMEOUT_SECONDS: Final = 30
+USAGE: Final = "usage: run.py --adapter COMMAND [--golden DIR]\n"
 
 type Json = dict[str, object]
+
+_LOADS: Callable[[str], object] = json.loads
+
+
+def is_object(value: object) -> TypeIs[Json]:
+    """A JSON object (its keys are strings by construction)."""
+    return isinstance(value, dict)
 
 
 def load_cases(golden: Path) -> list[tuple[str, Json]]:
     """Every `*.json` of the directory (the report and diff sub-folders are not part of the base kit), by name."""
     cases: list[tuple[str, Json]] = []
     for path in sorted(golden.glob("*.json")):
-        case = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(case, dict):
+        case = _LOADS(path.read_text(encoding="utf-8"))
+        if not is_object(case):
             message = f"{path}: a case is a JSON object"
             raise TypeError(message)
         cases.append((path.name, case))
@@ -59,8 +67,8 @@ def ask(adapter: list[str], case: Json) -> Json:
     if done.returncode != 0:
         message = f"adapter exit {done.returncode}: {done.stderr.strip()}"
         raise ValueError(message)
-    answer = json.loads(done.stdout)
-    if not isinstance(answer, dict):
+    answer = _LOADS(done.stdout)
+    if not is_object(answer):
         message = "adapter output is not a JSON object"
         raise TypeError(message)
     return answer
@@ -79,7 +87,7 @@ def differences(expect: Json, answer: Json) -> list[str]:
     return [
         f"{key}: expected {want!r}, got {answer.get(key, '<missing>')!r}"
         for key, want in expect.items()
-        if answer.get(key, object()) != want
+        if key not in answer or answer[key] != want
     ]
 
 
@@ -87,13 +95,13 @@ def run(adapter: list[str], golden: Path) -> int:
     """Run every case; print the failures and a summary; return the exit code."""
     cases = load_cases(golden)
     if not cases:
-        sys.stderr.write(f"conformance: no cases in {golden}\n")
+        _ = sys.stderr.write(f"conformance: no cases in {golden}\n")
         return EXIT_USAGE
     failed = 0
     for file, case in cases:
         expect = case.get("expect")
-        if not isinstance(expect, dict):
-            sys.stderr.write(f"conformance: {file} has no expect object\n")
+        if not is_object(expect):
+            _ = sys.stderr.write(f"conformance: {file} has no expect object\n")
             return EXIT_USAGE
         try:
             problems = differences(expect, ask(adapter, case))
@@ -101,25 +109,32 @@ def run(adapter: list[str], golden: Path) -> int:
             problems = [str(error)]
         if problems:
             failed += 1
-            sys.stdout.write(f"FAIL {file}: {'; '.join(problems)}\n")
+            _ = sys.stdout.write(f"FAIL {file}: {'; '.join(problems)}\n")
     total = len(cases)
-    sys.stdout.write(f"conformance: {total - failed}/{total} golden cases pass\n")
+    _ = sys.stdout.write(f"conformance: {total - failed}/{total} golden cases pass\n")
     return EXIT_FAIL if failed else 0
 
 
-def main() -> int:
-    """Parse the arguments and run the kit."""
-    parser = argparse.ArgumentParser(description="Run an implementation against the OmmaScore golden cases.")
-    parser.add_argument("--adapter", required=True, help="the adapter command (split like a shell line)")
-    parser.add_argument(
-        "--golden",
-        type=Path,
-        default=Path(__file__).resolve().parent.parent / "golden",
-        help="the directory of golden cases (default: golden/ of this repository)",
-    )
-    args = parser.parse_args()
-    return run(shlex.split(args.adapter), args.golden)
+def main(argv: list[str]) -> int:
+    """Read `--adapter` and `--golden`, then run the kit."""
+    default = Path(__file__).resolve().parent.parent / "golden"
+    adapter: str | None = None
+    golden = default
+    rest = iter(argv)
+    for arg in rest:
+        value = next(rest, None)
+        if arg == "--adapter" and value is not None:
+            adapter = value
+        elif arg == "--golden" and value is not None:
+            golden = Path(value)
+        else:
+            _ = sys.stderr.write(USAGE)
+            return EXIT_USAGE
+    if adapter is None:
+        _ = sys.stderr.write(USAGE)
+        return EXIT_USAGE
+    return run(shlex.split(adapter), golden)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

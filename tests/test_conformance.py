@@ -4,10 +4,12 @@ import json
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+_LOADS: Callable[[str], object] = json.loads
 ROOT = Path(__file__).parent.parent
 KIT = ROOT / "conformance"
 GOLDEN_COUNT = 16
@@ -25,10 +27,11 @@ def binary() -> str:
         text=True,
     )
     for line in build.stdout.splitlines():
-        message = json.loads(line)
-        built = message.get("reason") == "compiler-artifact" and message.get("target", {}).get("name") == "ommascore"
-        if built and message.get("executable"):
-            return str(message["executable"])
+        match _LOADS(line):
+            case {"reason": "compiler-artifact", "target": {"name": "ommascore"}, "executable": str(path)}:
+                return path
+            case _:
+                continue
     pytest.fail("cargo built no ommascore executable")
 
 
@@ -48,7 +51,7 @@ def test_the_reference_adapter_passes_every_golden_case(binary: str) -> None:
 def test_an_adapter_that_always_accepts_fails_the_kit(tmp_path: Path) -> None:
     """The canary: a kit that cannot fail proves nothing."""
     liar = tmp_path / "liar.py"
-    liar.write_text(
+    _ = liar.write_text(
         "import json, sys\n"
         "json.load(sys.stdin)\n"
         "print(json.dumps({'health': 100, 'uncapped': 100, 'coverage': 100, 'capped': False,"
