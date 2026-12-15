@@ -8,7 +8,11 @@ use crate::common::{ImportError, Maker, json_lines, str_of};
 
 const FORMAT: &str = "cargo-deny JSON";
 
-pub fn convert(input: &str, subject: &str) -> Result<Vec<CheckResult>, ImportError> {
+pub fn convert(
+    input: &str,
+    subject: &str,
+    clean_pass: bool,
+) -> Result<Vec<CheckResult>, ImportError> {
     let lines = json_lines(input)?;
     if !lines.iter().any(|l| l["type"].is_string()) {
         return Err(ImportError::not(
@@ -19,6 +23,7 @@ pub fn convert(input: &str, subject: &str) -> Result<Vec<CheckResult>, ImportErr
     let maker = Maker {
         subject,
         checker: "cargo-deny",
+        clean_pass,
     };
     let mut out: Vec<CheckResult> = lines
         .iter()
@@ -33,9 +38,9 @@ pub fn convert(input: &str, subject: &str) -> Result<Vec<CheckResult>, ImportErr
         ));
     }
     if out.is_empty() {
-        out.push(maker.about_run(
+        out.push(maker.nothing_found(
+            "deny",
             "deny.no-findings",
-            Outcome::Unknown,
             "the run reports no diagnostics, which does not say which checks ran",
         ));
     }

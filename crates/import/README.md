@@ -32,16 +32,18 @@ As a library: `ommascore_import::convert(Format::Junit, text, "my-repo")`.
 | cargo-deny | no `summary` line | `error`, check `deny.run` |
 | cargo-deny | no diagnostic | one `unknown`, check `deny.no-findings` |
 
-A tool that found nothing cannot tell which checks it ran, so only a JUnit test case that ran and passed is a `pass`.
-To count a clean tool run as a pass, write the record yourself.
+A tool that found nothing cannot tell which checks it ran, so by default only a JUnit test case that ran and passed is
+a `pass`. When you know the run is a real gate, `--clean-pass` (library: `convert_with(.., true)`) turns a finished run
+that found nothing into one `pass` (check `clippy.run`, `semgrep.run` or `deny.run`). It never applies to a run that
+did not finish, a tool error, a semgrep run whose `paths.scanned` is empty, or a JUnit report with no test.
 
 ## Mapping
 
 | Format | check | outcome and weight | part |
 | --- | --- | --- | --- |
-| junit | `classname.name` (or `name`) | `failure` fail, `error` error, `skipped` unknown (did not run), else pass; weight 60, confidence 100 | `file` attribute |
+| junit | `classname.name` (or `name`) | `failure` fail, `error` error, `skipped` unknown (did not run), `flakyFailure` / `flakyError` warn 25 (passed after a retry), else pass; weight 60, confidence 100 | `file` attribute |
 | clippy-json | the lint code (`clippy::needless_return`) | `error` fail 80, `warning` fail 55; a message with no code is `clippy.compile`, error; notes, help and "N warnings emitted" are skipped; confidence 90 | primary span `file:line` |
-| semgrep-json | `check_id` | `ERROR` fail 80, `WARNING` fail 55, `INFO` warn 25; confidence from `metadata.confidence` (HIGH 80, MEDIUM 65, LOW 35, else 70) | `path:line` |
+| semgrep-json | `check_id` | `ERROR`/`HIGH`/`CRITICAL` fail 80, `WARNING`/`MEDIUM` fail 55, `INFO`/`LOW` warn 25, `INVENTORY`/`EXPERIMENT` info 0; confidence from `metadata.confidence` (HIGH 80, MEDIUM 65, LOW 35, else 70) | `path:line` |
 | cargo-deny | diagnostic `code` (`vulnerability`, `banned`, ...) | `error` fail 80, `warning` warn 40, `note` info 0; `help` is skipped; confidence 90 | the first graph's crate, `name version` |
 
 `checker` is `junit-xml`, `clippy`, `semgrep <version>` or `cargo-deny`. `evidence` is the first line of the message,

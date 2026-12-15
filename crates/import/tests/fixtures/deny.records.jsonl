@@ -1,0 +1,3 @@
+{"subject":"repo","check":"vulnerability","checker":"cargo-deny","outcome":"fail","weight":80,"confidence":90,"evidence":"Uncontrolled resource consumption in foo","part":{"kind":"dependency","id":"foo 1.2.3"}}
+{"subject":"repo","check":"unmaintained","checker":"cargo-deny","outcome":"warn","weight":40,"confidence":90,"evidence":"bar is unmaintained","part":{"kind":"dependency","id":"bar 0.4.0"}}
+{"subject":"repo","check":"license-not-encountered","checker":"cargo-deny","outcome":"info","weight":0,"confidence":90,"evidence":"license was not encountered"}

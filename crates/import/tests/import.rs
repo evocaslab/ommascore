@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use ommascore_core::{CheckResult, Outcome, PartKind, Policy, verdict};
-use ommascore_import::{Format, ImportError, convert};
+use ommascore_import::{Format, ImportError, convert, convert_with};
 
 #[expect(
     clippy::panic,
@@ -224,4 +224,152 @@ fn format_names() {
         assert!(Format::NAMES.contains(name), "{name}");
     }
     assert_eq!(Format::from_name("sarif"), None);
+}
+
+fn clean(format: Format, input: &str) -> Vec<CheckResult> {
+    let records = convert_with(format, input, "repo", true).unwrap_or_default();
+    for r in &records {
+        assert!(r.validate().is_ok(), "{r:?}");
+    }
+    records
+}
+
+const CLIPPY_CLEAN: &str =
+    "{\"reason\":\"compiler-artifact\"}\n{\"reason\":\"build-finished\",\"success\":true}\n";
+
+#[test]
+fn clean_pass_turns_a_finished_empty_run_into_one_pass() {
+    let records = clean(Format::ClippyJson, CLIPPY_CLEAN);
+    assert_eq!(outcomes(&records), [("clippy.run", Outcome::Pass)]);
+    assert!(accepted(&records));
+    let records = clean(Format::CargoDeny, r#"{"type":"summary","fields":{}}"#);
+    assert_eq!(outcomes(&records), [("deny.run", Outcome::Pass)]);
+    let scanned = r#"{"results":[],"errors":[],"paths":{"scanned":["a.py"]}}"#;
+    let records = clean(Format::SemgrepJson, scanned);
+    assert_eq!(outcomes(&records), [("semgrep.run", Outcome::Pass)]);
+    assert!(accepted(&records));
+}
+
+#[test]
+fn clean_pass_is_never_given_to_a_run_that_looked_at_nothing_or_broke() {
+    // semgrep scanned no file: still unknown.
+    let none = clean(
+        Format::SemgrepJson,
+        r#"{"results":[],"errors":[],"paths":{"scanned":[]}}"#,
+    );
+    assert_eq!(outcomes(&none), [("semgrep.no-results", Outcome::Unknown)]);
+    let no_paths = clean(Format::SemgrepJson, r#"{"results":[],"errors":[]}"#);
+    assert_eq!(
+        outcomes(&no_paths),
+        [("semgrep.no-results", Outcome::Unknown)]
+    );
+    // a tool error stays an error.
+    let broken = clean(
+        Format::SemgrepJson,
+        r#"{"results":[],"errors":[{"type":"x"}],"paths":{"scanned":["a"]}}"#,
+    );
+    assert_eq!(outcomes(&broken), [("semgrep.error", Outcome::Error)]);
+    // an unfinished run stays an error.
+    let cut = clean(Format::ClippyJson, "{\"reason\":\"compiler-artifact\"}\n");
+    assert_eq!(outcomes(&cut), [("clippy.run", Outcome::Error)]);
+    let cut = clean(
+        Format::CargoDeny,
+        r#"{"type":"diagnostic","fields":{"code":"c","message":"m","severity":"help"}}"#,
+    );
+    assert_eq!(outcomes(&cut), [("deny.run", Outcome::Error)]);
+    // a JUnit report with no test is never a pass.
+    let empty = clean(Format::Junit, "<testsuites/>");
+    assert_eq!(outcomes(&empty), [("junit.no-tests", Outcome::Unknown)]);
+    assert!(!accepted(&empty));
+    // without the option the clean run is unknown, as before.
+    assert_eq!(
+        outcomes(&run(Format::ClippyJson, CLIPPY_CLEAN)),
+        [("clippy.no-findings", Outcome::Unknown)]
+    );
+}
+
+#[test]
+fn junit_flaky_results_warn_and_a_cut_off_report_is_refused() {
+    let xml = r#"<testsuite>
+  <testcase classname="a" name="flaky"><flakyFailure message="timeout">trace</flakyFailure></testcase>
+  <testcase classname="a" name="flaky_err"><flakyError message="boom"/></testcase>
+  <testcase classname="a" name="plain"/>
+</testsuite>"#;
+    let records = run(Format::Junit, xml);
+    assert_eq!(
+        outcomes(&records),
+        [
+            ("a.flaky", Outcome::Warn),
+            ("a.flaky_err", Outcome::Warn),
+            ("a.plain", Outcome::Pass)
+        ]
+    );
+    assert_eq!(records[0].weight, 25);
+    assert_eq!(
+        records[0].evidence.as_deref(),
+        Some("passed after a retry: timeout")
+    );
+    for cut in [
+        r#"<testsuite><testcase name="a">"#,
+        r#"<testsuite><testcase name="a"/><testcase name="b"><failure messa"#,
+    ] {
+        assert!(
+            convert(Format::Junit, cut, "repo").is_err(),
+            "cut-off report accepted: {cut}"
+        );
+    }
+}
+
+#[test]
+fn semgrep_severity_set() {
+    for (sev, outcome, weight) in [
+        ("ERROR", Outcome::Fail, 80),
+        ("HIGH", Outcome::Fail, 80),
+        ("CRITICAL", Outcome::Fail, 80),
+        ("WARNING", Outcome::Fail, 55),
+        ("MEDIUM", Outcome::Fail, 55),
+        ("INFO", Outcome::Warn, 25),
+        ("LOW", Outcome::Warn, 25),
+        ("INVENTORY", Outcome::Info, 0),
+        ("EXPERIMENT", Outcome::Info, 0),
+        ("LOUD", Outcome::Error, 80),
+    ] {
+        let json = format!(
+            r#"{{"results":[{{"check_id":"r","extra":{{"severity":"{sev}","message":"m"}}}}],"errors":[]}}"#
+        );
+        let records = run(Format::SemgrepJson, &json);
+        assert_eq!(
+            (records[0].outcome, records[0].weight),
+            (outcome, weight),
+            "{sev}"
+        );
+    }
+}
+
+/// The records of each fixture are pinned in `tests/fixtures/*.records.jsonl`; `UPDATE_GOLDEN=1` rewrites them.
+#[test]
+fn fixtures_give_the_golden_records() {
+    for (format, name, golden) in [
+        (Format::Junit, "junit.xml", "junit.records.jsonl"),
+        (Format::ClippyJson, "clippy.jsonl", "clippy.records.jsonl"),
+        (Format::SemgrepJson, "semgrep.json", "semgrep.records.jsonl"),
+        (Format::CargoDeny, "deny.jsonl", "deny.records.jsonl"),
+    ] {
+        let lines: Vec<String> = run(format, &fixture(name))
+            .iter()
+            .map(|r| serde_json::to_string(r).unwrap_or_default())
+            .collect();
+        let got = format!("{}\n", lines.join("\n"));
+        let path: PathBuf = [env!("CARGO_MANIFEST_DIR"), "tests", "fixtures", golden]
+            .iter()
+            .collect();
+        if std::env::var_os("UPDATE_GOLDEN").is_some() {
+            assert!(std::fs::write(&path, &got).is_ok(), "{}", path.display());
+        }
+        assert_eq!(
+            got,
+            fixture(golden),
+            "{name}: UPDATE_GOLDEN=1 to rewrite {golden}"
+        );
+    }
 }

@@ -40,9 +40,25 @@ impl ImportError {
 pub struct Maker<'a> {
     pub subject: &'a str,
     pub checker: &'a str,
+    /// A finished run that found nothing is a `pass` instead of an `unknown` (the caller asked for it).
+    pub clean_pass: bool,
 }
 
 impl Maker<'_> {
+    /// The record of a finished run that found nothing: `unknown` (silence), or `pass` when `clean_pass` is set.
+    /// The caller has checked that the run finished and looked at something.
+    pub fn nothing_found(&self, prefix: &str, unknown_check: &str, why: &str) -> CheckResult {
+        if self.clean_pass {
+            self.about_run(
+                &format!("{prefix}.run"),
+                Outcome::Pass,
+                "the run finished and reports nothing",
+            )
+        } else {
+            self.about_run(unknown_check, Outcome::Unknown, why)
+        }
+    }
+
     pub fn record(
         &self,
         check: &str,
