@@ -37,6 +37,9 @@ jobs:
           enable-cache: true
       # The compiler comes from rust-toolchain.toml; rustup installs it on first use.
       - run: rustup show
+      # Caches ~/.cargo (the two tools below) and `target/`, so a run builds only what changed
+      # (B-261212-tier-budget-ommascore-landing: the checks took a median 406 s, the tools built from source).
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # The same versions as `.github/workflows/nightly.yml` (a test compares them).
       # Prebuilt binaries: compiling the two tools from source took about six of the job's eight minutes.
       - uses: taiki-e/install-action@b4a0145386adfac90a0e85917a881f5755a52721 # v2.90.15
