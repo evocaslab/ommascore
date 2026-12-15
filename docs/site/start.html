@@ -10,6 +10,7 @@
     <link rel="canonical" href="https://docs.evocaslab.com/ommascore/start.html">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
+    <script type="module" src="copy.js"></script>
     <title>OmmaScore: get started</title>
   </head>
   <body>
@@ -28,14 +29,25 @@
         </ul>
       </nav>
     </header>
+    <div class="page">
+    <nav class="toc" aria-labelledby="toc-title">
+      <p id="toc-title">On this page</p>
+      <ul>
+        <li class="level-2"><a href="#quick-start">Quick start</a></li>
+        <li class="level-2"><a href="#machine-readable-output">Machine-readable output</a></li>
+        <li class="level-2"><a href="#import-from-sarif">Import from SARIF</a></li>
+        <li class="level-3"><a href="#other-formats">Other formats</a></li>
+        <li class="level-2"><a href="#use-as-a-dependency">Use as a dependency</a></li>
+        <li class="level-2"><a href="#use-with-ai-agents">Use with AI agents</a></li>
+      </ul>
+    </nav>
     <main id="main" tabindex="-1">
 <h1>Get started</h1>
 <h2 id="quick-start"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play"/></svg>Quick start</h2>
-<pre tabindex="0"><code class="language-bash">echo '{&quot;subject&quot;:&quot;r&quot;,&quot;check&quot;:&quot;c&quot;,&quot;outcome&quot;:&quot;fail&quot;,&quot;weight&quot;:80,&quot;confidence&quot;:100}' | cargo run -q -p ommascore -- verdict
-cargo run -q -p ommascore -- schema     # JSON Schema of one record
-cargo run -q -p ommascore -- schema verdict  # JSON Schema of the report `verdict --json` prints (or: schema diff)
-cargo run -q -p ommascore -- --version  # ommascore X.Y.Z (commit[-dirty])
-</code></pre>
+<div class="code"><div class="code-bar"><span>Shell</span><button type="button" class="copy" aria-label="Copy the Shell code" hidden>Copy</button></div><pre tabindex="0"><code><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"subject":"r","check":"c","outcome":"fail","weight":80,"confidence":100}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>cargo<span class="w"> </span>run<span class="w"> </span>-q<span class="w"> </span>-p<span class="w"> </span>ommascore<span class="w"> </span>--<span class="w"> </span>verdict
+cargo<span class="w"> </span>run<span class="w"> </span>-q<span class="w"> </span>-p<span class="w"> </span>ommascore<span class="w"> </span>--<span class="w"> </span>schema<span class="w">     </span><span class="c1"># JSON Schema of one record</span>
+cargo<span class="w"> </span>run<span class="w"> </span>-q<span class="w"> </span>-p<span class="w"> </span>ommascore<span class="w"> </span>--<span class="w"> </span>schema<span class="w"> </span>verdict<span class="w">  </span><span class="c1"># JSON Schema of the report `verdict --json` prints (or: schema diff)</span>
+cargo<span class="w"> </span>run<span class="w"> </span>-q<span class="w"> </span>-p<span class="w"> </span>ommascore<span class="w"> </span>--<span class="w"> </span>--version<span class="w">  </span><span class="c1"># ommascore X.Y.Z (commit[-dirty])</span></code></pre></div>
 <p><code>verdict</code> prints one line and exits 0 (accept), 1 (reject) or 2 (undecidable). It takes at most one input file.
 All records must have the same <code>subject</code>: health is one number per subject, so a mixed set is refused (exit 2), never
 pooled; <code>--by subject</code> judges each subject on its own. <code>--today</code>, <code>suppression.added</code> and <code>suppression.until</code> must be real
@@ -43,8 +55,7 @@ pooled; <code>--by subject</code> judges each subject on its own. <code>--today<
 <code>strict@1</code> is marked &quot;looser than default&quot;.</p>
 <h2 id="machine-readable-output"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-code"/></svg>Machine-readable output</h2>
 <p><code>verdict --json</code> prints one JSON object (<code>verdict-report/1</code>) instead of the line, with the same exit code:</p>
-<pre tabindex="0"><code class="language-bash">echo '{&quot;subject&quot;:&quot;r&quot;,&quot;check&quot;:&quot;c&quot;,&quot;outcome&quot;:&quot;fail&quot;,&quot;weight&quot;:80,&quot;confidence&quot;:100}' | cargo run -q -p ommascore -- verdict --json
-</code></pre>
+<div class="code"><div class="code-bar"><span>Shell</span><button type="button" class="copy" aria-label="Copy the Shell code" hidden>Copy</button></div><pre tabindex="0"><code><span class="nb">echo</span><span class="w"> </span><span class="s1">'{"subject":"r","check":"c","outcome":"fail","weight":80,"confidence":100}'</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>cargo<span class="w"> </span>run<span class="w"> </span>-q<span class="w"> </span>-p<span class="w"> </span>ommascore<span class="w"> </span>--<span class="w"> </span>verdict<span class="w"> </span>--json</code></pre></div>
 <p>It holds <code>verdict</code> (<code>accept</code> or <code>reject</code>), <code>subject</code>, <code>today</code>, the <code>policy</code> (name, version, SHA-256, looser than
 default), <code>health</code>, <code>health_uncapped</code>, <code>coverage</code>, <code>partial</code>, <code>cap</code>, every rule in <code>rules</code>, and in <code>failed</code> each rule
 that did not hold with the records behind it. Unknown health or coverage is <code>null</code>, never 0 or 100. Nothing is printed
@@ -52,31 +63,28 @@ when it cannot decide (exit 2). Schema: <a href="https://github.com/evocaslab/om
 <h2 id="import-from-sarif"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg>Import from SARIF</h2>
 <p>Most code scanners write SARIF. <code>ommascore-sarif</code> turns such a log into records; a run that did not finish or found
 nothing is never read as a pass:</p>
-<pre tabindex="0"><code class="language-bash">cargo run -q -p ommascore-sarif -- --subject r crates/sarif/tests/fixtures/ruff.sarif | cargo run -q -p ommascore -- verdict
-</code></pre>
+<div class="code"><div class="code-bar"><span>Shell</span><button type="button" class="copy" aria-label="Copy the Shell code" hidden>Copy</button></div><pre tabindex="0"><code>cargo<span class="w"> </span>run<span class="w"> </span>-q<span class="w"> </span>-p<span class="w"> </span>ommascore-sarif<span class="w"> </span>--<span class="w"> </span>--subject<span class="w"> </span>r<span class="w"> </span>crates/sarif/tests/fixtures/ruff.sarif<span class="w"> </span><span class="p">|</span><span class="w"> </span>cargo<span class="w"> </span>run<span class="w"> </span>-q<span class="w"> </span>-p<span class="w"> </span>ommascore<span class="w"> </span>--<span class="w"> </span>verdict</code></pre></div>
 <p>The mapping and the options: <a href="https://github.com/evocaslab/ommascore/blob/main/crates/sarif/README.md">crates/sarif/README.md</a>.</p>
 <h3 id="other-formats">Other formats</h3>
 <p><code>ommascore-import --format junit|clippy-json|semgrep-json|cargo-deny</code> does the same for JUnit XML, <code>cargo clippy --message-format=json</code>, <code>semgrep --json</code> and <code>cargo deny --format json check</code>:</p>
-<pre tabindex="0"><code class="language-bash">cargo run -q -p ommascore-import -- --format junit --subject r crates/import/tests/fixtures/junit.xml | cargo run -q -p ommascore -- verdict
-</code></pre>
+<div class="code"><div class="code-bar"><span>Shell</span><button type="button" class="copy" aria-label="Copy the Shell code" hidden>Copy</button></div><pre tabindex="0"><code>cargo<span class="w"> </span>run<span class="w"> </span>-q<span class="w"> </span>-p<span class="w"> </span>ommascore-import<span class="w"> </span>--<span class="w"> </span>--format<span class="w"> </span>junit<span class="w"> </span>--subject<span class="w"> </span>r<span class="w"> </span>crates/import/tests/fixtures/junit.xml<span class="w"> </span><span class="p">|</span><span class="w"> </span>cargo<span class="w"> </span>run<span class="w"> </span>-q<span class="w"> </span>-p<span class="w"> </span>ommascore<span class="w"> </span>--<span class="w"> </span>verdict</code></pre></div>
 <p>The mapping: <a href="https://github.com/evocaslab/ommascore/blob/main/crates/import/README.md">crates/import/README.md</a>.</p>
 <h2 id="use-as-a-dependency"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-box"/></svg>Use as a dependency</h2>
 <p>By git tag:</p>
-<pre tabindex="0"><code class="language-toml">ommascore-core = { git = &quot;https://github.com/evocaslab/ommascore&quot;, tag = &quot;v0.3.0&quot; }
-</code></pre>
+<div class="code"><div class="code-bar"><span>TOML</span><button type="button" class="copy" aria-label="Copy the TOML code" hidden>Copy</button></div><pre tabindex="0"><code><span class="n">ommascore-core</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">git</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"https://github.com/evocaslab/ommascore"</span><span class="p">,</span><span class="w"> </span><span class="n">tag</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="s2">"v0.3.0"</span><span class="w"> </span><span class="p">}</span></code></pre></div>
 <p>The command:</p>
-<pre tabindex="0"><code class="language-bash">cargo install --locked --git https://github.com/evocaslab/ommascore ommascore
-</code></pre>
+<div class="code"><div class="code-bar"><span>Shell</span><button type="button" class="copy" aria-label="Copy the Shell code" hidden>Copy</button></div><pre tabindex="0"><code>cargo<span class="w"> </span>install<span class="w"> </span>--locked<span class="w"> </span>--git<span class="w"> </span>https://github.com/evocaslab/ommascore<span class="w"> </span>ommascore</code></pre></div>
 <h2 id="use-with-ai-agents"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bot"/></svg>Use with AI agents</h2>
 <p><a href="https://github.com/evocaslab/ommascore/blob/main/skills/ommascore/SKILL.md"><code>skills/ommascore/SKILL.md</code></a> tells a coding agent how to write records, run <code>verdict</code> and
 read the result. It runs no scripts and needs the <code>ommascore</code> command (0.1.0 or newer) on <code>PATH</code>.</p>
-<pre tabindex="0"><code class="language-bash">npx skills add evocaslab/ommascore
-</code></pre>
+<div class="code"><div class="code-bar"><span>Shell</span><button type="button" class="copy" aria-label="Copy the Shell code" hidden>Copy</button></div><pre tabindex="0"><code>npx<span class="w"> </span>skills<span class="w"> </span>add<span class="w"> </span>evocaslab/ommascore</code></pre></div>
 <p>Or copy the folder <code>skills/ommascore/</code> into your agent's skills folder (Claude Code: <code>.claude/skills/</code>).</p>
 <p>The machine-readable contract is the record schema (<a href="https://github.com/evocaslab/ommascore/blob/main/schema/check-result-1.schema.json">schema/check-result-1.schema.json</a>,
 also <code>ommascore schema</code>), the <a href="https://github.com/evocaslab/ommascore/blob/main/schema/verdict-report-1.schema.json">report schema</a> of <code>verdict --json</code>, and the exit
 codes of <code>verdict</code>: 0 accept, 1 reject, 2 undecidable.</p>
     </main>
+    </div>
+    <p id="copied" class="visually-hidden" role="status"></p>
     <footer>
       <p>MIT or Apache-2.0; text CC BY 4.0. <a href="https://github.com/evocaslab/ommascore/blob/main/CHANGELOG.md">Changelog</a>
         <a href="https://github.com/evocaslab/ommascore/blob/main/SECURITY.md">Security policy</a></p>

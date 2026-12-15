@@ -1,4 +1,4 @@
 id: suppress--then--health
 from: suppress
 to: health
-label: "counted"
+label: "checks that ran"

@@ -49,6 +49,9 @@ dev = [
     "pydantic>=2.14.4",
     "typer>=0.15",
     "markdown-it-py>=4",
+    # Code highlighting of the docs site (scripts/docs/site.py), typed by the stubs.
+    "pygments>=2.19",
+    "types-pygments>=2.19",
 ]
 
 [tool.pytest.ini_options]
