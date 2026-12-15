@@ -46,6 +46,32 @@ default), `health`, `health_uncapped`, `coverage`, `partial`, `cap`, every rule 
 that did not hold with the records behind it. Unknown health or coverage is `null`, never 0 or 100. Nothing is printed
 when it cannot decide (exit 2). Schema: [schema/verdict-report-1.schema.json](schema/verdict-report-1.schema.json).
 
+## Explain, SARIF, Markdown and badge
+
+The same verdict in other forms, with the same exit code (`verdict --format line|json|explain|markdown|sarif|badge`):
+
+```bash
+cargo run -q -p ommascore -- explain results.jsonl                  # why, the records behind it, what would change it
+cargo run -q -p ommascore -- verdict --format markdown results.jsonl  # a pull request comment
+cargo run -q -p ommascore -- verdict --format sarif results.jsonl     # SARIF 2.1.0 of the failures, for code scanning
+cargo run -q -p ommascore -- verdict --format badge results.jsonl     # a shields.io endpoint, e.g. "accept 92"
+```
+
+`explain` is `verdict --format explain`. The SARIF log holds one result per record behind each failed rule and the
+verdict in the run properties; an accept has no results, so read `properties.verdict`, never an empty list alone. The
+badge is grey when health is unknown, never green. They are pure functions of the report in
+`ommascore_core::render`. `--json` equals `--format json`; `diff` takes only a line or `--json`.
+
+## Conformance kit
+
+A third party checks an implementation against the golden cases with `conformance/run.py` and an adapter, see
+[docs/conformance.md](docs/conformance.md):
+
+```bash
+cargo build -p ommascore
+conformance/run.py --adapter "conformance/adapter_cli.py target/debug/ommascore"   # conformance: 16/16 golden cases pass
+```
+
 ## Per part and per subject
 
 A record may name its `part` (a crate, a package, a directory, a service, a file):
