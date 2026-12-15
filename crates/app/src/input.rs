@@ -14,9 +14,27 @@ pub enum By {
     Subject,
 }
 
+/// How `verdict` prints: `--format`, or `--json` for [`Format::Json`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    /// One line (the default).
+    Line,
+    /// One `verdict-report/1` object.
+    Json,
+    /// Why the verdict is what it is and what would change it.
+    Explain,
+    /// A Markdown summary for a pull request.
+    Markdown,
+    /// A SARIF 2.1.0 log of the failures.
+    Sarif,
+    /// A shields.io endpoint object.
+    Badge,
+}
+
 /// The arguments of `verdict` and `diff`.
 pub struct Options {
     pub json: bool,
+    pub format: Format,
     pub by: Option<By>,
     pub policy: Policy,
     pub today: String,
@@ -32,6 +50,7 @@ impl Options {
     ) -> Result<Self, String> {
         let (mut policy_id, mut policy_file, mut today, mut by) = (None, None, None, None);
         let mut json = false;
+        let mut format = None;
         let mut files = Vec::new();
         let mut it = args.iter();
         while let Some(a) = it.next() {
@@ -42,6 +61,21 @@ impl Options {
             };
             match a.as_str() {
                 "--json" => json = true,
+                "--format" => {
+                    format = Some(match value("--format")?.as_str() {
+                        "line" => Format::Line,
+                        "json" => Format::Json,
+                        "explain" => Format::Explain,
+                        "markdown" => Format::Markdown,
+                        "sarif" => Format::Sarif,
+                        "badge" => Format::Badge,
+                        other => {
+                            return Err(format!(
+                                "--format takes line, json, explain, markdown, sarif or badge, not {other:?}"
+                            ));
+                        }
+                    });
+                }
                 "--policy" => policy_id = Some(value("--policy")?),
                 "--policy-file" => policy_file = Some(value("--policy-file")?),
                 "--today" => today = Some(value("--today")?),
@@ -71,8 +105,13 @@ impl Options {
                 "--today {today:?} is not a YYYY-MM-DD calendar date"
             ));
         }
+        if json && format.is_some_and(|f| f != Format::Json) {
+            return Err("--json and --format together".to_owned());
+        }
+        let format = format.unwrap_or(if json { Format::Json } else { Format::Line });
         Ok(Self {
-            json,
+            json: format == Format::Json,
+            format,
             by,
             policy,
             today,

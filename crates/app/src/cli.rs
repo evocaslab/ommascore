@@ -7,12 +7,13 @@
 use std::fmt::Write as _;
 use std::io::{Read, Write};
 
+use ommascore_core::render::{badge, explain, markdown, sarif};
 use ommascore_core::{
     CheckResult, PartHealth, by_part, by_subject, check_result_schema, diff, diff_report_schema,
     report, verdict, verdict_report_schema,
 };
 
-use crate::input::{By, Options, records};
+use crate::input::{By, Format, Options, records};
 
 const USAGE: &str = "usage:
   ommascore verdict [--json] [--by part|subject] [--policy NAME@VERSION | --policy-file FILE] [--today YYYY-MM-DD]
@@ -21,6 +22,11 @@ const USAGE: &str = "usage:
       prints one line, or with --json one verdict-report/1 object with the records behind each failed rule;
       --by part adds the health of each part; --by subject judges every subject of a mixed file, one line each;
       exit 0 accept, 1 reject, 2 undecidable (nothing on stdout)
+  ommascore verdict --format line|json|explain|markdown|sarif|badge ...
+      the same verdict as: one line, a verdict-report/1 object, a plain-text explanation (why, and what would change
+      it), a Markdown summary for a pull request, a SARIF 2.1.0 log of the failures, or a shields.io badge endpoint
+  ommascore explain [verdict options] [FILE|-]
+      the same as verdict --format explain
   ommascore diff [--json] [--policy NAME@VERSION | --policy-file FILE] [--today YYYY-MM-DD] OLD NEW
       compares two runs of one subject (- for one of them reads stdin): prints the new, fixed and unverified findings
       and the health change, or with --json one diff-report/1 object;
@@ -54,7 +60,7 @@ pub fn run(
     let result = match command {
         Some("--version") => return say(out, &format!("ommascore {VERSION}"), 0),
         Some("--help" | "-h" | "help") => return say(out, USAGE, 0),
-        Some("verdict" | "diff" | "schema")
+        Some("verdict" | "explain" | "diff" | "schema")
             if args[1..].iter().any(|a| a == "--help" || a == "-h") =>
         {
             return say(out, USAGE, 0);
@@ -71,6 +77,12 @@ pub fn run(
             return say(out, &text, 0);
         }
         Some("verdict") => verdict_command(&args[1..], read_file, stdin),
+        Some("explain") => {
+            // `explain` is `verdict --format explain`.
+            let mut rest = vec!["--format".to_owned(), "explain".to_owned()];
+            rest.extend_from_slice(&args[1..]);
+            verdict_command(&rest, read_file, stdin)
+        }
         Some("diff") => diff_command(&args[1..], read_file, stdin),
         _ => return say(err, USAGE, 2),
     };
@@ -136,12 +148,20 @@ fn judge(results: &[CheckResult], o: &Options) -> Result<Done, String> {
         .then(|| by_part(results, &o.policy.score, &o.today))
         .transpose()
         .map_err(|e| e.to_string())?;
-    if o.json {
+    if o.format != Format::Line {
         let mut r = report(results, &o.policy, &o.today).map_err(|e| e.to_string())?;
         r.parts = parts;
+        let text = match o.format {
+            Format::Explain => Ok(explain(&r).trim_end().to_owned()),
+            Format::Markdown => Ok(markdown(&r).trim_end().to_owned()),
+            Format::Sarif => serde_json::to_string(&sarif(&r)),
+            Format::Badge => serde_json::to_string(&badge(&r)),
+            Format::Json | Format::Line => serde_json::to_string(&r),
+        }
+        .map_err(|e| format!("report: {e}"))?;
         return Ok(Done {
             code: r.exit_code(),
-            text: serde_json::to_string(&r).map_err(|e| format!("report: {e}"))?,
+            text,
         });
     }
     let v = verdict(results, &o.policy, &o.today).map_err(|e| e.to_string())?;
@@ -183,6 +203,9 @@ fn diff_command(
     let o = Options::parse(args, read_file)?;
     if o.by.is_some() {
         return Err("--by is an option of verdict".to_owned());
+    }
+    if !matches!(o.format, Format::Line | Format::Json) {
+        return Err("diff prints a line or --json; --format is an option of verdict".to_owned());
     }
     let [old, new] = o.files.as_slice() else {
         return Err(format!("diff takes two files, OLD and NEW\n{USAGE}"));
@@ -235,6 +258,70 @@ mod tests {
             String::from_utf8(out).unwrap(),
             String::from_utf8(err).unwrap(),
         )
+    }
+
+    fn both() -> String {
+        format!("{PASS}\n{FAIL}\n")
+    }
+
+    #[test]
+    fn explain_is_a_verdict_format_and_keeps_the_exit_code() {
+        let (code, out, _) = go(&["explain", "--today", "2026-12-06"], &both());
+        assert_eq!(code, 1, "{out}");
+        assert!(out.contains("Not held: no_fail_at"), "{out}");
+        let (code2, out2, _) = go(
+            &["verdict", "--format", "explain", "--today", "2026-12-06"],
+            &both(),
+        );
+        assert_eq!((code2, out2), (1, out));
+    }
+
+    #[test]
+    fn the_markdown_format_prints_a_summary() {
+        let (code, out, _) = go(
+            &["verdict", "--format", "markdown", "--today", "2026-12-06"],
+            &both(),
+        );
+        assert_eq!(code, 1, "{out}");
+        assert!(out.starts_with("### ❌ OmmaScore: reject"), "{out}");
+    }
+
+    #[test]
+    fn the_sarif_format_prints_one_json_log() {
+        let (code, out, _) = go(
+            &["verdict", "--format", "sarif", "--today", "2026-12-06"],
+            &both(),
+        );
+        assert_eq!(code, 1, "{out}");
+        let log: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(log["version"], "2.1.0");
+        assert_eq!(log["runs"][0]["properties"]["verdict"], "reject");
+    }
+
+    #[test]
+    fn the_badge_format_prints_a_shields_endpoint() {
+        let (code, out, _) = go(
+            &["verdict", "--format", "badge", "--today", "2026-12-06"],
+            PASS,
+        );
+        assert_eq!(code, 0, "{out}");
+        let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(
+            (v["schemaVersion"].as_u64(), v["label"].as_str()),
+            (Some(1), Some("ommascore"))
+        );
+        assert_eq!(v["message"], "accept 100");
+    }
+
+    #[test]
+    fn a_bad_format_and_a_format_on_diff_are_refused() {
+        let (code, _, err) = go(&["verdict", "--format", "pdf"], PASS);
+        assert_eq!(code, 2, "{err}");
+        let (code, _, err) = go(&["verdict", "--json", "--format", "sarif"], PASS);
+        assert_eq!(code, 2, "{err}");
+        let files = [("a", PASS), ("b", PASS)];
+        let (code, _, err) = go_with(&files, &["diff", "--format", "sarif", "a", "b"], "");
+        assert_eq!(code, 2, "{err}");
     }
 
     #[test]

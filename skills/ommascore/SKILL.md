@@ -29,6 +29,10 @@ compatibility: Needs the ommascore command, 0.1.0 or newer, on PATH.
 7. To judge only what changed, run `ommascore diff old.jsonl new.jsonl` (version 0.3.0 or newer): exit 0 nothing new,
    1 a new failure or something no longer checked, 2 it could not decide. `verdict --by part` adds the health of each
    `part`; `verdict --by subject` judges each subject of a mixed file.
+8. To read a verdict as text, run `ommascore explain results.jsonl` (why, the records behind it, what would change it).
+   `verdict --format markdown` makes a pull request summary, `--format sarif` a SARIF 2.1.0 log of the failures
+   (an accept has no results: read `runs[0].properties.verdict`) and `--format badge` a shields.io endpoint. Same exit
+   codes as `verdict`; a version older than the next release after 0.3.0 exits 2 with the usage text.
 
 ## Rules
 
