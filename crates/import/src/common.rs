@@ -1,0 +1,110 @@
+//! What the four adapters share: the error, the record builder and a few readers.
+
+use ommascore_core::{CheckResult, Outcome, Part, PartKind};
+use serde_json::Value;
+
+/// The longest evidence line, in characters.
+const EVIDENCE_CHARS: usize = 200;
+/// The weight of a record about a whole run (no results, a broken tool): high, so it is not drowned by passes.
+pub const RUN_WEIGHT: u8 = 80;
+
+/// Why an input gives no records at all.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ImportError {
+    /// The text cannot be parsed (XML, or a line of JSON).
+    #[error("cannot parse: {0}")]
+    Parse(String),
+    /// It parses but is not the format asked for.
+    #[error("not {format}: {why}")]
+    NotFormat {
+        /// The format asked for.
+        format: &'static str,
+        /// What is missing or different.
+        why: String,
+    },
+    /// The subject is blank.
+    #[error("the subject is empty")]
+    Subject,
+}
+
+impl ImportError {
+    pub(crate) fn not(format: &'static str, why: impl Into<String>) -> Self {
+        Self::NotFormat {
+            format,
+            why: why.into(),
+        }
+    }
+}
+
+/// Builds the records of one run: the subject and the tool are the same for all of them.
+pub struct Maker<'a> {
+    pub subject: &'a str,
+    pub checker: &'a str,
+}
+
+impl Maker<'_> {
+    pub fn record(
+        &self,
+        check: &str,
+        outcome: Outcome,
+        weight: u8,
+        confidence: u8,
+        evidence: &str,
+    ) -> CheckResult {
+        CheckResult {
+            subject: self.subject.to_owned(),
+            check: check.to_owned(),
+            checker: Some(self.checker.to_owned()),
+            outcome,
+            weight,
+            confidence,
+            evidence: Some(one_line(evidence)).filter(|e| !e.is_empty()),
+            part: None,
+            suppression: None,
+        }
+    }
+
+    /// A record about the run itself, which the tool is sure of.
+    pub fn about_run(&self, check: &str, outcome: Outcome, why: &str) -> CheckResult {
+        self.record(check, outcome, RUN_WEIGHT, 100, why)
+    }
+}
+
+/// The first non-blank line, cut to [`EVIDENCE_CHARS`].
+pub fn one_line(text: &str) -> String {
+    text.lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or_default()
+        .chars()
+        .take(EVIDENCE_CHARS)
+        .collect()
+}
+
+/// A file part, `path` or `path:line`, without a leading `./`.
+pub fn file_part(path: &str, line: Option<u64>) -> Part {
+    let path = path.strip_prefix("./").unwrap_or(path);
+    Part {
+        kind: PartKind::File,
+        id: line.map_or_else(|| path.to_owned(), |l| format!("{path}:{l}")),
+        parent: None,
+    }
+}
+
+/// The non-blank lines of a text, each parsed as JSON. A line that is not JSON refuses the whole input.
+pub fn json_lines(input: &str) -> Result<Vec<Value>, ImportError> {
+    input
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| !l.trim().is_empty())
+        .map(|(i, l)| {
+            serde_json::from_str(l)
+                .map_err(|e| ImportError::Parse(format!("line {}: {e}", i.saturating_add(1))))
+        })
+        .collect()
+}
+
+/// A string field of an object; `None` when absent, blank or not a string.
+pub fn str_of<'v>(value: &'v Value, key: &str) -> Option<&'v str> {
+    value[key].as_str().filter(|s| !s.trim().is_empty())
+}

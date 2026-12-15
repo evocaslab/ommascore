@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="nextest-run" tests="5" failures="1" errors="1">
+  <testsuite name="ommascore-core" tests="5">
+    <testcase classname="ommascore_core::record" name="parses_a_record" file="crates/core/src/record.rs"/>
+    <testcase classname="ommascore_core::record" name="rejects_blank_subject">
+      <failure message="assertion failed: left == right" type="AssertionError">thread panicked at record.rs:10
+more detail</failure>
+    </testcase>
+    <testcase classname="ommascore_core::verdict" name="crashes">
+      <error message="timed out after 20s" type="Timeout"/>
+    </testcase>
+    <testcase classname="ommascore_core::verdict" name="needs_network">
+      <skipped/>
+    </testcase>
+    <testcase name="no_class"/>
+  </testsuite>
+</testsuites>

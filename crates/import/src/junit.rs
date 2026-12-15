@@ -1,0 +1,77 @@
+//! `JUnit` XML. Each `testcase` is one record: it passes only when it ran and has no `failure`, `error` or `skipped`.
+
+use ommascore_core::{CheckResult, Outcome};
+use roxmltree::{Document, Node};
+
+use crate::common::{ImportError, Maker, file_part, one_line};
+
+const FORMAT: &str = "JUnit XML";
+const WEIGHT: u8 = 60;
+
+pub fn convert(xml: &str, subject: &str) -> Result<Vec<CheckResult>, ImportError> {
+    let doc = Document::parse(xml).map_err(|e| ImportError::Parse(e.to_string()))?;
+    let root = doc.root_element();
+    let name = root.tag_name().name();
+    if name != "testsuites" && name != "testsuite" {
+        return Err(ImportError::not(
+            FORMAT,
+            format!("the root is <{name}>, not <testsuites> or <testsuite>"),
+        ));
+    }
+    let maker = Maker {
+        subject,
+        checker: "junit-xml",
+    };
+    let cases: Vec<CheckResult> = root
+        .descendants()
+        .filter(|n| n.has_tag_name("testcase"))
+        .map(|case| testcase(&maker, case))
+        .collect();
+    if cases.is_empty() {
+        return Ok(vec![maker.about_run(
+            "junit.no-tests",
+            Outcome::Unknown,
+            "the report has no test cases, which does not say that anything was tested",
+        )]);
+    }
+    Ok(cases)
+}
+
+fn testcase(maker: &Maker<'_>, case: Node<'_, '_>) -> CheckResult {
+    let name = case.attribute("name").map_or("", str::trim);
+    if name.is_empty() {
+        return maker.about_run(
+            "junit.unreadable-testcase",
+            Outcome::Error,
+            "a test case has no name",
+        );
+    }
+    let check = match case.attribute("classname").map(str::trim) {
+        Some(class) if !class.is_empty() => format!("{class}.{name}"),
+        _ => name.to_owned(),
+    };
+    let child = |tag: &str| case.children().find(|n| n.has_tag_name(tag));
+    // The worst child decides: a crashed test is an error, a failed one a fail, a skipped one did not run.
+    let (outcome, why) = if let Some(n) = child("error") {
+        (Outcome::Error, Some(n))
+    } else if let Some(n) = child("failure") {
+        (Outcome::Fail, Some(n))
+    } else if let Some(n) = child("skipped") {
+        (Outcome::Unknown, Some(n))
+    } else {
+        (Outcome::Pass, None)
+    };
+    let evidence = why.map_or_else(String::new, |n| {
+        let text = n.attribute("message").map_or_else(
+            || n.text().unwrap_or_default().to_owned(),
+            ToOwned::to_owned,
+        );
+        match outcome {
+            Outcome::Unknown if text.trim().is_empty() => "skipped, so not run".to_owned(),
+            _ => one_line(&text),
+        }
+    });
+    let mut record = maker.record(&check, outcome, WEIGHT, 100, &evidence);
+    record.part = case.attribute("file").map(|f| file_part(f, None));
+    record
+}

@@ -1,0 +1,5 @@
+{"reason":"compiler-artifact","package_id":"ommascore-core 0.3.0","target":{"name":"ommascore_core"}}
+{"reason":"compiler-message","package_id":"ommascore-core 0.3.0","message":{"level":"warning","message":"unneeded `return` statement","code":{"code":"clippy::needless_return","explanation":null},"spans":[{"file_name":"crates/core/src/lib.rs","line_start":42,"is_primary":true},{"file_name":"crates/core/src/lib.rs","line_start":40,"is_primary":false}],"children":[{"level":"help","message":"remove `return`","code":null,"spans":[]}]}}
+{"reason":"compiler-message","package_id":"ommascore-core 0.3.0","message":{"level":"error","message":"this `if` has identical blocks","code":{"code":"clippy::if_same_then_else","explanation":null},"spans":[{"file_name":"crates/core/src/verdict.rs","line_start":7,"is_primary":true}],"children":[]}}
+{"reason":"compiler-message","package_id":"ommascore-core 0.3.0","message":{"level":"warning","message":"2 warnings emitted","code":null,"spans":[],"children":[]}}
+{"reason":"build-finished","success":false}

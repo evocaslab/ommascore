@@ -1,0 +1,5 @@
+{"type":"diagnostic","fields":{"code":"vulnerability","message":"Uncontrolled resource consumption in foo","severity":"error","labels":[],"graphs":[{"Krate":{"name":"foo","version":"1.2.3"}}],"advisory":{"id":"RUSTSEC-2026-0001"}}}
+{"type":"diagnostic","fields":{"code":"unmaintained","message":"bar is unmaintained","severity":"warning","labels":[],"graphs":[{"Krate":{"name":"bar","version":"0.4.0"}}]}}
+{"type":"diagnostic","fields":{"code":"license-not-encountered","message":"license was not encountered","severity":"note","labels":[],"graphs":[]}}
+{"type":"diagnostic","fields":{"code":"vulnerability","message":"upgrade foo","severity":"help","labels":[],"graphs":[]}}
+{"type":"summary","fields":{"advisories":{"errors":1,"warnings":1,"notes":0,"helps":1},"bans":{"errors":0,"warnings":0,"notes":0,"helps":0}}}

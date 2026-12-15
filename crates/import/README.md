@@ -1,0 +1,48 @@
+# ommascore-import
+
+Turns the output of four tools into [OmmaScore](https://github.com/evocaslab/ommascore) `check-result/1` records, one
+JSON line each. (SARIF has its own crate, `ommascore-sarif`.) The tool is run elsewhere: this crate only reads text.
+
+```bash
+ommascore-import --format junit --subject my-repo report.xml | ommascore verdict
+cargo clippy --message-format=json 2>/dev/null | ommascore-import --format clippy-json --subject my-repo | ommascore verdict
+```
+
+Until the crates are published, from a clone: `cargo run -q -p ommascore-import -- --format junit --subject r report.xml`.
+
+`--format` is `junit`, `clippy-json`, `semgrep-json` or `cargo-deny`; `--subject` is required. Without a file name
+(or with `-`) the input is read from stdin. Exit codes: 0 converted; 2 not converted (not that format, bad usage),
+with nothing on stdout, so `ommascore verdict` then rejects an empty input. The converter does not judge.
+
+As a library: `ommascore_import::convert(Format::Junit, text, "my-repo")`.
+
+## Silence is never a pass
+
+| Format | The input says | Record |
+| --- | --- | --- |
+| all | not the format, or a line that is not JSON | refused, no records |
+| junit | no `testcase` | one `unknown`, check `junit.no-tests` |
+| junit | a test case without a name | `error`, check `junit.unreadable-testcase` |
+| clippy-json | no `build-finished` line | `error`, check `clippy.run` |
+| clippy-json | `build-finished` with `success: false` | `error`, check `clippy.run` |
+| clippy-json | no finding | one `unknown`, check `clippy.no-findings` |
+| semgrep-json | each entry of `errors` | `error`, check `semgrep.error` |
+| semgrep-json | no result and no error | one `unknown`, check `semgrep.no-results` |
+| semgrep-json | a result without `check_id` or with an unknown severity | `error` |
+| cargo-deny | no `summary` line | `error`, check `deny.run` |
+| cargo-deny | no diagnostic | one `unknown`, check `deny.no-findings` |
+
+A tool that found nothing cannot tell which checks it ran, so only a JUnit test case that ran and passed is a `pass`.
+To count a clean tool run as a pass, write the record yourself.
+
+## Mapping
+
+| Format | check | outcome and weight | part |
+| --- | --- | --- | --- |
+| junit | `classname.name` (or `name`) | `failure` fail, `error` error, `skipped` unknown (did not run), else pass; weight 60, confidence 100 | `file` attribute |
+| clippy-json | the lint code (`clippy::needless_return`) | `error` fail 80, `warning` fail 55; a message with no code is `clippy.compile`, error; notes, help and "N warnings emitted" are skipped; confidence 90 | primary span `file:line` |
+| semgrep-json | `check_id` | `ERROR` fail 80, `WARNING` fail 55, `INFO` warn 25; confidence from `metadata.confidence` (HIGH 80, MEDIUM 65, LOW 35, else 70) | `path:line` |
+| cargo-deny | diagnostic `code` (`vulnerability`, `banned`, ...) | `error` fail 80, `warning` warn 40, `note` info 0; `help` is skipped; confidence 90 | the first graph's crate, `name version` |
+
+`checker` is `junit-xml`, `clippy`, `semgrep <version>` or `cargo-deny`. `evidence` is the first line of the message,
+cut to 200 characters.

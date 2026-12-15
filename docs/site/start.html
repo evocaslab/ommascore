@@ -55,6 +55,11 @@ nothing is never read as a pass:</p>
 <pre tabindex="0"><code class="language-bash">cargo run -q -p ommascore-sarif -- --subject r crates/sarif/tests/fixtures/ruff.sarif | cargo run -q -p ommascore -- verdict
 </code></pre>
 <p>The mapping and the options: <a href="https://github.com/evocaslab/ommascore/blob/main/crates/sarif/README.md">crates/sarif/README.md</a>.</p>
+<h3 id="other-formats">Other formats</h3>
+<p><code>ommascore-import --format junit|clippy-json|semgrep-json|cargo-deny</code> does the same for JUnit XML, <code>cargo clippy --message-format=json</code>, <code>semgrep --json</code> and <code>cargo deny --format json check</code>:</p>
+<pre tabindex="0"><code class="language-bash">cargo run -q -p ommascore-import -- --format junit --subject r crates/import/tests/fixtures/junit.xml | cargo run -q -p ommascore -- verdict
+</code></pre>
+<p>The mapping: <a href="https://github.com/evocaslab/ommascore/blob/main/crates/import/README.md">crates/import/README.md</a>.</p>
 <h2 id="use-as-a-dependency"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-box"/></svg>Use as a dependency</h2>
 <p>By git tag:</p>
 <pre tabindex="0"><code class="language-toml">ommascore-core = { git = &quot;https://github.com/evocaslab/ommascore&quot;, tag = &quot;v0.3.0&quot; }
