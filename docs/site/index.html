@@ -10,6 +10,7 @@
     <link rel="canonical" href="https://docs.evocaslab.com/ommascore/">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
+    <script type="module" src="copy.js"></script>
     <title>OmmaScore: try it</title>
     <script type="module" src="app.js"></script>
   </head>
@@ -29,13 +30,25 @@
         </ul>
       </nav>
     </header>
+    <div class="page">
+    <nav class="toc" aria-labelledby="toc-title">
+      <p id="toc-title">On this page</p>
+      <ul>
+        <li class="level-2"><a href="#part-examples">Examples</a></li>
+        <li class="level-2"><a href="#result-title">Answer</a></li>
+        <li class="level-3"><a href="#part-rules">Rules</a></li>
+        <li class="level-2"><a href="#part-the-record">The record</a></li>
+        <li class="level-2"><a href="#part-policies">Policies</a></li>
+        <li class="level-2"><a href="#part-badge">Badge</a></li>
+      </ul>
+    </nav>
     <main id="main" tabindex="-1">
       <h1>Try it</h1>
       <p>OmmaScore is a checking score: an open standard for quality assurance. Tools write one record per check; the
         records give a health number, a coverage and an accept or reject verdict. Edit the records and watch the
         answer. Everything runs in this page; nothing is sent anywhere.</p>
 
-      <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-spark"/></svg>Examples</h2>
+      <h2 id="part-examples"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-spark"/></svg>Examples</h2>
       <div class="row" id="examples" role="group" aria-label="Examples"></div>
       <label for="records"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-notes"/></svg>Records, one <code>check-result/1</code> per line</label>
       <textarea id="records" rows="14" spellcheck="false" wrap="off"></textarea>
@@ -57,7 +70,7 @@
           <div>Health <strong id="health"></strong><span id="health-note"></span></div>
           <div>Coverage <strong id="coverage"></strong></div>
         </div>
-        <h3>Rules</h3>
+        <h3 id="part-rules">Rules</h3>
         <div class="scroll" tabindex="0" role="group" aria-label="Rules">
           <table>
             <thead>
@@ -78,15 +91,15 @@
       <noscript><p>This page needs JavaScript. The <a href="spec.html">specification</a> and the command line work
         without it.</p></noscript>
 
-      <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-notes"/></svg>The record</h2>
+      <h2 id="part-the-record"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-notes"/></svg>The record</h2>
       <p>One JSON object per check, one per line. These three lines give health 76 and, under
         <code>strict@1</code>, the verdict reject. Schema:
         <a href="https://github.com/evocaslab/ommascore/blob/main/schema/check-result-1.schema.json">check-result-1</a>.</p>
-      <pre id="example">{"subject":"repo:demo","check":"tests","outcome":"pass","weight":80,"confidence":100}
-{"subject":"repo:demo","check":"lint","outcome":"pass","weight":50,"confidence":100}
-{"subject":"repo:demo","check":"readme","outcome":"fail","weight":40,"confidence":100}</pre>
+      <div class="code"><div class="code-bar"><span>JSON</span><button type="button" class="copy" aria-label="Copy the JSON code" hidden>Copy</button></div><pre tabindex="0" id="example"><code><span class="p">{</span><span class="nt">"subject"</span><span class="p">:</span><span class="s2">"repo:demo"</span><span class="p">,</span><span class="nt">"check"</span><span class="p">:</span><span class="s2">"tests"</span><span class="p">,</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"pass"</span><span class="p">,</span><span class="nt">"weight"</span><span class="p">:</span><span class="mi">80</span><span class="p">,</span><span class="nt">"confidence"</span><span class="p">:</span><span class="mi">100</span><span class="p">}</span>
+<span class="p">{</span><span class="nt">"subject"</span><span class="p">:</span><span class="s2">"repo:demo"</span><span class="p">,</span><span class="nt">"check"</span><span class="p">:</span><span class="s2">"lint"</span><span class="p">,</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"pass"</span><span class="p">,</span><span class="nt">"weight"</span><span class="p">:</span><span class="mi">50</span><span class="p">,</span><span class="nt">"confidence"</span><span class="p">:</span><span class="mi">100</span><span class="p">}</span>
+<span class="p">{</span><span class="nt">"subject"</span><span class="p">:</span><span class="s2">"repo:demo"</span><span class="p">,</span><span class="nt">"check"</span><span class="p">:</span><span class="s2">"readme"</span><span class="p">,</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"fail"</span><span class="p">,</span><span class="nt">"weight"</span><span class="p">:</span><span class="mi">40</span><span class="p">,</span><span class="nt">"confidence"</span><span class="p">:</span><span class="mi">100</span><span class="p">}</span></code></pre></div>
 
-      <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-list"/></svg>Policies</h2>
+      <h2 id="part-policies"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-list"/></svg>Policies</h2>
       <p>A verdict is always read with a named, versioned policy. All of a policy's rules must hold.</p>
       <div class="scroll" tabindex="0" role="group" aria-label="Policies">
         <table>
@@ -110,10 +123,12 @@
         </table>
       </div>
 
-      <h2><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tag"/></svg>Badge</h2>
+      <h2 id="part-badge"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-tag"/></svg>Badge</h2>
       <p>A project that uses the record format or the verdict rules may show it:</p>
-      <pre tabindex="0">[![uses OmmaScore](https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg)](https://github.com/evocaslab/ommascore)</pre>
+      <div class="code"><div class="code-bar"><span>Markdown</span><button type="button" class="copy" aria-label="Copy the Markdown code" hidden>Copy</button></div><pre tabindex="0"><code>[<span class="nt">![uses OmmaScore</span>](<span class="na">https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg</span>)](https://github.com/evocaslab/ommascore)</code></pre></div>
     </main>
+    </div>
+    <p id="copied" class="visually-hidden" role="status"></p>
     <footer>
       <p>MIT or Apache-2.0; text CC BY 4.0. <a href="https://github.com/evocaslab/ommascore/blob/main/CHANGELOG.md">Changelog</a>
         <a href="https://github.com/evocaslab/ommascore/blob/main/SECURITY.md">Security policy</a></p>

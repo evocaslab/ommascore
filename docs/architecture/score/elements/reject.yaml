@@ -3,3 +3,4 @@ kind: component
 name: "Reject, exit 1"
 tags: [final]
 description: "At least one rule does not hold."
+icon: cross

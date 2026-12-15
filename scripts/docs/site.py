@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.14"
-# dependencies = ["markdown-it-py>=4", "typer>=0.15"]
+# dependencies = ["markdown-it-py>=4", "pygments>=2.19", "typer>=0.15"]
 # ///
 """Build the docs site of docs/site/ from docs/site-src/, the README and the method documents.
 
@@ -14,12 +14,13 @@ file in docs/site-src/, from sections of README.md or from a method document, so
 """
 
 import hashlib
+import html as entities
 import json
 import os
 import re
 import shutil
 import subprocess
-from collections.abc import Sequence
+from collections.abc import MutableMapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Final
@@ -28,6 +29,10 @@ import typer
 from markdown_it import MarkdownIt
 from markdown_it.renderer import RendererHTML
 from markdown_it.token import Token
+from markdown_it.utils import OptionsDict
+from pygments import highlight
+from pygments.formatters.html import HtmlFormatter
+from pygments.lexers import get_lexer_by_name
 
 ROOT: Final = Path(__file__).resolve().parents[2]
 SITE: Final = ROOT / "docs/site"
@@ -205,12 +210,85 @@ def link(target: str, source: str) -> str:
 
 
 def figure(diagram: Diagram) -> str:
-    # The page column is narrower than the wide drawing, which would shrink its text, so the page shows the tall one.
+    # The wide drawing has readable text only on a wide screen; anything narrower gets the tall one.
     return (
-        f'<figure class="diagram"><img src="diagrams/{diagram.name}-tall.svg" alt="{diagram.alt}">'
-        f'<figcaption>{diagram.caption} <a href="diagrams/{diagram.name}.svg">Open the wide diagram</a>.'
-        "</figcaption></figure>\n"
+        f'<figure class="diagram"><picture>'
+        f'<source media="(min-width: 100rem)" srcset="diagrams/{diagram.name}.svg">'
+        f'<img src="diagrams/{diagram.name}-tall.svg" alt="{diagram.alt}"></picture>'
+        f'<figcaption>{diagram.caption} <a href="diagrams/{diagram.name}.svg">Open the interactive diagram</a> '
+        "(point at a box to light its neighbours, or play the path).</figcaption></figure>\n"
     )
+
+
+# The word over a code block, and the Pygments lexer that colours it; any other language is shown uncoloured.
+LANGUAGES: Final = {
+    "bash": ("Shell", "bash"),
+    "json": ("JSON", "json"),
+    "python": ("Python", "python"),
+    "rust": ("Rust", "rust"),
+    "toml": ("TOML", "toml"),
+    "yaml": ("YAML", "yaml"),
+    "markdown": ("Markdown", "markdown"),
+    "text": ("Text", "text"),
+}
+
+
+def code_block(code: str, language: str, attributes: str = "") -> str:
+    """A code block: a bar with the language and a copy button (shown by copy.js), then the coloured text."""
+    label, lexer = LANGUAGES.get(language, ("Text", "text"))
+    body_ = code.rstrip("\n")
+    coloured = highlight(body_, get_lexer_by_name(lexer), HtmlFormatter(nowrap=True)).rstrip("\n")
+    return (
+        f'<div class="code"><div class="code-bar"><span>{label}</span>'
+        f'<button type="button" class="copy" aria-label="Copy the {label} code" hidden>Copy</button></div>'
+        f'<pre tabindex="0"{attributes}><code>{coloured}</code></pre></div>\n'
+    )
+
+
+def fence(
+    _renderer: RendererHTML,
+    tokens: Sequence[Token],
+    position: int,
+    _options: OptionsDict,
+    _env: MutableMapping[str, object],
+) -> str:
+    token = tokens[position]
+    return code_block(token.content, token.info.strip().partition(" ")[0])
+
+
+def written_blocks(text: str) -> str:
+    """The `<pre data-lang="…">` blocks of a hand-written page, made like the fenced ones."""
+
+    def block(found: re.Match[str]) -> str:
+        return code_block(entities.unescape(found[3]), found[1], found[2]).rstrip("\n")
+
+    return re.sub(r'(?s)<pre data-lang="([a-z]+)"([^>]*)>(.*?)</pre>', block, text)
+
+
+def contents(html: str) -> str:
+    """The table of contents of a page, from its `h2` and `h3`; none for a page with fewer than two."""
+    headings = re.findall(r'(?s)<h([23]) id="([^"]+)"[^>]*>(.*?)</h\1>', html)
+    if len(headings) < 2:  # noqa: PLR2004 (one heading is no list)
+        return ""
+    items = "\n".join(
+        f'        <li class="level-{level}"><a href="#{anchor}">{re.sub(r"<[^>]+>", "", text).strip()}</a></li>'
+        for level, anchor, text in headings
+    )
+    return (
+        '    <nav class="toc" aria-labelledby="toc-title">\n      <p id="toc-title">On this page</p>\n'
+        f"      <ul>\n{items}\n      </ul>\n    </nav>\n"
+    )
+
+
+def anchors(text: str) -> str:
+    """Anchors for the headings of a hand-written page, as a rendered document has them."""
+
+    def anchored(found: re.Match[str]) -> str:
+        words = re.sub(r"<[^>]+>|\{\{[^}]*\}\}", "", found[2])
+        # Prefixed: the page's own scripts look elements up by id, and "Rules" is also a table of theirs.
+        return f'<h{found[1]} id="part-{slug(words)}">{found[2]}</h{found[1]}>'
+
+    return re.sub(r"(?s)<h([23])>(.*?)</h\1>", anchored, text)
 
 
 def decorate(tokens: list[Token], source: str) -> None:
@@ -231,18 +309,19 @@ def decorate(tokens: list[Token], source: str) -> None:
 
 def markdown(text: str, source: str) -> str:
     parser = MarkdownIt("commonmark", {"html": False}).enable("table")
+    parser.add_render_rule("fence", fence)
     tokens = parser.parse(text)
     decorate(tokens, source)
-    html = RendererHTML().render(tokens, parser.options, {})
+    html = parser.renderer.render(tokens, parser.options, {})
     # A wide table or code block scrolls by itself and takes the keyboard focus, so it can be scrolled without a mouse.
     html = html.replace("<table>", '<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>')
-    html = html.replace("</table>", "</table></div>")
-    return html.replace("<pre>", '<pre tabindex="0">')
+    return html.replace("</table>", "</table></div>")
 
 
 def body(page: Page) -> str:
     text = (ROOT / page.source).read_text(encoding="utf-8")
     if page.source.endswith(".html"):
+        text = written_blocks(anchors(text))
         return re.sub(r"\{\{icon:([a-z]+)\}\}", lambda found: icon(found[1]), text)
     if page.sections:
         text = f"{page.lead}\n\n{readme_sections(text, page.sections)}"
@@ -270,6 +349,7 @@ def menu(current: Page) -> str:
 
 def render(page: Page) -> str:
     script = f'\n    <script type="module" src="{page.script}"></script>' if page.script else ""
+    content = body(page).rstrip()
     canonical = PUBLISHED if page.file == "index.html" else f"{PUBLISHED}{page.file}"
     return f"""<!doctype html>
 <!-- Written by scripts/docs/site.py from {page.source}; change that file and run `just docs-site`. -->
@@ -283,6 +363,7 @@ def render(page: Page) -> str:
     <link rel="canonical" href="{canonical}">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
+    <script type="module" src="copy.js"></script>
     <title>{page.title}</title>{script}
   </head>
   <body>
@@ -297,9 +378,12 @@ def render(page: Page) -> str:
         </ul>
       </nav>
     </header>
-    <main id="main" tabindex="-1">
-{body(page).rstrip()}
+    <div class="page">
+{contents(content)}    <main id="main" tabindex="-1">
+{content}
     </main>
+    </div>
+    <p id="copied" class="visually-hidden" role="status"></p>
     <footer>
       <p>MIT or Apache-2.0; text CC BY 4.0. <a href="{REPOSITORY}/blob/main/CHANGELOG.md">Changelog</a>
         <a href="{REPOSITORY}/blob/main/SECURITY.md">Security policy</a></p>
@@ -382,6 +466,8 @@ def diagrams(
         for suffix in ("", "-tall"):
             target = SITE / f"diagrams/{diagram.name}{suffix}.svg"
             command = [binary, "render", f"{diagram.view}{suffix}", str(ROOT / diagram.model), "--format", "svg"]
+            # Opened by itself the wide picture lights and plays; inside `<img>` its script never runs.
+            command += [] if suffix else ["--interactive"]
             _ = subprocess.run([*command, "-o", str(target)], check=True)  # noqa: S603 (a resolved path, no shell)
             _ = target.write_text(tidy(target.read_text(encoding="utf-8")), encoding="utf-8")
     _ = LOCK.write_text(json.dumps(lock(), indent=2, sort_keys=True) + "\n", encoding="utf-8")

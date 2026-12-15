@@ -1,4 +1,5 @@
 id: refuse--then--suppress
 from: refuse
 to: suppress
-label: "yes"
+guard: "yes"
+kind: yes

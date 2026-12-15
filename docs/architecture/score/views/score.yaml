@@ -4,3 +4,4 @@ include: ["kind = component"]
 style: flow
 direction: LR
 legend: true
+kind-tones: {"yes": good, "no": bad}

@@ -1,4 +1,4 @@
 id: suppress--then--coverage
 from: suppress
 to: coverage
-label: "counted and unchecked"
+label: "all, ran or not"

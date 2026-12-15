@@ -75,7 +75,14 @@ test("every example on the page can be judged", () => {
 
 test("the numbers written in the page's text are true", () => {
   const html = read("docs/site/index.html");
-  const block = /<pre id="example">([\s\S]*?)<\/pre>/.exec(html)[1];
+  const coloured = /<pre tabindex="0" id="example"><code>([\s\S]*?)<\/code><\/pre>/.exec(html)[1];
+  // The block is highlighted: drop the spans and read the entities back, `&amp;` last.
+  const block = coloured
+    .replace(/<[^>]+>/g, "")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&");
   const got = report(readLines(block), "strict@1", "2026-12-06");
   assert.equal(got.health, 76);
   assert.equal(got.verdict, "reject");
