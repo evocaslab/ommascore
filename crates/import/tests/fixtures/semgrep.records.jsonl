@@ -1,0 +1,4 @@
+{"subject":"repo","check":"semgrep.error","checker":"semgrep 1.100.0","outcome":"error","weight":80,"confidence":100,"evidence":"Syntax error: Syntax error at line app/bad.py:1"}
+{"subject":"repo","check":"python.lang.security.audit.eval-detected","checker":"semgrep 1.100.0","outcome":"fail","weight":80,"confidence":80,"evidence":"Detected eval(). This is dangerous.","part":{"kind":"file","id":"app/run.py:12"}}
+{"subject":"repo","check":"python.lang.best-practice.open-never-closed","checker":"semgrep 1.100.0","outcome":"fail","weight":55,"confidence":35,"evidence":"file opened and never closed","part":{"kind":"file","id":"app/io.py:3"}}
+{"subject":"repo","check":"generic.todo","checker":"semgrep 1.100.0","outcome":"warn","weight":25,"confidence":70,"evidence":"a TODO","part":{"kind":"file","id":"app/io.py:9"}}

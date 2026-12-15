@@ -7,8 +7,14 @@ use crate::common::{ImportError, Maker, file_part, one_line};
 
 const FORMAT: &str = "JUnit XML";
 const WEIGHT: u8 = 60;
+/// A test that needed a retry: worth a look, not a failure.
+const FLAKY_WEIGHT: u8 = 25;
 
-pub fn convert(xml: &str, subject: &str) -> Result<Vec<CheckResult>, ImportError> {
+pub fn convert(
+    xml: &str,
+    subject: &str,
+    _clean_pass: bool,
+) -> Result<Vec<CheckResult>, ImportError> {
     let doc = Document::parse(xml).map_err(|e| ImportError::Parse(e.to_string()))?;
     let root = doc.root_element();
     let name = root.tag_name().name();
@@ -21,6 +27,7 @@ pub fn convert(xml: &str, subject: &str) -> Result<Vec<CheckResult>, ImportError
     let maker = Maker {
         subject,
         checker: "junit-xml",
+        clean_pass: false,
     };
     let cases: Vec<CheckResult> = root
         .descendants()
@@ -58,6 +65,9 @@ fn testcase(maker: &Maker<'_>, case: Node<'_, '_>) -> CheckResult {
         (Outcome::Fail, Some(n))
     } else if let Some(n) = child("skipped") {
         (Outcome::Unknown, Some(n))
+    } else if let Some(n) = child("flakyFailure").or_else(|| child("flakyError")) {
+        // A test that failed and then passed on a retry: it passed, but not on the first try.
+        (Outcome::Warn, Some(n))
     } else {
         (Outcome::Pass, None)
     };
@@ -68,10 +78,16 @@ fn testcase(maker: &Maker<'_>, case: Node<'_, '_>) -> CheckResult {
         );
         match outcome {
             Outcome::Unknown if text.trim().is_empty() => "skipped, so not run".to_owned(),
+            Outcome::Warn => format!("passed after a retry: {}", one_line(&text)),
             _ => one_line(&text),
         }
     });
-    let mut record = maker.record(&check, outcome, WEIGHT, 100, &evidence);
+    let weight = if outcome == Outcome::Warn {
+        FLAKY_WEIGHT
+    } else {
+        WEIGHT
+    };
+    let mut record = maker.record(&check, outcome, weight, 100, &evidence);
     record.part = case.attribute("file").map(|f| file_part(f, None));
     record
 }

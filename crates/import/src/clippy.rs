@@ -8,7 +8,11 @@ use crate::common::{ImportError, Maker, file_part, json_lines, str_of};
 
 const FORMAT: &str = "cargo --message-format=json output";
 
-pub fn convert(input: &str, subject: &str) -> Result<Vec<CheckResult>, ImportError> {
+pub fn convert(
+    input: &str,
+    subject: &str,
+    clean_pass: bool,
+) -> Result<Vec<CheckResult>, ImportError> {
     let lines = json_lines(input)?;
     if !lines.iter().any(|l| l["reason"].is_string()) {
         return Err(ImportError::not(
@@ -19,6 +23,7 @@ pub fn convert(input: &str, subject: &str) -> Result<Vec<CheckResult>, ImportErr
     let maker = Maker {
         subject,
         checker: "clippy",
+        clean_pass,
     };
     let mut out: Vec<CheckResult> = lines
         .iter()
@@ -43,9 +48,9 @@ pub fn convert(input: &str, subject: &str) -> Result<Vec<CheckResult>, ImportErr
         )),
     }
     if out.is_empty() {
-        out.push(maker.about_run(
+        out.push(maker.nothing_found(
+            "clippy",
             "clippy.no-findings",
-            Outcome::Unknown,
             "the run reports no findings, which does not say which lints ran",
         ));
     }

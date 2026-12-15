@@ -6,12 +6,14 @@
 use std::io::{Read, Write, stderr, stdin, stdout};
 use std::process::ExitCode;
 
-use ommascore_import::{Format, convert};
+use ommascore_import::{Format, convert_with};
 
 const USAGE: &str = "usage:
-  ommascore-import --format FORMAT --subject NAME [FILE|-]
+  ommascore-import --format FORMAT --subject NAME [--clean-pass] [FILE|-]
       reads the output of one tool run (FILE, or stdin) and prints one check-result/1 record per line;
       FORMAT: junit, clippy-json, semgrep-json, cargo-deny
+      --clean-pass: a finished run that found nothing is one pass instead of one unknown (never for an
+      unfinished run, a tool error, a semgrep run that scanned no file, or a JUnit report with no test)
       exit 0 converted, 2 not converted (nothing on stdout)
   ommascore-import --version
   ommascore-import --help";
@@ -64,9 +66,11 @@ fn records(
     stdin: &mut dyn Read,
 ) -> Result<Vec<String>, String> {
     let (mut subject, mut format, mut input) = (None, None, None);
+    let mut clean_pass = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
+            "--clean-pass" => clean_pass = true,
             "--subject" => subject = it.next().cloned(),
             "--format" => format = it.next().cloned(),
             other if other.starts_with("--") => {
@@ -97,7 +101,7 @@ fn records(
         }
         Some(path) => read_file(path).map_err(|e| format!("{path}: {e}"))?,
     };
-    convert(format, &text, &subject)
+    convert_with(format, &text, &subject, clean_pass)
         .map_err(|e| e.to_string())?
         .iter()
         .map(|r| serde_json::to_string(r).map_err(|e| format!("record: {e}")))
@@ -154,6 +158,19 @@ mod tests {
             assert_eq!(code, 2, "{args:?}: {out} {err}");
             assert_eq!(out, "", "{args:?}");
         }
+    }
+
+    #[test]
+    fn clean_pass_flag_turns_a_finished_empty_run_into_a_pass() {
+        let run = "{\"reason\":\"build-finished\",\"success\":true}";
+        let args = ["--format", "clippy-json", "--subject", "r"];
+        let (code, out, _) = go(&args, run);
+        assert_eq!(code, 0);
+        assert!(out.contains(r#""outcome":"unknown""#), "{out}");
+        let with = [args[0], args[1], args[2], args[3], "--clean-pass"];
+        let (code, out, _) = go(&with, run);
+        assert_eq!(code, 0);
+        assert!(out.contains(r#""outcome":"pass""#), "{out}");
     }
 
     #[test]

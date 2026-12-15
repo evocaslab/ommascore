@@ -7,7 +7,11 @@ use crate::common::{ImportError, Maker, file_part, one_line, str_of};
 
 const FORMAT: &str = "semgrep JSON";
 
-pub fn convert(input: &str, subject: &str) -> Result<Vec<CheckResult>, ImportError> {
+pub fn convert(
+    input: &str,
+    subject: &str,
+    clean_pass: bool,
+) -> Result<Vec<CheckResult>, ImportError> {
     let log: Value = serde_json::from_str(input).map_err(|e| ImportError::Parse(e.to_string()))?;
     let results = log["results"]
         .as_array()
@@ -19,6 +23,7 @@ pub fn convert(input: &str, subject: &str) -> Result<Vec<CheckResult>, ImportErr
     let maker = Maker {
         subject,
         checker: &checker,
+        clean_pass,
     };
     let mut out: Vec<CheckResult> = log["errors"]
         .as_array()
@@ -36,11 +41,23 @@ pub fn convert(input: &str, subject: &str) -> Result<Vec<CheckResult>, ImportErr
         .collect();
     out.extend(results.iter().map(|r| finding(&maker, r)));
     if out.is_empty() {
-        out.push(maker.about_run(
-            "semgrep.no-results",
-            Outcome::Unknown,
-            "the run reports no results, which does not say which rules ran",
-        ));
+        // A pass needs proof that something was scanned; a run that looked at no file stays unknown.
+        let scanned = log["paths"]["scanned"]
+            .as_array()
+            .is_some_and(|files| !files.is_empty());
+        out.push(if scanned {
+            maker.nothing_found(
+                "semgrep",
+                "semgrep.no-results",
+                "the run reports no results, which does not say which rules ran",
+            )
+        } else {
+            maker.about_run(
+                "semgrep.no-results",
+                Outcome::Unknown,
+                "the run reports no results and no scanned file, so nothing is known to be checked",
+            )
+        });
     }
     Ok(out)
 }
@@ -55,9 +72,10 @@ fn finding(maker: &Maker<'_>, result: &Value) -> CheckResult {
     };
     let extra = &result["extra"];
     let (outcome, weight) = match extra["severity"].as_str() {
-        Some("ERROR") => (Outcome::Fail, 80),
-        Some("WARNING") => (Outcome::Fail, 55),
-        Some("INFO") => (Outcome::Warn, 25),
+        Some("ERROR" | "HIGH" | "CRITICAL") => (Outcome::Fail, 80),
+        Some("WARNING" | "MEDIUM") => (Outcome::Fail, 55),
+        Some("INFO" | "LOW") => (Outcome::Warn, 25),
+        Some("INVENTORY" | "EXPERIMENT") => (Outcome::Info, 0),
         other => {
             let why = format!("unreadable: unknown severity {other:?}");
             return maker.about_run(id, Outcome::Error, &why);

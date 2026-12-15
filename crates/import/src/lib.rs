@@ -56,13 +56,28 @@ pub fn convert(
     input: &str,
     subject: &str,
 ) -> Result<Vec<CheckResult>, ImportError> {
+    convert_with(format, input, subject, false)
+}
+
+/// [`convert`], with `clean_pass`: a run that finished, looked at something and found nothing becomes one `pass`
+/// (check `clippy.run`, `semgrep.run` or `deny.run`) instead of one `unknown`. Never for a run that did not finish,
+/// a tool that reported an error, a semgrep run that scanned no file, or a `JUnit` report with no test.
+///
+/// # Errors
+/// [`ImportError`] when the input as a whole cannot be read; there are no records then.
+pub fn convert_with(
+    format: Format,
+    input: &str,
+    subject: &str,
+    clean_pass: bool,
+) -> Result<Vec<CheckResult>, ImportError> {
     if subject.trim().is_empty() {
         return Err(ImportError::Subject);
     }
     match format {
-        Format::Junit => junit::convert(input, subject),
-        Format::ClippyJson => clippy::convert(input, subject),
-        Format::SemgrepJson => semgrep::convert(input, subject),
-        Format::CargoDeny => deny::convert(input, subject),
+        Format::Junit => junit::convert(input, subject, clean_pass),
+        Format::ClippyJson => clippy::convert(input, subject, clean_pass),
+        Format::SemgrepJson => semgrep::convert(input, subject, clean_pass),
+        Format::CargoDeny => deny::convert(input, subject, clean_pass),
     }
 }
