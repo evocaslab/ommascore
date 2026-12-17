@@ -7,6 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 readme = "README.md"
+documentation = "https://docs.rs/ommascore-core"
 keywords = ["quality", "score", "verdict", "policy", "ommascore"]
 categories = ["development-tools"]
 # The tests read the golden cases and the schema of the whole repository.
