@@ -1,0 +1,18 @@
+# Product names kept on purpose, read by the `package-names` check of `repos-public-ready`.
+# Record: docs/decisions/0003-product-crate-names.md. An entry without a reason allows nothing.
+
+[[allowed]]
+name = "ommascore"
+reason = "the command line of the OmmaScore standard; docs/decisions/0003-product-crate-names.md"
+
+[[allowed]]
+name = "ommascore-core"
+reason = "OmmaScore core library; docs/decisions/0003-product-crate-names.md"
+
+[[allowed]]
+name = "ommascore-sarif"
+reason = "OmmaScore SARIF importer; docs/decisions/0003-product-crate-names.md"
+
+[[allowed]]
+name = "ommascore-import"
+reason = "OmmaScore importer for JUnit, clippy, semgrep and cargo-deny; docs/decisions/0003-product-crate-names.md"
