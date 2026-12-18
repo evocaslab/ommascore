@@ -2,8 +2,10 @@
 
 One file, standard library only, Python 3.14+. Copy it (vendor it) into the checker that needs it.
 Source: https://github.com/evocaslab/ommascore (`bindings/python/ommascore.py`); the Rust crate `ommascore-core` is the
-reference and the tests there compare the two. Licence: MIT OR Apache-2.0, at your option
-(SPDX-License-Identifier: MIT OR Apache-2.0).
+reference and the tests there compare the two. Licence: MIT OR Apache-2.0, at your option.
+
+SPDX-FileCopyrightText: 2026 EvoCASLab
+SPDX-License-Identifier: MIT OR Apache-2.0
 
 No IO and no clock: `today` (`YYYY-MM-DD`) is an argument. Everything refused raises `OmmaScoreError` (the
 "undecidable" of the specification, exit code 2 in a command).
