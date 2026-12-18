@@ -1,9 +1,13 @@
-# 0003: Publish under the product name, not `evocaslab-*`
+---
+id: 0003-product-crate-names
+status: accepted
+date: 2026-12-15
+reopen_when: a crate name on crates.io is taken by someone else before the first upload, or the repo moves to another organisation
+---
 
-Status: accepted (2026-12-15; the maintainer chose the names on 2026-12-13, R-2612131506-718c)
+# Publish under the product name, not `evocaslab-*`
 
-Review again when: a crate name on crates.io is taken by someone else before the first upload, or the repo moves to
-another organisation.
+Accepted on 2026-12-15; the maintainer chose the names on 2026-12-13 (R-2612131506-718c).
 
 ## Context
 
@@ -11,6 +15,13 @@ The public-repo standard asks for registry names `evocaslab-<name>`. OmmaScore i
 name, and its crates are used by that name: `ommascore` (the command line), `ommascore-core`, `ommascore-sarif` and
 `ommascore-import`. All four names were free on crates.io on 2026-12-13 (`ommascore-cli` was checked and is not
 used; the binary crate is `ommascore`).
+
+## Considered options
+
+| Option | Fits | Cost | Hard to undo |
+| --- | --- | --- | --- |
+| **Product names** (chosen) | users search for the standard by its name | a recorded exception to the naming rule | yes, a published name stays |
+| `evocaslab-<name>` | follows the naming rule | the crates are harder to find, or renamed later | yes |
 
 ## Decision
 
