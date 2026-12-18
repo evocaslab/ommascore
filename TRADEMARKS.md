@@ -7,6 +7,7 @@ this repository do not grant any right to use it as your own brand.
 
 - use the name in text to refer to the project truthfully: "uses ommascore", "compatible with ommascore", in articles,
   talks, docs and package descriptions;
+- show the unmodified logo or "uses OmmaScore" badge (`brand/badges/`) as a link to the project;
 - redistribute an unmodified release, or one changed only to package it for a distribution or package manager.
 
 **You may not, without written permission:**

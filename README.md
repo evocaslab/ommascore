@@ -275,7 +275,7 @@ New code goes into the crates above; add an adapter crate per outside system. Li
 
 Dual licensed under either the Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE)) or the MIT license
 ([LICENSE-MIT](LICENSE-MIT)), at your option. SPDX: `MIT OR Apache-2.0`. Documentation text is CC BY 4.0. The name is
-not licensed: [TRADEMARKS.md](TRADEMARKS.md).
+not licensed: [TRADEMARKS.md](TRADEMARKS.md). How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as
 defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.
