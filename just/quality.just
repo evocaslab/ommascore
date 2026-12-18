@@ -17,6 +17,11 @@ q-test *args:
     cargo test --doc --workspace --all-features --locked
     uv run pytest
 
+# The Vue binding (bindings/vue/): eslint with accessibility rules, vue-tsc, and vitest with axe on every golden report case
+[group('quality')]
+q-vue:
+    scripts/vue/check.sh
+
 # Regenerate schema/check-result-1.schema.json from the record type (the gate's test fails when it is stale)
 [group('quality')]
 q-schema:

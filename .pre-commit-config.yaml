@@ -159,6 +159,13 @@ repos:
         language: system
         files: ^(docs/(site|site-test)/|docs/package\.json$|golden/|crates/core/policies/)
         pass_filenames: false
+    -   id: vue-binding
+        # The Vue binding shows every golden report case and passes axe: eslint (a11y rules), vue-tsc, vitest.
+        name: vue binding
+        entry: bash scripts/vue/check.sh
+        language: system
+        files: ^(bindings/vue/|scripts/vue/|golden/report/|schema/verdict-report-1\.schema\.json$)
+        pass_filenames: false
     -   id: docs-site
         # The committed pages and Atlas diagrams of docs/site/ are what their sources give.
         name: docs site is current

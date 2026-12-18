@@ -1,7 +1,9 @@
 # Golden cases
 
 One JSON file per case. Every implementation of OmmaScore must give the same numbers: today the Rust crate and the
-Python binding (`bindings/python/ommascore.py`); Vue bindings are planned.
+Python binding (`bindings/python/ommascore.py`). The Vue component (`bindings/vue/`) only shows a finished report: its
+tests run it on every `report/*.json` case and check that the numbers, the verdict, every rule and every failed record
+appear on the page.
 
 ```json
 {

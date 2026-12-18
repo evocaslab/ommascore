@@ -1,0 +1,4 @@
+# Dependencies resolve with a 7-day cooldown (minutes), like `exclude-newer` in pyproject.toml.
+minimumReleaseAge: 10080
+# Installs run no package scripts.
+ignoreScripts: true

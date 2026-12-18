@@ -1,0 +1,39 @@
+{
+  "name": "@evocaslab/ommascore-vue",
+  "version": "0.0.0",
+  "description": "Vue component that shows a verdict-report/1 (OmmaScore): health, coverage and the accept or reject verdict",
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "private": true,
+  "packageManager": "pnpm@12.25.1",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "files": [
+    "src"
+  ],
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "scripts": {
+    "lint": "eslint --max-warnings 0 .",
+    "types": "vue-tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/test-utils": "^2.6.0",
+    "axe-core": "^4.14.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "eslint-plugin-vuejs-accessibility": "^2.6.3",
+    "jsdom": "^31.2.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.0",
+    "vue-eslint-parser": "^10.5.1",
+    "vue-tsc": "^3.4.1"
+  }
+}

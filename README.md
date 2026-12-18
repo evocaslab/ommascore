@@ -7,8 +7,8 @@ OmmaScore is a checking score: an open standard for quality assurance.
 This repository is the standard as a Rust library: the `check-result/1` record and its JSON Schema, health 0-100 with
 coverage and the critical-cap rule, and accept/reject verdicts from named, versioned policies (`strict@1`,
 `standard@1`). Pure code, no IO, no clock (`today` is an argument). The golden cases in `golden/` are the contract
-every implementation must reproduce: the Rust crate and the [Python binding](#use-from-python) today, Vue bindings
-are planned.
+every implementation must reproduce: the Rust crate and the [Python binding](#use-from-python) today; the
+[Vue component](#show-a-report-in-vue) shows a finished report.
 
 Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`, a small CLI) and
 [`crates/sarif`](crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records) and
@@ -167,6 +167,13 @@ Read records with `parse_records(text)`, get a `Verdict` with `verdict(records, 
 the command prints) and read a policy file with `Policy.parse(path.read_bytes().decode())`. Everything it cannot
 decide raises `OmmaScoreError`. It refuses a few inputs that the Rust types also read; its docstring lists them.
 
+## Show a report in Vue
+
+[`bindings/vue/`](bindings/vue/README.md) is a Vue 3 component, `VerdictReport`, with typed props over
+`verdict-report/1`: the verdict, health, coverage, the rules and the records behind each failed rule, in words and
+colour (WCAG 2.2 AA). It shows a report that `ommascore verdict --json` already made; it judges nothing. Its tests run
+it on every case of `golden/report/` with axe; `just q-vue` runs them. Publishing the package is the maintainer's step.
+
 ## In CI
 
 The [action](action.yml) downloads the release binary (Linux x64 and arm64, macOS arm64, Windows x64), checks its
@@ -259,6 +266,7 @@ Generated from `needs.yaml` (`needs render`).
 | `prek` (tool) | develop | required | runs the gate hooks (.pre-commit-config.yaml) |
 | `gh` (tool) | develop, release | required | pull requests, issues and the template clones |
 | `node` (tool) | develop, ci | required | the docs page tests and the markdownlint hook run on Node |
+| `pnpm` (tool) | develop, test, ci | optional | installs the locked dependencies of the Vue binding (bindings/vue/) |
 | `chromium` (tool) | develop, test, ci | required | the accessibility check of the docs site runs in Google Chrome or Chromium (CHROME_BIN names another) |
 | `evocaslab-atlas` (tool) | develop | optional | renders the diagrams of the docs site (just docs-site-diagrams) |
 | `tmux` (tool) | develop | optional | hosts the Claude Code sessions (just cc-1) |
