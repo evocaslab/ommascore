@@ -208,7 +208,7 @@ A project that uses the record format, the severity bands or the verdict rules m
 ![uses OmmaScore](brand/badges/uses-ommascore.svg)
 
 ```markdown
-[![uses OmmaScore](https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg)](https://github.com/evocaslab/ommascore)
+[![uses OmmaScore](https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg)](https://docs.evocaslab.com/ommascore/)
 ```
 
 ## Upgrading
