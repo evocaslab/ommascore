@@ -7,6 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 readme = "README.md"
+documentation = "https://docs.rs/ommascore"
 keywords = ["quality", "score", "verdict", "policy", "cli"]
 categories = ["command-line-utilities", "development-tools"]
 # The tests read the user stories of the whole repository.

@@ -58,7 +58,7 @@ record format, the severity bands or the verdict rules. It says "uses", not "sco
 endorsement (see [TRADEMARKS.md](../TRADEMARKS.md)).
 
 ```markdown
-[![uses OmmaScore](https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg)](https://github.com/evocaslab/ommascore)
+[![uses OmmaScore](https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg)](https://docs.evocaslab.com/ommascore/)
 ```
 
 ## Logo
