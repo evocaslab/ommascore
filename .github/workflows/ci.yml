@@ -45,6 +45,14 @@ jobs:
       - uses: taiki-e/install-action@9f78f439ff4ba5688fff80825994fe9316579347 # v2.90.17
         with:
           tool: cargo-nextest@0.9.152,cargo-deny@0.22.3
+      # The Vue binding (bindings/vue/) is checked by the gate's `vue` stage.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          # pnpm version from `packageManager`.
+          package_json_file: bindings/vue/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
       - run: uv sync --all-packages --all-groups --locked
       - run: uv run just q-check
       # Fixers must not change anything in CI: a diff means someone skipped the hooks.

@@ -2,9 +2,10 @@
 
 Not yet reviewed.
 
-`ommascore` is a library: other tools (scanners, later Vue bindings) pass it `check-result/1` records and get
+`ommascore` is a library: other tools (scanners) pass it `check-result/1` records and get
 a health number and an accept/reject verdict back. It has no IO, no clock and no state. A Python checker vendors
-`bindings/python/ommascore.py`, the same rules in one file.
+`bindings/python/ommascore.py`, the same rules in one file. A Vue app shows a report with `bindings/vue/`, which
+computes nothing.
 
 ## Context
 
@@ -21,10 +22,11 @@ flowchart LR
     sarif -->|"builds records with [Rust crate]"| core
     output["Tool output [file]"] -->|"is read by [file or stdin]"| import["ommascore-import [binary]"]
     import -->|"builds records with [Rust crate]"| core
+    app["Vue app [service]"] -->|"shows a report with [package]"| vue["ommascore-vue [library]"]
     classDef person fill:#F2E6ED,stroke:#A8558A,stroke-width:2px,color:#1B1F24
     classDef service fill:#D9EAF3,stroke:#0072B2,stroke-width:2px,color:#1B1F24
     class user person
-    class scanner,core,cli,sarif,log,import,output,page,checker,binding service
+    class scanner,core,cli,sarif,log,import,output,page,checker,binding,app,vue service
 ```
 
 ## Containers
@@ -37,6 +39,7 @@ flowchart LR
 | `crates/import` (`ommascore-import`) | the converter for JUnit XML, clippy, semgrep and cargo-deny output: text in, `check-result/1` JSON lines out; does not judge |
 | `crates/core/policies/*.toml` | the built-in policies, compiled into the core crate |
 | `bindings/python/ommascore.py` | the standard in pure Python (standard library only), one file to vendor; embeds the built-in policies byte for byte |
+| `bindings/vue/` | the Vue 3 package: `OmmaVerdict` shows one `verdict-report/1`; types only mirror the schema, no verdict logic |
 | `action.yml`, `scripts/action/` | the GitHub Action: downloads the attested release binaries (built by `release.yml`) and judges a records file |
 | `golden/`, `schema/` | the contract: golden cases and the committed JSON Schema |
 | `docs/site/` | the docs site (published to GitHub Pages): committed static pages written by `scripts/docs/site.py` from `docs/site-src/`, the README, `docs/method.md` and `docs/spec.md`; "Try it" has its own JavaScript verdict (`ommascore.js`), held to the golden cases by `docs/site-test/`; `scripts/docs/a11y/` runs axe on every page |

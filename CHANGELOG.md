@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- A Vue 3 package in `bindings/vue/`: `OmmaVerdict` shows one `verdict-report/1` (not published to a registry yet).
+
 ### Fixed
 
 - The Rust reader refuses an enum written as an object (`"outcome": {"pass": null}`, also `part.kind`,
