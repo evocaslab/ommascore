@@ -19,7 +19,11 @@ needs:
      why: "pull requests, issues and the template clones", check: command,
      fix: "install GitHub CLI, then: gh auth login && gh auth setup-git"}
   - {kind: tool, name: node, contexts: [develop, ci], level: required,
-     why: "the docs page tests and the markdownlint hook run on Node", check: command, fix: install Node (fnm)}
+     why: "the docs page tests, the Vue binding and the markdownlint hook run on Node", check: command,
+     fix: install Node (fnm)}
+  - {kind: tool, name: pnpm, pinned_by: "bindings/vue/package.json#packageManager", contexts: [develop, test, ci],
+     level: required, why: "installs and checks the Vue binding (the gate's vue stage)", check: command,
+     fix: "corepack enable (or: https://pnpm.io/installation)"}
   - {kind: tool, name: chromium, contexts: [develop, test, ci], level: required,
      why: "the accessibility check of the docs site runs in Google Chrome or Chromium (CHROME_BIN names another)",
      check: none, fix: install Google Chrome or Chromium}

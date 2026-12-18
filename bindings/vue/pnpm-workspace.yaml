@@ -1,0 +1,9 @@
+# pnpm settings (shared practice supply-chain-security.md): a 7-day cooldown on new releases, no lifecycle scripts of
+# dependencies unless listed in onlyBuiltDependencies.
+minimumReleaseAge: 10080
+# Security floors for dev-only transitive dependencies (js-beautify via @vue/test-utils, typescript-eslint):
+# GHSA-3g3m-2fjr-6pw4 (glob), GHSA-g3hv-75wg-m249 and GHSA-3924-r96c-gp9w (minimatch). Drop a line once every parent
+# depends on a fixed range itself.
+overrides:
+  "glob@<14.0.2": ^14.0.6
+  "minimatch@<11.0.10": ^11.0.10

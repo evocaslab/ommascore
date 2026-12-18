@@ -16,5 +16,6 @@ extra_stages() {
     stage rust-test "${heavy}" bash -c 'cargo nextest run --workspace --all-features --locked && cargo test --doc --workspace --all-features --locked'
     stage rust-deny "${heavy}" cargo deny check
     stage docs-a11y bash scripts/docs/site-a11y.sh # needs Node and Chrome or Chromium
+    stage vue bash -c 'cd bindings/vue && pnpm install --frozen-lockfile && pnpm run check' # needs Node and pnpm
   fi
 }

@@ -7,8 +7,8 @@ OmmaScore is a checking score: an open standard for quality assurance.
 This repository is the standard as a Rust library: the `check-result/1` record and its JSON Schema, health 0-100 with
 coverage and the critical-cap rule, and accept/reject verdicts from named, versioned policies (`strict@1`,
 `standard@1`). Pure code, no IO, no clock (`today` is an argument). The golden cases in `golden/` are the contract
-every implementation must reproduce: the Rust crate and the [Python binding](#use-from-python) today, Vue bindings
-are planned.
+every implementation must reproduce: the Rust crate and the [Python binding](#use-from-python). The
+[Vue binding](#show-a-report-in-vue) shows a report; it computes nothing.
 
 Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`, a small CLI) and
 [`crates/sarif`](crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records) and
@@ -167,6 +167,15 @@ Read records with `parse_records(text)`, get a `Verdict` with `verdict(records, 
 the command prints) and read a policy file with `Policy.parse(path.read_bytes().decode())`. Everything it cannot
 decide raises `OmmaScoreError`. It refuses a few inputs that the Rust types also read; its docstring lists them.
 
+## Show a report in Vue
+
+[`bindings/vue/`](bindings/vue/README.md) is a Vue 3 component, `OmmaVerdict`, that shows the verdict, health,
+coverage and rules of one `verdict-report/1` (WCAG 2.2 AA). It is not published to a registry yet.
+
+```vue
+<OmmaVerdict :report="report" />
+```
+
 ## In CI
 
 The [action](action.yml) downloads the release binary (Linux x64 and arm64, macOS arm64, Windows x64), checks its
@@ -221,7 +230,7 @@ A project that uses the record format, the severity bands or the verdict rules m
 ```bash
 just q-fast      # edit loop: fmt, clippy, ruff, ty on changed files
 just q-schema    # rewrite the files in schema/ after a record or report change
-just q-check     # full gate: fmt, clippy -D warnings, doc, nextest + doc tests, cargo-deny, script checks
+just q-check     # full gate: fmt, clippy -D warnings, doc, nextest + doc tests, cargo-deny, script checks, Vue
 just q-clippy    # clippy only; q-test runs the tests, q-deny the supply-chain check (network)
 just docs-site   # rewrite the docs site after a change to its sources, this README or the specification
 just docs-site-diagrams  # redraw its diagram after a change in docs/architecture/score/ (needs evocaslab-atlas)
@@ -258,7 +267,8 @@ Generated from `needs.yaml` (`needs render`).
 | `just` (tool) | develop, test, ci, release | required | every command is a recipe |
 | `prek` (tool) | develop | required | runs the gate hooks (.pre-commit-config.yaml) |
 | `gh` (tool) | develop, release | required | pull requests, issues and the template clones |
-| `node` (tool) | develop, ci | required | the docs page tests and the markdownlint hook run on Node |
+| `node` (tool) | develop, ci | required | the docs page tests, the Vue binding and the markdownlint hook run on Node |
+| `pnpm` (tool) | develop, test, ci | required | installs and checks the Vue binding (the gate's vue stage) |
 | `chromium` (tool) | develop, test, ci | required | the accessibility check of the docs site runs in Google Chrome or Chromium (CHROME_BIN names another) |
 | `evocaslab-atlas` (tool) | develop | optional | renders the diagrams of the docs site (just docs-site-diagrams) |
 | `tmux` (tool) | develop | optional | hosts the Claude Code sessions (just cc-1) |
