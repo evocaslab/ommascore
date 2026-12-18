@@ -1,7 +1,7 @@
 # This repo's development flow (shared practice dev-flow.md, "dev-flow.toml").
 
 kind = "library" # `ommascore-core`, consumed by git tag; `crates/app` is a small CLI over it
-tool = "0.3.3" # the checker (`tierline check`), the same pin as the `dev-flow` hook
+tool = "0.4.0" # the checker (`tierline check`), the same pin as the `dev-flow` hook
 
 # `repos-prepare` also compiles the workspace, so the first commit in a new worktree starts with a built `target/`.
 prepare = ["cargo check --workspace --all-targets --all-features --locked"]
