@@ -4,12 +4,13 @@
   <head>
     <meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; frame-src 'self'; base-uri 'none'; form-action 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="The steps from check results to health, coverage and an accept or reject verdict.">
     <link rel="canonical" href="https://docs.evocaslab.com/ommascore/method.html">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="diagrams.css">
     <script type="module" src="copy.js"></script>
     <title>OmmaScore: how a verdict is made</title>
   </head>
@@ -39,7 +40,7 @@
     </nav>
     <main id="main" tabindex="-1">
 <h1>How a verdict is made</h1>
-<figure class="diagram"><picture><source media="(min-width: 100rem)" srcset="diagrams/score.svg"><img src="diagrams/score-tall.svg" alt="How a verdict is made: the records are read; a set that cannot be judged is undecidable. Active suppressions are set aside, health and coverage are computed, and the rules of a named policy answer accept or reject."></picture><figcaption>From records to a verdict, generated from the Atlas model in docs/architecture/score/. <a href="diagrams/score.svg">Open the interactive diagram</a> (point at a box to light its neighbours, or play the path).</figcaption></figure>
+<figure class="diagram"><iframe class="score" src="diagrams/score.svg" title="How a verdict is made: the records are read; a set that cannot be judged is undecidable. Active suppressions are set aside, health and coverage are computed, and the rules of a named policy answer accept or reject." sandbox="allow-scripts"></iframe><iframe class="score-tall" src="diagrams/score-tall.svg" title="How a verdict is made: the records are read; a set that cannot be judged is undecidable. Active suppressions are set aside, health and coverage are computed, and the rules of a named policy answer accept or reject." sandbox="allow-scripts"></iframe><figcaption>From records to a verdict, generated from the Atlas model in docs/architecture/score/. Point at or focus a box to light its neighbours, or play the path; <a href="diagrams/score-tall.svg">open the diagram by itself</a>.</figcaption></figure>
 <p>Tools write one record per check. From those records, a policy and a day, anyone gets the same numbers and the same
 answer. This page is the short way through; the <a href="spec.html">specification</a> holds every rule.</p>
 <h2 id="the-steps"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-list"/></svg>The steps</h2>

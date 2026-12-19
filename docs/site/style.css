@@ -188,19 +188,30 @@ label .icon {
   background: var(--card);
 }
 
-.diagram img {
+/* The frames' shapes are in diagrams.css. */
+.diagram iframe {
   display: block;
-  width: auto;
-  max-width: 100%;
-  height: auto;
+  width: 100%;
   margin-inline: auto;
+  border: 0;
+  /* The drawing adds its controls below itself, so it sits a little narrower than its frame. With the page's
+     `light dark` scheme the browser would fill those sides white in the dark theme; `normal` leaves them clear. */
+  color-scheme: normal;
+}
+
+.diagram iframe:not([class$="-tall"]) {
+  display: none;
 }
 
 /* On a large screen the wide diagram grows with the column, so its labels stay readable. */
 @media (min-width: 100rem) {
-  .diagram img {
-    width: 100%;
+  .diagram iframe:not([class$="-tall"]) {
+    display: block;
     max-width: 90rem;
+  }
+
+  .diagram iframe[class$="-tall"] {
+    display: none;
   }
 }
 

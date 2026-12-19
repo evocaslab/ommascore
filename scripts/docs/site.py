@@ -42,7 +42,8 @@ LOCK: Final = SOURCES / "diagrams.lock.json"
 REPOSITORY: Final = "https://github.com/evocaslab/ommascore"
 PUBLISHED: Final = "https://docs.evocaslab.com/ommascore/"
 CSP: Final = (
-    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+    "frame-src 'self'; base-uri 'none'; form-action 'none'"
 )
 
 # 24 by 24 line drawings, drawn for this site. Every one is decoration: the words beside it say the same.
@@ -210,14 +211,20 @@ def link(target: str, source: str) -> str:
     return f"{REPOSITORY}/{kind}/main/{resolved}{mark}{anchor}"
 
 
-def figure(diagram: Diagram) -> str:
-    # The wide drawing has readable text only on a wide screen; anything narrower gets the tall one.
+def frame(diagram: Diagram, suffix: str) -> str:
+    """One drawing as its own document: its script lights and plays; without scripts it is the still picture."""
     return (
-        f'<figure class="diagram"><picture>'
-        f'<source media="(min-width: 100rem)" srcset="diagrams/{diagram.name}.svg">'
-        f'<img src="diagrams/{diagram.name}-tall.svg" alt="{diagram.alt}"></picture>'
-        f'<figcaption>{diagram.caption} <a href="diagrams/{diagram.name}.svg">Open the interactive diagram</a> '
-        "(point at a box to light its neighbours, or play the path).</figcaption></figure>\n"
+        f'<iframe class="{diagram.name}{suffix}" src="diagrams/{diagram.name}{suffix}.svg" '
+        f'title="{diagram.alt}" sandbox="allow-scripts"></iframe>'
+    )
+
+
+def figure(diagram: Diagram) -> str:
+    # The wide drawing has readable text only on a wide screen; anything narrower gets the tall one (style.css).
+    return (
+        f'<figure class="diagram">{frame(diagram, "")}{frame(diagram, "-tall")}'
+        f"<figcaption>{diagram.caption} Point at or focus a box to light its neighbours, or play the path; "
+        f'<a href="diagrams/{diagram.name}-tall.svg">open the diagram by itself</a>.</figcaption></figure>\n'
     )
 
 
@@ -375,6 +382,7 @@ def render(page: Page) -> str:
     <link rel="canonical" href="{canonical}">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="diagrams.css">
     <script type="module" src="copy.js"></script>
     <title>{page.title}</title>{script}
   </head>
@@ -410,10 +418,27 @@ def tidy(text: str) -> str:
     return "\n".join(line.rstrip() for line in text.rstrip().splitlines()) + "\n"
 
 
+def sizes() -> str:
+    """Each frame's shape, from its drawing: a frame does not take it from the SVG, and the CSP allows no `style`."""
+    rules = ["/* Written by scripts/docs/site.py build. */"]
+    for diagram in diagrams_of_pages():
+        for suffix in ("", "-tall"):
+            drawing = (SITE / f"diagrams/{diagram.name}{suffix}.svg").read_text(encoding="utf-8")
+            box = re.search(r'viewBox="0 0 (\d+) (\d+)"', drawing)
+            if box is None:
+                message = f"{diagram.name}{suffix}.svg has no viewBox"
+                raise typer.BadParameter(message)
+            rules.append(f".diagram iframe.{diagram.name}{suffix} {{\n  aspect-ratio: {box[1]} / {box[2]};\n}}")
+            if suffix:
+                rules.append(f".diagram iframe.{diagram.name}{suffix} {{\n  max-width: {box[1]}px;\n}}")
+    return "\n".join(rules) + "\n"
+
+
 def outputs() -> dict[Path, str]:
     files = {SITE / page.file: tidy(render(page)) for page in PAGES}
     for name, mark in (("favicon.svg", "logo-mark.svg"), ("logo.svg", "logo-mark-animated.svg")):
         files[SITE / name] = tidy((ROOT / "brand" / mark).read_text(encoding="utf-8"))
+    files[SITE / "diagrams.css"] = sizes()
     return files
 
 
@@ -478,9 +503,8 @@ def diagrams(
         for suffix in ("", "-tall"):
             target = SITE / f"diagrams/{diagram.name}{suffix}.svg"
             command = [binary, "render", f"{diagram.view}{suffix}", str(ROOT / diagram.model), "--format", "svg"]
-            # Opened by itself the wide picture lights and plays; inside `<img>` its script never runs.
-            command += [] if suffix else ["--interactive"]
-            _ = subprocess.run([*command, "-o", str(target)], check=True)  # noqa: S603 (a resolved path, no shell)
+            # Both light and play inside the page's frames.
+            _ = subprocess.run([*command, "--interactive", "-o", str(target)], check=True)  # noqa: S603 (a resolved path, no shell)
             _ = target.write_text(tidy(target.read_text(encoding="utf-8")), encoding="utf-8")
     _ = LOCK.write_text(json.dumps(lock(), indent=2, sort_keys=True) + "\n", encoding="utf-8")
 

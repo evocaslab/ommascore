@@ -7,6 +7,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The diagram on the docs site's method page is interactive in the page: point at or focus a box to light its
+  neighbours, or play the path. Its frames need `frame-src 'self'`, added to the site's content security policy.
 - A Vue 3 package in `bindings/vue/`: `OmmaVerdict` shows one `verdict-report/1` (not published to a registry yet).
 
 ### Fixed

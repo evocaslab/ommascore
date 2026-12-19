@@ -1,0 +1,10 @@
+/* Written by scripts/docs/site.py build. */
+.diagram iframe.score {
+  aspect-ratio: 1573 / 280;
+}
+.diagram iframe.score-tall {
+  aspect-ratio: 446 / 1038;
+}
+.diagram iframe.score-tall {
+  max-width: 446px;
+}
