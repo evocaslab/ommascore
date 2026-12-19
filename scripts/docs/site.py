@@ -381,6 +381,7 @@ def render(page: Page) -> str:
     <meta name="description" content="{page.description}">
     <link rel="canonical" href="{canonical}">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="layout.css">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="diagrams.css">
     <script type="module" src="copy.js"></script>
