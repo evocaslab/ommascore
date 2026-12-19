@@ -11,6 +11,7 @@ edition = "2024"
 rust-version = "1.100"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/evocaslab/ommascore"
+documentation = "https://docs.evocaslab.com/ommascore/"
 
 [workspace.dependencies]
 # `cargo publish` needs the version too; cargo refuses a build where it does not match the path crate.

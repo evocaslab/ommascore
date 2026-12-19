@@ -6,6 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+documentation.workspace = true
 readme = "README.md"
 keywords = ["sarif", "quality", "linter", "security", "ommascore"]
 categories = ["command-line-utilities", "development-tools"]

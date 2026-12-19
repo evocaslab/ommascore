@@ -1,0 +1,18 @@
+# Registry names kept on purpose, read by `public-ready` (check `package-names`).
+# Decision: docs/decisions/0003-product-crate-names.md
+
+[[allowed]]
+name = "ommascore"
+reason = "product name of the open standard and its command line (decision 0003)"
+
+[[allowed]]
+name = "ommascore-core"
+reason = "product name, library crate (decision 0003)"
+
+[[allowed]]
+name = "ommascore-sarif"
+reason = "product name, SARIF importer (decision 0003)"
+
+[[allowed]]
+name = "ommascore-import"
+reason = "product name, JUnit/clippy/semgrep/cargo-deny importer (decision 0003)"
