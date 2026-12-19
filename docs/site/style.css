@@ -39,10 +39,15 @@
   box-sizing: border-box;
 }
 
+/* Above 1440 px the whole page grows with the screen: 18 px at 1920, 22 px at 2560, at most 24 px. */
+html {
+  font-size: clamp(100%, 100% + (100vw - 90rem) * 0.005, 150%);
+}
+
 body {
   margin: 0 auto;
-  /* Grows with the screen up to 100rem; a phone keeps one full-width column. */
-  max-width: clamp(92rem, 80vw + 10rem, 100rem);
+  /* Grows with the screen up to 120rem; a phone keeps one full-width column. */
+  max-width: clamp(92rem, 80vw + 10rem, 120rem);
   padding: 1.5rem 1rem 4rem;
   background: var(--bg);
   color: var(--text);
@@ -189,6 +194,14 @@ label .icon {
   max-width: 100%;
   height: auto;
   margin-inline: auto;
+}
+
+/* On a large screen the wide diagram grows with the column, so its labels stay readable. */
+@media (min-width: 100rem) {
+  .diagram img {
+    width: 100%;
+    max-width: 90rem;
+  }
 }
 
 figcaption {
@@ -415,7 +428,7 @@ main li,
 main h1,
 main h2,
 main h3 {
-  max-width: 80ch;
+  max-width: 70ch;
 }
 
 @media (min-width: 64rem) {
