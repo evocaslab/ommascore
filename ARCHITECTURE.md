@@ -42,7 +42,7 @@ flowchart LR
 | `bindings/vue/` | the Vue 3 package: `OmmaVerdict` shows one `verdict-report/1`; types only mirror the schema, no verdict logic |
 | `action.yml`, `scripts/action/` | the GitHub Action: downloads the attested release binaries (built by `release.yml`) and judges a records file |
 | `golden/`, `schema/` | the contract: golden cases and the committed JSON Schema |
-| `docs/site/` | the docs site (published to GitHub Pages): committed static pages written by `scripts/docs/site.py` from `docs/site-src/`, the README, `docs/method.md` and `docs/spec.md`; "Try it" has its own JavaScript verdict (`ommascore.js`), held to the golden cases by `docs/site-test/`; `scripts/docs/a11y/` runs axe on every page |
+| `docs/site/` | the docs site (published to GitHub Pages): committed static pages written by `scripts/docs/site.py` from `docs/site-src/`, the README, `docs/method.md` and `docs/spec.md`; "Try it" has its own JavaScript verdict (`ommascore.js`), held to the golden cases by `docs/site-test/`; `scripts/docs/a11y/` runs axe on every page; a diagram is its SVG in a sandboxed (`allow-scripts`) frame, shaped by the generated `diagrams.css` |
 
 ## Codemap
 
