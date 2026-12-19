@@ -21,8 +21,29 @@ specification. The `Pages` workflow publishes it on a merge to `main`. To open i
 
 ## Quick start
 
+A record says how one check of one subject went. A passing one:
+
 ```bash
-echo '{"subject":"r","check":"c","outcome":"fail","weight":80,"confidence":100}' | cargo run -q -p ommascore -- verdict
+echo '{"subject":"r","check":"tests","outcome":"pass","weight":80,"confidence":100}' | cargo run -q -p ommascore -- verdict
+```
+
+```text
+verdict: accept (policy strict@1; health 100; coverage 100 %)
+```
+
+The same check failing (exit code 1):
+
+```bash
+echo '{"subject":"r","check":"tests","outcome":"fail","weight":80,"confidence":100}' | cargo run -q -p ommascore -- verdict
+```
+
+```text
+verdict: reject (policy strict@1; failed: no_fail_at - 1 active fail at weight >= 40 and confidence >= 0 [check tests]; min_health - health 0 >= 90; health 0; coverage 100 %)
+```
+
+`explain` in place of `verdict` also says what would change the answer. Other commands:
+
+```bash
 cargo run -q -p ommascore -- schema     # JSON Schema of one record
 cargo run -q -p ommascore -- schema verdict  # JSON Schema of the report `verdict --json` prints (or: schema diff)
 cargo run -q -p ommascore -- --version  # ommascore X.Y.Z (commit[-dirty])
