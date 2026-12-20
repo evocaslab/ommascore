@@ -1,9 +1,9 @@
 /* Written by scripts/docs/site.py build. */
 .diagram iframe.score {
-  aspect-ratio: 1573 / 280;
+  aspect-ratio: 1573 / 352;
 }
 .diagram iframe.score-tall {
-  aspect-ratio: 446 / 1038;
+  aspect-ratio: 446 / 1098;
 }
 .diagram iframe.score-tall {
   max-width: 446px;
