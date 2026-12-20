@@ -246,8 +246,10 @@ repos:
     -   id: docs-layout
         # docs/site/layout.css is a pinned copy of evocaslab/ui's src/static/layout.css: change it there, copy again,
         # then `shasum -a 256 docs/site/layout.css > docs/site/layout.css.sha256`.
-        name: docs site layout.css unchanged
-        entry: shasum -a 256 --check --quiet docs/site/layout.css.sha256
+        # ui.css, ui.js and code.css are byte copies of src/static/ at commit 79cec736e87ea8a941dc73430ccac39fecbce4b9
+        # (their digests are its src/static/manifest.json); ui.sha256 holds them.
+        name: docs site files of evocaslab/ui unchanged
+        entry: shasum -a 256 --check --quiet docs/site/layout.css.sha256 docs/site/ui.sha256
         language: system
         pass_filenames: false
         always_run: true

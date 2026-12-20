@@ -242,16 +242,28 @@ LANGUAGES: Final = {
 
 
 def code_block(code: str, language: str, attributes: str = "") -> str:
-    """A code block: a bar with the language and a copy button (shown by copy.js), then the coloured text."""
+    """The shared code block of evocaslab/ui (code.css): language, `<ui-copy>`, coloured text; `numbered` ids it."""
     label, lexer = LANGUAGES.get(language, ("Text", "text"))
     body_ = code.rstrip("\n")
     formatter: HtmlFormatter[str] = HtmlFormatter(nowrap=True)
     coloured = highlight(body_, find_lexer_class_by_name(lexer)(), formatter).rstrip("\n")
     return (
         f'<div class="code"><div class="code-bar"><span>{label}</span>'
-        f'<button type="button" class="copy" aria-label="Copy the {label} code" hidden>Copy</button></div>'
-        f'<pre tabindex="0"{attributes}><code>{coloured}</code></pre></div>\n'
+        f'<ui-copy data-target="#{CODE_ID}"><button type="button" aria-label="Copy the {label} code">'
+        '<span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span>'
+        '<span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div>'
+        f'<pre tabindex="0"{attributes}><code id="{CODE_ID}">{coloured}</code></pre></div>\n'
     )
+
+
+# Stands for a block's id until the page is whole; Markdown input cannot hold this character.
+CODE_ID: Final = "\0"
+
+
+def numbered(html: str) -> str:
+    """Give each block of a page its id: the copy element's target and the code it names."""
+    first, *rest = html.split(CODE_ID)
+    return first + "".join(f"code-{position // 2 + 1}{part}" for position, part in enumerate(rest))
 
 
 def fence(
@@ -368,7 +380,7 @@ def menu(current: Page) -> str:
 
 def render(page: Page) -> str:
     script = f'\n    <script type="module" src="{page.script}"></script>' if page.script else ""
-    content = body(page).rstrip()
+    content = numbered(body(page)).rstrip()
     canonical = PUBLISHED if page.file == "index.html" else f"{PUBLISHED}{page.file}"
     return f"""<!doctype html>
 <!-- Written by scripts/docs/site.py from {page.source}; change that file and run `just docs-site`. -->
@@ -382,9 +394,11 @@ def render(page: Page) -> str:
     <link rel="canonical" href="{canonical}">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="layout.css">
+    <link rel="stylesheet" href="ui.css">
+    <link rel="stylesheet" href="code.css">
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="diagrams.css">
-    <script type="module" src="copy.js"></script>
+    <script defer src="ui.js"></script>
     <title>{page.title}</title>{script}
   </head>
   <body>
@@ -404,7 +418,6 @@ def render(page: Page) -> str:
 {content}
     </main>
     </div>
-    <p id="copied" class="visually-hidden" role="status"></p>
     <footer>
       <p>MIT or Apache-2.0; text CC BY 4.0. <a href="{REPOSITORY}/blob/main/CHANGELOG.md">Changelog</a>
         <a href="{REPOSITORY}/blob/main/SECURITY.md">Security policy</a></p>

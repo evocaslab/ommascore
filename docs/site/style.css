@@ -11,12 +11,6 @@
   --accent: #0a6b4a;
   --bad: #a3231c;
   --code: #eef3f1;
-  --code-bar: #e0e9e5;
-  --hl-key: #0b5394;
-  --hl-string: #7a3e00;
-  --hl-number: #7b2d8e;
-  --hl-word: #8a1c4c;
-  --hl-comment: #4b5d55;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -29,12 +23,6 @@
     --accent: #4fd1a5;
     --bad: #ff9a92;
     --code: #05100c;
-    --code-bar: #1d2d27;
-    --hl-key: #8cc7ff;
-    --hl-string: #f0c179;
-    --hl-number: #d9a6f0;
-    --hl-word: #ff9ec0;
-    --hl-comment: #93a89e;
   }
 }
 
@@ -321,91 +309,6 @@ pre {
   background: var(--code);
   border: 1px solid var(--line);
   border-radius: 0.5rem;
-}
-
-.code {
-  margin-block: 1rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-  overflow: hidden;
-  background: var(--code);
-}
-
-.code pre {
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-}
-
-/* Inside the clipped box the ring would be cut off. */
-.code pre:focus-visible {
-  outline-offset: -3px;
-}
-
-.code-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  min-height: 2.5rem;
-  padding: 0.25rem 0.5rem 0.25rem 1rem;
-  background: var(--code-bar);
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 700;
-}
-
-.copy {
-  font-size: 0.8rem;
-  padding-block: 0.15rem;
-}
-
-.copy[hidden] {
-  display: none;
-}
-
-.nt,
-.na,
-.nb,
-.nv {
-  color: var(--hl-key);
-}
-
-.s,
-.s1,
-.s2,
-.sb,
-.sh,
-.sx,
-.se,
-.si,
-.sd {
-  color: var(--hl-string);
-}
-
-.m,
-.mi,
-.mf,
-.kc {
-  color: var(--hl-number);
-}
-
-.k,
-.kd,
-.kn,
-.kt,
-.kr {
-  color: var(--hl-word);
-  font-weight: 700;
-}
-
-.c,
-.c1,
-.cm,
-.ch {
-  color: var(--hl-comment);
-  font-style: italic;
 }
 
 .visually-hidden {
