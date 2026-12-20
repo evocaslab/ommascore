@@ -191,7 +191,7 @@ label .icon {
   width: 100%;
   margin-inline: auto;
   border: 0;
-  /* The drawing adds its controls below itself, so it sits a little narrower than its frame. With the page's
+  /* The frame may be a little wider or taller than the drawing with its controls. With the page's
      `light dark` scheme the browser would fill those sides white in the dark theme; `normal` leaves them clear. */
   color-scheme: normal;
 }
@@ -200,8 +200,9 @@ label .icon {
   display: none;
 }
 
-/* On a large screen the wide diagram grows with the column, so its labels stay readable. */
-@media (min-width: 100rem) {
+/* On a large screen the wide diagram grows with the column. Below this width its labels would be under
+   about 11 px, so the tall one stays. */
+@media (min-width: 112rem) {
   .diagram iframe:not([class$="-tall"]) {
     display: block;
     max-width: 90rem;

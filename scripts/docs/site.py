@@ -419,6 +419,11 @@ def tidy(text: str) -> str:
     return "\n".join(line.rstrip() for line in text.rstrip().splitlines()) + "\n"
 
 
+# The height the drawing's script adds under it for its controls, in the drawing's units, measured in a browser
+# (wide, and tall at a phone's width). A frame without this room shrinks the whole drawing to fit, labels and all.
+CONTROLS: Final = {"": 72, "-tall": 60}
+
+
 def sizes() -> str:
     """Each frame's shape, from its drawing: a frame does not take it from the SVG, and the CSP allows no `style`."""
     rules = ["/* Written by scripts/docs/site.py build. */"]
@@ -429,7 +434,8 @@ def sizes() -> str:
             if box is None:
                 message = f"{diagram.name}{suffix}.svg has no viewBox"
                 raise typer.BadParameter(message)
-            rules.append(f".diagram iframe.{diagram.name}{suffix} {{\n  aspect-ratio: {box[1]} / {box[2]};\n}}")
+            height = int(box[2]) + CONTROLS[suffix]
+            rules.append(f".diagram iframe.{diagram.name}{suffix} {{\n  aspect-ratio: {box[1]} / {height};\n}}")
             if suffix:
                 rules.append(f".diagram iframe.{diagram.name}{suffix} {{\n  max-width: {box[1]}px;\n}}")
     return "\n".join(rules) + "\n"
