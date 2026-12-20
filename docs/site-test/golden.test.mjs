@@ -75,7 +75,7 @@ test("every example on the page can be judged", () => {
 
 test("the numbers written in the page's text are true", () => {
   const html = read("docs/site/index.html");
-  const coloured = /<pre tabindex="0" id="example"><code>([\s\S]*?)<\/code><\/pre>/.exec(html)[1];
+  const coloured = /<pre tabindex="0" id="example"><code[^>]*>([\s\S]*?)<\/code><\/pre>/.exec(html)[1];
   // The block is highlighted: drop the spans and read the entities back, `&amp;` last.
   const block = coloured
     .replace(/<[^>]+>/g, "")

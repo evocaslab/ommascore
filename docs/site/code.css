@@ -1,0 +1,110 @@
+/* Code blocks of the EvoCASLab docs sites (docs/static-layer.md#codecss): surface, border, language label and Pygments
+   token colours, light and dark. Follows the OS, or <html data-theme="light|dark">. The copy button is <ui-copy>
+   (ui.js and ui.css). A site changes a colour by setting a --code-* variable on .code. */
+.code {
+  --code-bg: #eef3f1;
+  --code-bar-bg: #e0e9e5;
+  --code-ink: #14211c;
+  --code-line: #c3d2cb;
+  --code-label: #3f5149;
+  --code-key: #0b5394;
+  --code-string: #7a3e00;
+  --code-number: #7b2d8e;
+  --code-word: #8a1c4c;
+  --code-comment: #4b5d55;
+  margin-block: 1rem;
+  border: 1px solid var(--code-line);
+  border-radius: var(--ui-control-radius, 0.5rem);
+  overflow: hidden;
+  background: var(--code-bg);
+  color: var(--code-ink);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .code {
+    --code-bg: #05100c;
+    --code-bar-bg: #1d2d27;
+    --code-ink: #e6efeb;
+    --code-line: #34483f;
+    --code-label: #a7bbb2;
+    --code-key: #8cc7ff;
+    --code-string: #f0c179;
+    --code-number: #d9a6f0;
+    --code-word: #ff9ec0;
+    --code-comment: #93a89e;
+  }
+}
+
+:root[data-theme="dark"] .code {
+  --code-bg: #05100c;
+  --code-bar-bg: #1d2d27;
+  --code-ink: #e6efeb;
+  --code-line: #34483f;
+  --code-label: #a7bbb2;
+  --code-key: #8cc7ff;
+  --code-string: #f0c179;
+  --code-number: #d9a6f0;
+  --code-word: #ff9ec0;
+  --code-comment: #93a89e;
+}
+
+.code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 2.5rem;
+  padding: 0.25rem 0.5rem 0.25rem 1rem;
+  background: var(--code-bar-bg);
+  border-bottom: 1px solid var(--code-line);
+  color: var(--code-label);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.code pre {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow-x: auto;
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+/* Inside the clipped box an outer focus ring would be cut off. */
+.code pre:focus-visible {
+  outline: 2px solid var(--code-ink);
+  outline-offset: -3px;
+}
+
+/* Pygments token classes (HtmlFormatter with nowrap): names and keys. */
+.code :is(.nt, .na, .nb, .nv) {
+  color: var(--code-key);
+}
+
+/* Strings, YAML plain scalars included. */
+.code :is(.s, .s1, .s2, .sa, .sb, .sc, .sd, .se, .sh, .si, .sr, .ss, .sx, .dl, .l) {
+  color: var(--code-string);
+}
+
+.code :is(.m, .mb, .mf, .mh, .mi, .mo, .il, .kc) {
+  color: var(--code-number);
+}
+
+.code :is(.k, .kd, .kn, .kp, .kr, .kt, .ow) {
+  color: var(--code-word);
+  font-weight: 700;
+}
+
+.code :is(.c, .c1, .ch, .cm, .cp, .cpf, .cs) {
+  color: var(--code-comment);
+  font-style: italic;
+}
+
+@media (forced-colors: active) {
+  .code pre span {
+    color: CanvasText;
+  }
+}

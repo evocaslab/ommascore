@@ -1,0 +1,193 @@
+/* Framework-free kit layer (docs/static-layer.md). Tokens fall back to system colours; no script needed to read it. */
+ui-theme-switch,
+ui-copy {
+  display: inline-block;
+}
+/* A copy button does nothing without script, so it stays hidden until the element is defined. */
+ui-copy:not(:defined) {
+  display: none;
+}
+/* No script: the opener does nothing and the dialog's content shows inline, so the information is never lost. */
+ui-about:not(:defined) button[data-open] {
+  display: none;
+}
+ui-about:not(:defined) dialog {
+  display: block;
+  position: static;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+}
+ui-about:not(:defined) dialog form {
+  display: none;
+}
+ui-about button {
+  min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--ui-border-strong, GrayText);
+  border-radius: var(--ui-control-radius, 0.5rem);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+ui-about button:focus-visible {
+  outline: 2px solid var(--ui-primary, Highlight);
+  outline-offset: 2px;
+}
+ui-about dialog {
+  max-inline-size: min(32rem, calc(100vw - 2rem));
+  border: 1px solid var(--ui-border-strong, GrayText);
+  border-radius: var(--ui-control-radius, 0.5rem);
+  background: Canvas;
+  color: CanvasText;
+}
+ui-about dialog::backdrop {
+  background: var(--ui-scrim, rgb(0 0 0 / 0.5));
+}
+@media print {
+  ui-about button[data-open] {
+    display: none;
+  }
+}
+ui-theme-switch fieldset {
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--ui-border-strong, GrayText);
+  border-radius: var(--ui-control-radius, 0.5rem);
+  overflow: hidden;
+}
+ui-theme-switch legend {
+  /* The group name is read by assistive tech; the segments show the choices. */
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+ui-theme-switch label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
+  padding: 0 0.875rem;
+  cursor: pointer;
+}
+ui-theme-switch input {
+  position: absolute;
+  opacity: 0;
+  inline-size: 1px;
+  block-size: 1px;
+}
+ui-theme-switch label:has(input:checked) {
+  background: var(--ui-primary, Highlight);
+  color: var(--ui-on-primary, HighlightText);
+  font-weight: 600;
+}
+ui-theme-switch label:has(input:focus-visible) {
+  outline: 2px solid var(--ui-primary, Highlight);
+  outline-offset: -2px;
+}
+ui-copy button {
+  min-block-size: 2.75rem;
+  min-inline-size: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--ui-border-strong, GrayText);
+  border-radius: var(--ui-control-radius, 0.5rem);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+ui-copy button:focus-visible {
+  outline: 2px solid var(--ui-primary, Highlight);
+  outline-offset: 2px;
+}
+ui-copy[data-state="copied"] button {
+  border-color: var(--ui-primary, Highlight);
+}
+ui-copy [data-when] {
+  display: none;
+}
+ui-copy[data-state="copied"] [data-when="copied"],
+ui-copy[data-state="failed"] [data-when="failed"] {
+  display: inline;
+}
+ui-copy:not([data-state]) [data-when="idle"] {
+  display: inline;
+}
+@media (forced-colors: active) {
+  ui-theme-switch label:has(input:checked) {
+    background: SelectedItem;
+    color: SelectedItemText;
+    text-decoration: underline;
+  }
+}
+@media print {
+  ui-theme-switch,
+  ui-copy {
+    display: none;
+  }
+}
+
+/* Language picker (same rules as language-picker.css): docs/static-language-picker.md. */
+.ui-lang {
+  --ui-lang-accent: var(--ui-accent, Highlight);
+  display: inline-flex;
+  gap: 0;
+  border: 1px solid var(--ui-lang-border, GrayText);
+  border-radius: var(--ui-control-radius, 0.5rem);
+  overflow: hidden;
+  font: inherit;
+}
+.ui-lang a,
+.ui-lang button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0 0.875rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ui-lang [aria-current="true"] {
+  background: var(--ui-lang-accent);
+  color: var(--ui-lang-on-accent, HighlightText);
+  font-weight: 600;
+}
+.ui-lang a:focus-visible,
+.ui-lang button:focus-visible,
+.ui-lang__select:focus-visible {
+  outline: 2px solid var(--ui-lang-accent);
+  outline-offset: -2px;
+}
+.ui-lang__select {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--ui-lang-border, GrayText);
+  border-radius: var(--ui-control-radius, 0.5rem);
+  background: Canvas;
+  color: CanvasText;
+  font: inherit;
+}
+.ui-lang__flag {
+  inline-size: 1.25rem;
+  block-size: 0.875rem;
+  border-radius: var(--ui-flag-radius, 2px);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 25%);
+}
+@media (forced-colors: active) {
+  .ui-lang [aria-current="true"] {
+    text-decoration: underline;
+  }
+}
