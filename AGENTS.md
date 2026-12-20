@@ -169,6 +169,8 @@ apply yet. Start from the stubs `docs/runbook.md` and `docs/incidents/`.
   `ommascore_core` workspace dependency), tagged `vX.Y.Z`. Consumers pin the tag or the crates.io version. The crates
   are ready for crates.io; uploading is the maintainer's step (the first by token, later ones by the `publish` job
   of `release.yml`).
+- Release archives are built by the repo's own `release.yml`, not the shared release kit (`rust-cli-release` of
+  `evocaslab/.github`): the kit builds one binary per call, and the GitHub Action here downloads one archive with all three.
 
 ## Rust service
 
