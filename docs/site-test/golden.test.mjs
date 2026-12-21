@@ -12,7 +12,26 @@ import { EXAMPLES } from "../site/examples.js";
 const root = new URL("../../", import.meta.url);
 const read = (path) => readFileSync(new URL(path, root), "utf8");
 const list = (dir) => readdirSync(fileURLToPath(new URL(dir, root))).filter((name) => name.endsWith(".json"));
-const judge = (c) => report(c.results.map(readRecord), c.policy, c.today);
+
+// A case's inline `policy_text`, read without a TOML library: `[table]` headers and `key = value` lines whose value is
+// also JSON. Anything else throws, so a case outside this subset fails here instead of being misread. The hash is not
+// computed (the base cases do not compare it).
+function inlinePolicy(source) {
+  const policy = { hash: "", looser: false };
+  let table = policy;
+  for (const line of source.split("\n").filter((l) => l !== "")) {
+    const header = /^\[([a-z_]+)\]$/.exec(line);
+    if (header) {
+      table = policy[header[1]] = {};
+      continue;
+    }
+    const [, key, value] = /^([a-z_]+) = (.*)$/.exec(line);
+    table[key] = JSON.parse(value);
+  }
+  return policy;
+}
+
+const judge = (c) => report(c.results.map(readRecord), c.policy_text ? inlinePolicy(c.policy_text) : c.policy, c.today);
 
 test("the policies are the built-in files, by hash and by setting", () => {
   for (const [id, policy] of Object.entries(POLICIES)) {

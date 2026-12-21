@@ -92,7 +92,7 @@ pub fn report(
         .map(|r| FailedRule {
             rule: r.rule,
             detail: r.detail.clone(),
-            records: records_behind(r.rule, results, policy.accept, today)
+            records: records_behind(r.rule, results, &policy.accept, today)
                 .into_iter()
                 .cloned()
                 .collect(),

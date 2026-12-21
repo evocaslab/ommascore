@@ -10,6 +10,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The diagram on the docs site's method page is interactive in the page: point at or focus a box to light its
   neighbours, or play the path. Its frames need `frame-src 'self'`, added to the site's content security policy.
 - A Vue 3 package in `bindings/vue/`: `OmmaVerdict` shows one `verdict-report/1` (not published to a registry yet).
+- A policy can require checkers and checks: `[accept] required_checkers` and `required_checks` (both empty by default)
+  reject when one of them has no `pass`, `good`, `warn` or `fail` record, so a silently dropped scanner no longer
+  accepts. Golden cases may carry their own policy as `policy_text`.
+
+### Changed
+
+- Public API of `ommascore-core`: `AcceptRules` has the two new public fields and is no longer `Copy` (clone or borrow
+  it). The Python binding's `AcceptRules` has the same fields, as tuples.
 
 ### Fixed
 
