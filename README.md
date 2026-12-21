@@ -64,8 +64,10 @@ echo '{"subject":"r","check":"c","outcome":"fail","weight":80,"confidence":100}'
 ```
 
 It holds `verdict` (`accept` or `reject`), `subject`, `today`, the `policy` (name, version, SHA-256, looser than
-default), `health`, `health_uncapped`, `coverage`, `partial`, `cap`, every rule in `rules`, and in `failed` each rule
-that did not hold with the records behind it. Unknown health or coverage is `null`, never 0 or 100. Nothing is printed
+default), `health`, `health_uncapped`, `coverage`, `partial`, `cap`, `suppressed_count` and `suppressed_weight_share` (the share of the
+weight that active suppressions leave out of health: suppressing findings raises health, this shows it), every rule in
+`rules`, and in `failed` each rule that did not hold with the records behind it. A policy may add
+`max_suppressed_share = N` to `[accept]` to reject above that share. Unknown health or coverage is `null`, never 0 or 100. Nothing is printed
 when it cannot decide (exit 2). Schema: [schema/verdict-report-1.schema.json](schema/verdict-report-1.schema.json).
 
 ## Explain, SARIF, Markdown and badge

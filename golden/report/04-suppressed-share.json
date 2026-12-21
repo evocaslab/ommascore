@@ -1,0 +1,76 @@
+{
+  "name": "three passes of weight 60 and a fail of weight 60 under an active suppression: health 100, but 6000 of 24000 weight is suppressed, so 1 record and a share of 25",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo", "check": "a", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo", "check": "b", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo", "check": "c", "outcome": "pass", "weight": 60, "confidence": 100 },
+    {
+      "subject": "repo",
+      "check": "d",
+      "outcome": "fail",
+      "weight": 60,
+      "confidence": 100,
+      "suppression": {
+        "who": "maintainer",
+        "why": "accepted for a while",
+        "added": "2026-12-01",
+        "until": "2026-12-31",
+        "where": "file:suppressions.json"
+      }
+    }
+  ],
+  "report": {
+    "schema": "verdict-report/1",
+    "verdict": "accept",
+    "subject": "repo",
+    "today": "2026-12-06",
+    "policy": {
+      "name": "strict",
+      "version": 1,
+      "hash": "fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5",
+      "looser_than_default": false
+    },
+    "health": 100,
+    "health_uncapped": 100,
+    "coverage": 100,
+    "partial": false,
+    "cap": null,
+    "suppressed_count": 1,
+    "suppressed_weight_share": 25,
+    "rules": [
+      {
+        "rule": "no_fail_at",
+        "ok": true,
+        "detail": "0 active fail at weight >= 40 and confidence >= 0"
+      },
+      {
+        "rule": "min_health",
+        "ok": true,
+        "detail": "health 100 >= 90"
+      },
+      {
+        "rule": "min_coverage",
+        "ok": true,
+        "detail": "coverage 100 % >= 80"
+      },
+      {
+        "rule": "required_members",
+        "ok": true,
+        "detail": "0 checker(s) did not run"
+      },
+      {
+        "rule": "suppressions",
+        "ok": true,
+        "detail": "1 valid, 0 expired or without a reason"
+      },
+      {
+        "rule": "unknown_health",
+        "ok": true,
+        "detail": "health known"
+      }
+    ],
+    "failed": []
+  }
+}

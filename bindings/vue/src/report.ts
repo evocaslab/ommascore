@@ -82,6 +82,8 @@ export interface Report {
   coverage: number | null;
   partial: boolean;
   cap: CapApplied | null;
+  suppressed_count: number;
+  suppressed_weight_share: number;
   rules: RuleResult[];
   failed: FailedRule[];
   parts?: PartHealth[] | null;

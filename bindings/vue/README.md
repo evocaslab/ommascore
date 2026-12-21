@@ -1,6 +1,6 @@
 # OmmaScore for Vue
 
-`OmmaVerdict` shows one `verdict-report/1`: the verdict, health, coverage, policy, day and every rule, with the records
+`OmmaVerdict` shows one `verdict-report/1`: the verdict, health, coverage, the suppressed share, policy, day and every rule, with the records
 behind a failed one. It computes nothing: give it the JSON that `ommascore verdict --json` (or the Python binding)
 wrote. It does not show the per-part table (`parts`).
 

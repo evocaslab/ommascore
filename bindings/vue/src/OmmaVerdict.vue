@@ -55,6 +55,8 @@ function measure(record: CheckResult): string {
         {{ report.coverage === null ? text.unknown : `${report.coverage} %` }}
         <span v-if="report.partial">({{ text.partial }})</span>
       </dd>
+      <dt>{{ text.suppressed }}</dt>
+      <dd data-field="suppressed">{{ report.suppressed_weight_share }} % ({{ report.suppressed_count }})</dd>
       <dt>{{ text.policy }}</dt>
       <dd data-field="policy">
         {{ report.policy.name }}@{{ report.policy.version }}

@@ -57,6 +57,10 @@ pub struct Report {
     pub partial: bool,
     /// The cap, when it lowered health.
     pub cap: Option<CapApplied>,
+    /// How many records an active suppression leaves out of health and coverage.
+    pub suppressed_count: usize,
+    /// The share (percent, 0-100) of the weight of all records that is suppressed now; 0 when there is no weight.
+    pub suppressed_weight_share: u8,
     /// Every rule of the policy, in policy order.
     pub rules: Vec<RuleResult>,
     /// The rules that did not hold, with their records; empty on accept.
@@ -113,6 +117,8 @@ pub fn report(
         coverage: v.health.coverage,
         partial: v.health.partial,
         cap: v.health.cap,
+        suppressed_count: v.health.suppressed_count,
+        suppressed_weight_share: v.health.suppressed_weight_share,
         rules: v.rules,
         failed,
         parts: None,
