@@ -55,6 +55,16 @@ pooled; `--by subject` judges each subject on its own. `--today`, `suppression.a
 `YYYY-MM-DD` dates, else the exit code is 2. A policy file with any looser `[accept]` or `[score]` setting than
 `strict@1` is marked "looser than default".
 
+A scanner that was dropped sends no record, so a policy file can name what must be there, in `[accept]`:
+
+```toml
+required_checkers = ["ruff", "gitleaks"]  # compared without a trailing version
+required_checks = ["tests"]               # check ids
+```
+
+`required_members` then rejects when one of them has no `pass`, `good`, `warn` or `fail` record, also with
+`required_members = "any"`. Details: [docs/spec.md](docs/spec.md#policies).
+
 ## Machine-readable output
 
 `verdict --json` prints one JSON object (`verdict-report/1`) instead of the line, with the same exit code:

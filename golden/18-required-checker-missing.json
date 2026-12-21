@@ -1,0 +1,12 @@
+{
+  "name": "a required checker sent no record (a scanner silently dropped): reject, though every record passes",
+  "policy_text": "name = \"required\"\nversion = 1\n\n[score]\nwarn_credit = 0.5\nconfidence_weighting = true\n\n[accept]\nmin_health = 90\nmin_coverage = 80\nrequired_members = \"all-ran\"\nrequired_checkers = [\"ruff\", \"gitleaks\"]\nsuppressions = \"unexpired\"\nunknown_health = \"reject\"\n",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "lint", "checker": "ruff 0.9.1", "outcome": "pass", "weight": 40, "confidence": 100 }
+  ],
+  "expect": {
+    "health": 100, "uncapped": 100, "coverage": 100, "capped": false, "accept": false,
+    "failed_rules": ["required_members"]
+  }
+}

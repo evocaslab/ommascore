@@ -14,7 +14,9 @@ compares. A third party copies this file as the starting point for its own imple
 import json
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
+from pathlib import Path
 from typing import Final, TypeIs
 
 REFUSED: Final = 2
@@ -38,13 +40,20 @@ def answer(command: str, case: Json) -> Json:
     """Judge the case with the command; exit 2 of the command is a refusal."""
     records = case["results"]
     lines = "\n".join(json.dumps(r) for r in records) if is_list(records) else ""
-    done = subprocess.run(  # noqa: S603  # the command under test is the first argument
-        [command, "verdict", "--json", "--policy", str(case["policy"]), "--today", str(case["today"])],
-        input=lines,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    with tempfile.TemporaryDirectory() as folder:
+        if "policy_text" in case:
+            policy_file = Path(folder) / "policy.toml"
+            _ = policy_file.write_bytes(str(case["policy_text"]).encode())
+            policy = ["--policy-file", str(policy_file)]
+        else:
+            policy = ["--policy", str(case["policy"])]
+        done = subprocess.run(  # noqa: S603 - the command under test is the first argument
+            [command, "verdict", "--json", *policy, "--today", str(case["today"])],
+            input=lines,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
     if done.returncode == REFUSED:
         return {"refused": done.stderr.strip()}
     report = _LOADS(done.stdout)
