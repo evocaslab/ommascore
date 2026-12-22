@@ -33,7 +33,7 @@ jobs:
           enable-cache: true
       # The compiler comes from rust-toolchain.toml; rustup installs it on first use.
       - run: rustup show
-      - uses: taiki-e/install-action@b1bff72f9b577aab3eca17ec2d85fb5926c2c457 # v2.90.19
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
         with:
           tool: cargo-nextest@0.9.152,cargo-deny@0.22.3
       # The Vue binding (bindings/vue/) is checked by the gate's `vue` stage.
