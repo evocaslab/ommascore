@@ -551,6 +551,8 @@ class AcceptRules:
     unknown_health: UnknownHealth
     no_fail_at: FailBound | None = None
     max_suppressed_share: int | None = None
+    required_checkers: tuple[str, ...] = ()
+    required_checks: tuple[str, ...] = ()
 
 
 def _critical_cap(value: object) -> CriticalCap:
@@ -581,12 +583,27 @@ def _score(value: object) -> ScoreParams:
     )
 
 
+def _is_list(value: object) -> TypeIs[list[object]]:
+    return isinstance(value, list)
+
+
+def _texts(table: dict[str, object], key: str) -> tuple[str, ...]:
+    """Read an optional list of texts; left out, it is empty."""
+    value = table.get(key, [])
+    if not _is_list(value):
+        msg = f"{key} is not a list"
+        raise OmmaScoreError(msg)
+    return tuple(_text(item, key) for item in value)
+
+
 def _accept(value: object) -> AcceptRules:
     keys = (
         "no_fail_at",
         "min_health",
         "min_coverage",
         "required_members",
+        "required_checkers",
+        "required_checks",
         "suppressions",
         "unknown_health",
         "max_suppressed_share",
@@ -600,6 +617,8 @@ def _accept(value: object) -> AcceptRules:
         min_health=_integer(_required(table, "min_health"), "min_health"),
         min_coverage=_integer(_required(table, "min_coverage"), "min_coverage"),
         required_members=_choice(_required(table, "required_members"), RequiredMembers, "required_members"),
+        required_checkers=_texts(table, "required_checkers"),
+        required_checks=_texts(table, "required_checks"),
         suppressions=_choice(_required(table, "suppressions"), SuppressionRule, "suppressions"),
         unknown_health=_choice(_required(table, "unknown_health"), UnknownHealth, "unknown_health"),
     )
@@ -827,9 +846,29 @@ class Verdict:
         return line + f"; coverage {health.coverage} %{' partial' if health.partial else ''})"
 
 
+def _without_version(checker: str) -> str:
+    """Give the checker without a trailing version (`tool 1.2.0` and `tool 1.3.0` are one checker)."""
+    name, space, version = checker.rpartition(" ")
+    digits = version.lstrip("v")
+    return name if space and digits and digits[0] in "0123456789" else checker
+
+
+def _of_checker(record: Record, checker: str) -> bool:
+    return record.checker is not None and _without_version(record.checker) == _without_version(checker)
+
+
+def _missing_required(records: Sequence[Record], accept: AcceptRules) -> tuple[list[str], list[str]]:
+    """Give the required checkers and checks, in policy order, without any counted record."""
+    ran = [record for record in records if record.outcome in _GOOD or record.outcome in _BAD]
+    checkers = [name for name in accept.required_checkers if not any(_of_checker(r, name) for r in ran)]
+    checks = [check for check in accept.required_checks if not any(r.check == check for r in ran)]
+    return checkers, checks
+
+
 def _records_behind(rule: str, records: Sequence[Record], accept: AcceptRules, today: str) -> list[Record]:
     """Give the records that count against `rule`, in input order."""
     bound = accept.no_fail_at
+    checkers, checks = _missing_required(records, accept)
 
     def live(r: Record) -> bool:
         return not r.is_suppressed(today)
@@ -844,7 +883,9 @@ def _records_behind(rule: str, records: Sequence[Record], accept: AcceptRules, t
         ),
         "min_health": lambda r: live(r) and r.outcome in _BAD,
         "min_coverage": lambda r: live(r) and r.outcome in _UNCHECKED,
-        "required_members": lambda r: r.outcome == Outcome.ERROR,
+        "required_members": lambda r: (
+            r.outcome == Outcome.ERROR or r.check in checks or any(_of_checker(r, name) for name in checkers)
+        ),
         "suppressions": lambda r: r.suppression is not None and live(r) and r.outcome in _BAD,
         # No record counted, so each of them is why.
         "unknown_health": lambda _: True,
@@ -876,9 +917,14 @@ def _rules(records: Sequence[Record], accept: AcceptRules, health: Health, today
         add("min_health", ok=health.value >= accept.min_health, detail=f"health {health.value} >= {accept.min_health}")
     coverage = health.coverage or 0
     add("min_coverage", ok=coverage >= accept.min_coverage, detail=f"coverage {coverage} % >= {accept.min_coverage}")
-    errors = len(_records_behind("required_members", records, accept, today))
-    ran = accept.required_members == RequiredMembers.ANY or errors == 0
-    add("required_members", ok=ran, detail=f"{errors} checker(s) did not run")
+    errors = sum(record.outcome == Outcome.ERROR for record in records)
+    checkers, checks = _missing_required(records, accept)
+    missing = [*(f"checker {name}" for name in checkers), *(f"check {check}" for check in checks)]
+    detail = f"{errors} checker(s) did not run"
+    if missing:
+        detail += f"; missing required: {', '.join(missing)}"
+    ran = (accept.required_members == RequiredMembers.ANY or errors == 0) and not missing
+    add("required_members", ok=ran, detail=detail)
     valid = sum(record.is_suppressed(today) for record in records)
     bad = len(_records_behind("suppressions", records, accept, today))
     held = accept.suppressions == SuppressionRule.IGNORE or bad == 0

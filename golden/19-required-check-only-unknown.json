@@ -1,0 +1,13 @@
+{
+  "name": "a required check with only an unknown record is missing, also under required_members any: reject",
+  "policy_text": "name = \"required\"\nversion = 1\n\n[score]\nwarn_credit = 0.5\nconfidence_weighting = true\n\n[accept]\nmin_health = 90\nmin_coverage = 80\nrequired_members = \"any\"\nrequired_checks = [\"secrets\"]\nsuppressions = \"unexpired\"\nunknown_health = \"reject\"\n",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "tests", "outcome": "pass", "weight": 90, "confidence": 100 },
+    { "subject": "repo:x", "check": "secrets", "outcome": "unknown", "weight": 10, "confidence": 100 }
+  ],
+  "expect": {
+    "health": 100, "uncapped": 100, "coverage": 90, "capped": false, "accept": false,
+    "failed_rules": ["required_members"]
+  }
+}

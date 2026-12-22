@@ -280,7 +280,7 @@ a <code>warn_credit</code> outside 0 to 1 or a threshold above 100 makes the fil
 </tr>
 <tr>
 <td><code>required_members</code></td>
-<td><code>all-ran</code> and some record has outcome <code>error</code>, suppressed or not; <code>any</code> never fails</td>
+<td><code>all-ran</code> and some record has outcome <code>error</code>, suppressed or not (<code>any</code> ignores errors); or, under either, a required checker or check is missing</td>
 </tr>
 <tr>
 <td><code>suppressions</code></td>
@@ -297,6 +297,18 @@ It is absent from <code>strict@1</code> and <code>standard@1</code>, and a polic
 change. When set, a rule <code>max_suppressed_share</code> is added at the end of <code>rules</code>; it does not hold when
 <code>suppressed_weight_share &gt; N</code>, and its records in <code>failed</code> are those with an active suppression. Setting it makes a
 policy stricter, never looser.</p>
+<p>A checker that was dropped sends no record at all, so <code>[accept]</code> can name what must be there, in two optional lists,
+both empty when left out:</p>
+<ul>
+<li><code>required_checkers</code>: checker names, matched against a record's <code>checker</code>. Both are compared without a trailing
+version (the last space-separated word, when it starts with a digit after any <code>v</code>): <code>tool</code>, <code>tool 1.2.0</code> and
+<code>tool v2</code> are one checker.</li>
+<li><code>required_checks</code>: check ids, matched against a record's <code>check</code> as written.</li>
+</ul>
+<p>An entry is satisfied when at least one record of it has a counted outcome (<code>pass</code>, <code>good</code>, <code>warn</code>, <code>fail</code>); a record
+under an active suppression still ran. With only <code>info</code>, <code>n-a</code>, <code>unknown</code> or <code>error</code> records, or none, it is missing.
+The <code>detail</code> of <code>required_members</code> then ends in <code>; missing required: checker X, check Y</code> (policy order, checkers
+first). The lists never make a policy looser than default.</p>
 <p>The verdict is <strong>accept</strong> when every rule holds, otherwise <strong>reject</strong>. <code>strict@1</code> is the default: an implementation
 that is told no policy uses it. A policy is <strong>looser than default</strong> when it can accept, or score higher, what
 <code>strict@1</code> would not (a rule off, lower or more forgiving, more credit for a warn, no confidence weighting, a weaker
@@ -367,7 +379,7 @@ the table above, each with <code>ok</code> and a <code>detail</code> text for pe
 </tr>
 <tr>
 <td><code>required_members</code></td>
-<td>every <code>error</code></td>
+<td>every <code>error</code>, and every record of a missing required checker or check (none when it sent nothing)</td>
 </tr>
 <tr>
 <td><code>suppressions</code></td>
@@ -510,6 +522,18 @@ file names its records, policy, day and numbers:</p>
 <tr>
 <td><code>16-enum-written-as-an-object.json</code></td>
 <td>an enum is its name: an object refuses the set</td>
+</tr>
+<tr>
+<td><code>17-required-checkers-ran.json</code></td>
+<td>every required checker and check ran: accept</td>
+</tr>
+<tr>
+<td><code>18-required-checker-missing.json</code></td>
+<td>a required checker that sent nothing rejects</td>
+</tr>
+<tr>
+<td><code>19-required-check-only-unknown.json</code></td>
+<td>an <code>unknown</code> is not a run, also under <code>any</code></td>
 </tr>
 <tr>
 <td><code>report/01-accept.json</code></td>

@@ -75,7 +75,9 @@ def test_golden_case(path: Path) -> None:
     case = _case(path)
     expect = case["expect"]
     assert _is_table(expect)
-    policy = Policy.builtin(_text(case, "policy"))
+    assert ("policy" in case) != ("policy_text" in case)
+    inline = "policy_text" in case
+    policy = Policy.parse(_text(case, "policy_text")) if inline else Policy.builtin(_text(case, "policy"))
     today = _text(case, "today")
     if "refused" in expect:
         with pytest.raises(OmmaScoreError) as refusal:
@@ -326,6 +328,8 @@ def test_mixed_subjects_are_refused_even_when_suppressed() -> None:
         ("min_coverage = 80", ""),
         ('required_members = "all-ran"', 'required_members = "some"'),
         ('suppressions = "unexpired"', "suppressions = { unexpired = 1 }"),
+        ("[accept]", '[accept]\nrequired_checks = "a"'),
+        ("[accept]", "[accept]\nrequired_checkers = [1]"),
         ("no_fail_at = { min_severity = 40, min_confidence = 0 }", "no_fail_at = [40, 0]"),
         ("[accept]", "[accept"),
     ],

@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::by_name::{self, Named};
+use crate::diff::without_version;
 use crate::health::{Health, MixedSubjects, ScoreParams, aggregate};
 use crate::record::{CheckResult, Outcome, Polarity};
 
@@ -74,7 +75,7 @@ impl Named for UnknownHealth {
 }
 
 /// The `[accept]` table: every rule must hold.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AcceptRules {
     /// No active fail at or above this bound; none switches the rule off.
@@ -87,6 +88,12 @@ pub struct AcceptRules {
     /// Whether an `error` record rejects.
     #[serde(deserialize_with = "by_name::read")]
     pub required_members: RequiredMembers,
+    /// Checkers (compared without a trailing version) that must have a counted record, also under `any`.
+    #[serde(default)]
+    pub required_checkers: Vec<String>,
+    /// Check ids that must have a counted record, also under `any`.
+    #[serde(default)]
+    pub required_checks: Vec<String>,
     /// How suppressions are judged.
     #[serde(deserialize_with = "by_name::read")]
     pub suppressions: SuppressionRule,
@@ -234,7 +241,7 @@ impl Policy {
     #[must_use]
     pub fn is_looser_than_default(&self) -> bool {
         let default = Self::strict();
-        self.accept_is_looser(default.accept) || self.score_is_looser(&default.score)
+        self.accept_is_looser(&default.accept) || self.score_is_looser(&default.score)
     }
 
     /// `[score]`: more credit for a warn, confidence weighting off, or a critical cap that is missing, higher or
@@ -256,7 +263,7 @@ impl Policy {
     }
 
     /// `[accept]`: a rule that is off, lower or more forgiving.
-    fn accept_is_looser(&self, strict: AcceptRules) -> bool {
+    fn accept_is_looser(&self, strict: &AcceptRules) -> bool {
         let mine = &self.accept;
         let fail_bound_looser = match (mine.no_fail_at, strict.no_fail_at) {
             (None, Some(_)) => true,
@@ -373,16 +380,49 @@ impl fmt::Display for Verdict {
     }
 }
 
+/// Whether `r` is a record of the checker a policy names; both sides are compared without a trailing version.
+fn of_checker(r: &CheckResult, checker: &str) -> bool {
+    r.checker
+        .as_deref()
+        .is_some_and(|c| without_version(c) == without_version(checker))
+}
+
+/// The required checkers and checks, in policy order, without any counted record (suppressed ones count as ran).
+fn missing_required<'a>(
+    results: &[CheckResult],
+    accept: &'a AcceptRules,
+) -> (Vec<&'a str>, Vec<&'a str>) {
+    let ran = || results.iter().filter(|r| r.outcome.is_counted());
+    let checkers = accept
+        .required_checkers
+        .iter()
+        .map(String::as_str)
+        .filter(|name| !ran().any(|r| of_checker(r, name)))
+        .collect();
+    let checks = accept
+        .required_checks
+        .iter()
+        .map(String::as_str)
+        .filter(|id| !ran().any(|r| r.check == *id))
+        .collect();
+    (checkers, checks)
+}
+
 /// The records that count against `rule`: what a reader has to look at when it does not hold. The one place that
 /// says which record fails which rule, shared by [`verdict()`] and the report.
 pub(crate) fn records_behind<'a>(
     rule: &str,
     results: &'a [CheckResult],
-    accept: AcceptRules,
+    accept: &AcceptRules,
     today: &str,
 ) -> Vec<&'a CheckResult> {
     let live = |r: &CheckResult| !r.is_suppressed(today);
     let bad = |r: &CheckResult| r.outcome.polarity() == Polarity::Bad;
+    let (checkers, checks) = if rule == "required_members" {
+        missing_required(results, accept)
+    } else {
+        (Vec::new(), Vec::new())
+    };
     results
         .iter()
         .filter(|r| match rule {
@@ -394,7 +434,11 @@ pub(crate) fn records_behind<'a>(
             }),
             "min_health" => live(r) && bad(r),
             "min_coverage" => live(r) && matches!(r.outcome, Outcome::Unknown | Outcome::Error),
-            "required_members" => r.outcome == Outcome::Error,
+            "required_members" => {
+                r.outcome == Outcome::Error
+                    || checkers.iter().any(|name| of_checker(r, name))
+                    || checks.contains(&r.check.as_str())
+            }
             "suppressions" => r.suppression.is_some() && live(r) && bad(r),
             // No record counted, so each of them is why.
             "unknown_health" => true,
@@ -419,7 +463,7 @@ pub fn verdict(
     let mut rules = Vec::with_capacity(7);
 
     if let Some(b) = a.no_fail_at {
-        let hits = records_behind("no_fail_at", results, *a, today);
+        let hits = records_behind("no_fail_at", results, a, today);
         let first = hits
             .first()
             .map_or_default(|r| format!(" [check {}]", r.check));
@@ -453,15 +497,28 @@ pub fn verdict(
         detail: format!("coverage {cov} % >= {}", a.min_coverage),
     });
 
-    let errors = records_behind("required_members", results, *a, today).len();
+    let errors = results
+        .iter()
+        .filter(|r| r.outcome == Outcome::Error)
+        .count();
+    let (checkers, checks) = missing_required(results, a);
+    let missing: Vec<String> = checkers
+        .iter()
+        .map(|name| format!("checker {name}"))
+        .chain(checks.iter().map(|id| format!("check {id}")))
+        .collect();
+    let mut detail = format!("{errors} checker(s) did not run");
+    if !missing.is_empty() {
+        detail = format!("{detail}; missing required: {}", missing.join(", "));
+    }
     rules.push(RuleResult {
         rule: "required_members",
-        ok: a.required_members == RequiredMembers::Any || errors == 0,
-        detail: format!("{errors} checker(s) did not run"),
+        ok: (a.required_members == RequiredMembers::Any || errors == 0) && missing.is_empty(),
+        detail,
     });
 
     let valid = results.iter().filter(|r| r.is_suppressed(today)).count();
-    let bad = records_behind("suppressions", results, *a, today).len();
+    let bad = records_behind("suppressions", results, a, today).len();
     rules.push(RuleResult {
         rule: "suppressions",
         ok: a.suppressions == SuppressionRule::Ignore || bad == 0,
@@ -608,6 +665,108 @@ mod tests {
         assert!(!v.accept);
         assert!(v.failed().any(|r| r.rule == "required_members"));
         assert_eq!(v.exit_code(), 1);
+    }
+
+    /// `strict@1` with extra `[accept]` lines.
+    fn requiring(lines: &str) -> Policy {
+        Policy::parse(&format!("{STRICT_TOML}{lines}\n")).unwrap()
+    }
+
+    /// A passing record of `check` by `checker`.
+    fn by(check: &str, checker: &str, outcome: Outcome) -> CheckResult {
+        let mut r = rec(outcome, 50, 100);
+        r.check = check.into();
+        r.checker = Some(checker.into());
+        r
+    }
+
+    fn members(v: &Verdict) -> &RuleResult {
+        v.rules
+            .iter()
+            .find(|r| r.rule == "required_members")
+            .unwrap()
+    }
+
+    #[test]
+    fn a_required_checker_is_compared_without_its_version() {
+        let policy = requiring(r#"required_checkers = ["tool 1.0", "other"]"#);
+        let rs = [
+            by("a", "tool v2.5.1", Outcome::Pass),
+            by("b", "other 3", Outcome::Warn),
+        ];
+        let v = verdict(&rs, &policy, "2026-12-06");
+        assert!(members(&v).ok, "{v}");
+        assert_eq!(members(&v).detail, "0 checker(s) did not run");
+        let v = verdict(&rs[..1], &policy, "2026-12-06");
+        assert!(!v.accept);
+        assert_eq!(
+            members(&v).detail,
+            "0 checker(s) did not run; missing required: checker other"
+        );
+    }
+
+    #[test]
+    fn a_missing_required_check_rejects_and_checkers_are_named_first() {
+        let policy = requiring("required_checks = [\"z\", \"a\"]\nrequired_checkers = [\"t\"]");
+        let v = verdict(&[rec(Outcome::Pass, 50, 100)], &policy, "2026-12-06");
+        assert!(!v.accept);
+        assert_eq!(
+            members(&v).detail,
+            "0 checker(s) did not run; missing required: checker t, check z, check a"
+        );
+        assert!(!policy.is_looser_than_default());
+    }
+
+    #[test]
+    fn a_required_check_with_no_counted_record_is_missing() {
+        let policy = requiring(r#"required_checks = ["a"]"#);
+        for outcome in [
+            Outcome::Unknown,
+            Outcome::Info,
+            Outcome::NotApplicable,
+            Outcome::Error,
+        ] {
+            let rs = [rec(Outcome::Pass, 50, 100), by("a", "t", outcome)];
+            let v = verdict(&rs, &policy, "2026-12-06");
+            assert!(!members(&v).ok, "{outcome}: {v}");
+            assert_eq!(
+                records_behind("required_members", &rs, &policy.accept, "2026-12-06"),
+                [&rs[1]],
+                "{outcome}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_suppressed_record_counts_as_ran() {
+        let policy = requiring(r#"required_checks = ["a"]"#);
+        let mut suppressed = by("a", "t", Outcome::Fail);
+        suppressed.suppression = Some(crate::record::Suppression {
+            why: Some("r".into()),
+            added: Some("2026-12-01".into()),
+            ..Default::default()
+        });
+        let v = verdict(&[suppressed], &policy, "2026-12-06");
+        assert!(members(&v).ok, "{v}");
+    }
+
+    #[test]
+    fn any_still_asks_for_the_required_checkers() {
+        let text = STRICT_TOML.replace(r#""all-ran""#, r#""any""#);
+        let policy = Policy::parse(&format!("{text}required_checkers = [\"t\"]\n")).unwrap();
+        let rs = [
+            rec(Outcome::Pass, 50, 100),
+            by("e", "x", Outcome::Error),
+            by("u", "t 1", Outcome::Unknown),
+        ];
+        let v = verdict(&rs, &policy, "2026-12-06");
+        assert!(!members(&v).ok, "{v}");
+        assert_eq!(
+            records_behind("required_members", &rs, &policy.accept, "2026-12-06"),
+            [&rs[1], &rs[2]]
+        );
+        let ran = [rs[1].clone(), by("p", "t", Outcome::Pass)];
+        assert!(members(&verdict(&ran, &policy, "2026-12-06")).ok);
     }
 
     #[test]

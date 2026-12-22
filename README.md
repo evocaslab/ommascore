@@ -55,6 +55,16 @@ pooled; `--by subject` judges each subject on its own. `--today`, `suppression.a
 `YYYY-MM-DD` dates, else the exit code is 2. A policy file with any looser `[accept]` or `[score]` setting than
 `strict@1` is marked "looser than default".
 
+A scanner that was dropped sends no record, so a policy file can name what must be there, in `[accept]`:
+
+```toml
+required_checkers = ["ruff", "gitleaks"]  # compared without a trailing version
+required_checks = ["tests"]               # check ids
+```
+
+`required_members` then rejects when one of them has no `pass`, `good`, `warn` or `fail` record, also with
+`required_members = "any"`. Details: [docs/spec.md](docs/spec.md#policies).
+
 ## Machine-readable output
 
 `verdict --json` prints one JSON object (`verdict-report/1`) instead of the line, with the same exit code:
@@ -122,6 +132,12 @@ subjects, bad input). `--json` prints a `diff-report/1` object
 ([schema](schema/diff-report-1.schema.json)). A finding is matched by `check` and `part`, not by its evidence. A finding
 that is gone is fixed only if its check, or its checker, ran again; else it is `unverified` and rejects. The full rules:
 [specification](docs/spec.md#comparing-two-runs-diff-report1).
+
+## Example: test-selection quality
+
+A repo that skips tests can report each week how the skips turned out, one record per skip: a confirmed miss caps
+health at 49, an unaudited skip lowers coverage. Records and the mapping:
+[examples/selection-quality/](examples/selection-quality/README.md).
 
 ## Import from SARIF
 
