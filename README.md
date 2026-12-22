@@ -131,6 +131,12 @@ subjects, bad input). `--json` prints a `diff-report/1` object
 that is gone is fixed only if its check, or its checker, ran again; else it is `unverified` and rejects. The full rules:
 [specification](docs/spec.md#comparing-two-runs-diff-report1).
 
+## Example: test-selection quality
+
+A repo that skips tests can report each week how the skips turned out, one record per skip: a confirmed miss caps
+health at 49, an unaudited skip lowers coverage. Records and the mapping:
+[examples/selection-quality/](examples/selection-quality/README.md).
+
 ## Import from SARIF
 
 Most code scanners write SARIF. `ommascore-sarif` turns such a log into records; a run that did not finish or found
