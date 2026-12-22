@@ -81,6 +81,19 @@ def _compare(binary: str, text: str, today: str = TODAY, policy: str | Path = "s
 
 SUBJECTS = ("repo", "репо: \U0001f600", 'a "quoted" \\ subject', "tab\there\x01\x7f\u2028", "\x1c", "r\u200b")
 TEXTS = ("readme", "c ", "ключ", "x\ny", "\u00a0z", "</script>", "\b\f\r\x1f")
+# Checker names around the trailing version rule, used by records and by a policy's required lists.
+CHECKERS = (
+    "tool",
+    "tool 1.2.0",
+    "tool vv2",
+    "tool v",
+    "tool x1",
+    "tool\t1",
+    " 1.0",
+    "readme 3",
+    "tool 1 2",
+    "tool \u0661",
+)
 DATES = ("2026-09-06", "2026-09-07", "2026-11-01", "2026-12-01", "2026-12-05", TODAY, "2026-12-07", "2027-03-31")
 TODAYS = (TODAY, TODAY, TODAY, "2026-12-31", "2027-03-06", "0000-02-29", "9999-12-31")
 LEVELS = (0, 1, 39, 40, 49, 50, 69, 70, 89, 90, 99, 100)
@@ -121,7 +134,7 @@ def _record(rng: random.Random, subject: str) -> dict[str, object]:
         "severity" if rng.random() < 0.1 else "weight": _level(rng),
         "confidence": _level(rng),
     }
-    _maybe(rng, record, "checker", TEXTS)
+    _maybe(rng, record, "checker", TEXTS + CHECKERS)
     _maybe(rng, record, "evidence", TEXTS)
     if rng.random() < 0.25:
         part: dict[str, object] = {"kind": rng.choice(("component", "package", "file")), "id": rng.choice(TEXTS)}
@@ -177,6 +190,10 @@ def _policy_text(rng: random.Random) -> str:
             f'unknown_health = "{rng.choice(("reject", "accept"))}"',
         )
     )
+    for key, values in (("required_checkers", CHECKERS), ("required_checks", TEXTS)):
+        if rng.random() < 0.4:
+            # A JSON array of strings is also a TOML array.
+            lines.append(f"{key} = {json.dumps(rng.choices(values, k=rng.choice((0, 1, 1, 2))))}")
     return "\n".join(lines) + "\n"
 
 

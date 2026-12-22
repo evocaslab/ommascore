@@ -15,7 +15,10 @@ use serde::Deserialize;
 #[derive(Deserialize)]
 struct Case {
     name: String,
-    policy: String,
+    /// A built-in policy by name; a case has this or `policy_text`.
+    policy: Option<String>,
+    /// A whole policy file, inline.
+    policy_text: Option<String>,
     today: String,
     results: Vec<serde_json::Value>,
     expect: Expect,
@@ -38,6 +41,16 @@ enum Expect {
     },
 }
 
+/// The policy a case names or carries.
+fn policy_of(case: &Case) -> Result<Policy, String> {
+    match (&case.policy, &case.policy_text) {
+        (Some(id), None) => Policy::builtin(id),
+        (None, Some(text)) => Policy::parse(text),
+        _ => return Err("a case has exactly one of policy and policy_text".to_owned()),
+    }
+    .map_err(|e| e.to_string())
+}
+
 /// Read one record as a binding must: parse it, then validate it.
 fn read(value: &serde_json::Value) -> Result<CheckResult, String> {
     let r: CheckResult = serde_json::from_value(value.clone()).map_err(|e| e.to_string())?;
@@ -52,7 +65,7 @@ fn judge(case: &Case) -> Result<(Health, Verdict), String> {
         .iter()
         .map(read)
         .collect::<Result<Vec<_>, _>>()?;
-    let policy = Policy::builtin(&case.policy).map_err(|e| e.to_string())?;
+    let policy = policy_of(case)?;
     let h = aggregate(&results, &policy.score, &case.today).map_err(|e| e.to_string())?;
     let v = verdict(&results, &policy, &case.today).map_err(|e| e.to_string())?;
     Ok((h, v))
@@ -332,7 +345,7 @@ fn every_judged_golden_case_has_a_report_that_agrees_and_matches_the_schema() {
             continue;
         };
         let results: Vec<CheckResult> = case.results.iter().map(|r| read(r).unwrap()).collect();
-        let policy = Policy::builtin(&case.policy).unwrap();
+        let policy = policy_of(&case).unwrap();
         let r = report(&results, &policy, &case.today).unwrap();
         assert_eq!(r.exit_code() == 0, accept, "{file}");
         let failed: Vec<&str> = r.failed.iter().map(|f| f.rule).collect();
@@ -341,7 +354,9 @@ fn every_judged_golden_case_has_a_report_that_agrees_and_matches_the_schema() {
             assert!(
                 !f.records.is_empty()
                     || results.is_empty()
-                    || (f.rule == "min_coverage" && r.coverage.is_none()),
+                    || (f.rule == "min_coverage" && r.coverage.is_none())
+                    // A required checker or check that sent nothing has no record to show.
+                    || (f.rule == "required_members" && f.detail.contains("; missing required: ")),
                 "{file}: {} names no record",
                 f.rule
             );

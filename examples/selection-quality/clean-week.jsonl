@@ -1,0 +1,5 @@
+{"subject":"example/repo","check":"skip-audit/cargo-test","checker":"selection-audit 1","outcome":"pass","weight":90,"confidence":100,"evidence":"skipped on 1a2b3c4, passed in a later full run"}
+{"subject":"example/repo","check":"skip-audit/cargo-test","checker":"selection-audit 1","outcome":"pass","weight":90,"confidence":100,"evidence":"skipped on 2b3c4d5, passed in a later full run"}
+{"subject":"example/repo","check":"skip-audit/postgres-test","checker":"selection-audit 1","outcome":"pass","weight":90,"confidence":100,"evidence":"skipped on 1a2b3c4, passed in a later full run"}
+{"subject":"example/repo","check":"skip-audit/postgres-test","checker":"selection-audit 1","outcome":"pass","weight":90,"confidence":100,"evidence":"skipped on 3c4d5e6, failed later; passes on the commit itself, not a miss"}
+{"subject":"example/repo","check":"skip-audit/web-test","checker":"selection-audit 1","outcome":"pass","weight":90,"confidence":100,"evidence":"skipped on 4d5e6f7, passed in a later full run"}

@@ -219,7 +219,21 @@ export function aggregate(records, params, today) {
   };
 }
 
+// The checker without a trailing version: `tool 1.2.0` and `tool 1.3.0` are one checker.
+const withoutVersion = (checker) => checker.replace(/ v*[0-9][^ ]*$/, "");
+const ofChecker = (r, name) => r.checker !== undefined && withoutVersion(r.checker) === withoutVersion(name);
+
+/** The required checkers and checks, in policy order, without any counted record. */
+function missingRequired(records, accept) {
+  const ran = records.filter(counted);
+  return {
+    checkers: (accept.required_checkers ?? []).filter((name) => !ran.some((r) => ofChecker(r, name))),
+    checks: (accept.required_checks ?? []).filter((id) => !ran.some((r) => r.check === id)),
+  };
+}
+
 function recordsBehind(rule, records, accept, today) {
+  const missing = missingRequired(records, accept);
   const live = (r) => !isSuppressed(r, today);
   const filters = {
     no_fail_at: (r) =>
@@ -229,16 +243,19 @@ function recordsBehind(rule, records, accept, today) {
       r.confidence >= accept.no_fail_at.min_confidence,
     min_health: (r) => live(r) && bad(r),
     min_coverage: (r) => live(r) && unchecked(r),
-    required_members: (r) => r.outcome === "error",
+    required_members: (r) =>
+      r.outcome === "error" ||
+      missing.checks.includes(r.check) ||
+      missing.checkers.some((name) => ofChecker(r, name)),
     suppressions: (r) => r.suppression !== undefined && live(r) && bad(r),
     unknown_health: () => true,
   };
   return records.filter(filters[rule]);
 }
 
-/** The verdict-report/1 object; throws when the set is undecidable. */
-export function report(records, policyId, today) {
-  const policy = POLICIES[policyId] ?? fail(`unknown policy ${policyId}`);
+/** The verdict-report/1 object; `chosen` is a built-in name or a policy object. Throws when the set is undecidable. */
+export function report(records, chosen, today) {
+  const policy = typeof chosen === "string" ? (POLICIES[chosen] ?? fail(`unknown policy ${chosen}`)) : chosen;
   if (dayNumber(today) === null) fail(`today ${JSON.stringify(today)} is not a YYYY-MM-DD calendar date`);
   const other = records.find((r) => r.subject !== records[0].subject);
   if (other) {
@@ -266,8 +283,14 @@ export function report(records, policyId, today) {
   else rule("min_health", health.health >= a.min_health, `health ${health.health} >= ${a.min_health}`);
   const coverage = health.coverage ?? 0;
   rule("min_coverage", coverage >= a.min_coverage, `coverage ${coverage} % >= ${a.min_coverage}`);
-  const errors = behind("required_members").length;
-  rule("required_members", a.required_members === "any" || errors === 0, `${errors} checker(s) did not run`);
+  const errors = records.filter((r) => r.outcome === "error").length;
+  const { checkers, checks } = missingRequired(records, a);
+  const missing = [...checkers.map((name) => `checker ${name}`), ...checks.map((id) => `check ${id}`)];
+  rule(
+    "required_members",
+    (a.required_members === "any" || errors === 0) && missing.length === 0,
+    `${errors} checker(s) did not run` + (missing.length > 0 ? `; missing required: ${missing.join(", ")}` : ""),
+  );
   const valid = records.filter((r) => isSuppressed(r, today)).length;
   const expired = behind("suppressions").length;
   rule(

@@ -183,10 +183,14 @@ fn pair(
     }
 }
 
-/// The checker without a trailing version (`tool 1.2.0` and `tool 1.3.0` are one checker).
+/// The checker of a record without a trailing version.
 fn checker_name(r: &CheckResult) -> Option<&str> {
-    let full = r.checker.as_deref()?;
-    Some(match full.rsplit_once(' ') {
+    r.checker.as_deref().map(without_version)
+}
+
+/// A checker without a trailing version (`tool 1.2.0` and `tool 1.3.0` are one checker).
+pub(crate) fn without_version(full: &str) -> &str {
+    match full.rsplit_once(' ') {
         Some((name, version))
             if version
                 .trim_start_matches('v')
@@ -195,7 +199,7 @@ fn checker_name(r: &CheckResult) -> Option<&str> {
             name
         }
         _ => full,
-    })
+    }
 }
 
 /// True when the check behind `finding` did not really run in `new`: no checked record of that check or of its

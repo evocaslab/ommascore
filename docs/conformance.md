@@ -9,9 +9,10 @@ only) and an adapter you write for your implementation.
 - A copy of `golden/` (the base cases, `golden/*.json`) and `conformance/run.py`.
 - An **adapter**: any command that reads one case on stdin and prints one JSON object on stdout.
 
-The case on stdin is the golden file without `expect`: `{ "name", "policy", "today", "results": [records] }`. The
-adapter must read every record as the specification says (parse, then validate), aggregate, judge with the named policy
-on `today`, and print one of:
+The case on stdin is the golden file without `expect`: `{ "name", "policy", "today", "results": [records] }`. A case
+may hold `policy_text` (a whole policy file, TOML, as one string) in place of `policy`; the adapter judges with that
+policy. The adapter must read every record as the specification says (parse, then validate), aggregate, judge with the
+named or given policy on `today`, and print one of:
 
 ```json
 { "health": 82, "uncapped": 82, "coverage": 100, "capped": false, "accept": false, "failed_rules": ["no_fail_at", "min_health"] }
