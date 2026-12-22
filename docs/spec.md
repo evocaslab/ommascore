@@ -140,9 +140,22 @@ a `warn_credit` outside 0 to 1 or a threshold above 100 makes the file invalid.
 | `no_fail_at` | a `fail` without an active suppression has `weight >= min_severity` and `confidence >= min_confidence`; no table, no rule |
 | `min_health` | health is known and below the number (unknown health is left to `unknown_health`) |
 | `min_coverage` | coverage is below the number; unknown coverage counts as 0 |
-| `required_members` | `all-ran` and some record has outcome `error`, suppressed or not; `any` never fails |
+| `required_members` | `all-ran` and some record has outcome `error`, suppressed or not (`any` ignores errors); or, under either, a required checker or check is missing |
 | `suppressions` | `unexpired` and a `fail` or `warn` record has a suppression that is not active; `ignore` never fails |
 | `unknown_health` | `reject` and health is unknown; `accept` never fails |
+
+A checker that was dropped sends no record at all, so `[accept]` can name what must be there, in two optional lists,
+both empty when left out:
+
+- `required_checkers`: checker names, matched against a record's `checker`. Both are compared without a trailing
+  version (the last space-separated word, when it starts with a digit after any `v`): `tool`, `tool 1.2.0` and
+  `tool v2` are one checker.
+- `required_checks`: check ids, matched against a record's `check` as written.
+
+An entry is satisfied when at least one record of it has a counted outcome (`pass`, `good`, `warn`, `fail`); a record
+under an active suppression still ran. With only `info`, `n-a`, `unknown` or `error` records, or none, it is missing.
+The `detail` of `required_members` then ends in `; missing required: checker X, check Y` (policy order, checkers
+first). The lists never make a policy looser than default.
 
 The verdict is **accept** when every rule holds, otherwise **reject**. `strict@1` is the default: an implementation
 that is told no policy uses it. A policy is **looser than default** when it can accept, or score higher, what
@@ -211,7 +224,7 @@ text for people) and `failed`.
 | `no_fail_at` | the fails that meet the bound |
 | `min_health` | every `fail` and `warn` without an active suppression |
 | `min_coverage` | every `unknown` and `error` without an active suppression |
-| `required_members` | every `error` |
+| `required_members` | every `error`, and every record of a missing required checker or check (none when it sent nothing) |
 | `suppressions` | every `fail` and `warn` whose suppression is not active |
 | `unknown_health` | every record |
 
@@ -270,6 +283,9 @@ file names its records, policy, day and numbers:
 | `14-invalid-date.json` | an impossible date refuses the set |
 | `15-mixed-subjects.json` | two subjects refuse the set |
 | `16-enum-written-as-an-object.json` | an enum is its name: an object refuses the set |
+| `17-required-checkers-ran.json` | every required checker and check ran: accept |
+| `18-required-checker-missing.json` | a required checker that sent nothing rejects |
+| `19-required-check-only-unknown.json` | an `unknown` is not a run, also under `any` |
 | `report/01-accept.json` | a whole accepting report |
 | `report/02-reject.json` | a whole rejecting report |
 | `report/03-unknown.json` | a report with unknown health |
