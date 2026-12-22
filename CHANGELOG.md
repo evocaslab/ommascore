@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `verdict-report/1` gains `suppressed_count` and `suppressed_weight_share` (percent of the weight that active
+  suppressions leave out of health), and a policy may set `[accept] max_suppressed_share = N` to reject above it;
+  absent from `strict@1` and `standard@1`, so their verdicts do not change.
 - The diagram on the docs site's method page is interactive in the page: point at or focus a box to light its
   neighbours, or play the path. Its frames need `frame-src 'self'`, added to the site's content security policy.
 - A Vue 3 package in `bindings/vue/`: `OmmaVerdict` shows one `verdict-report/1` (not published to a registry yet).

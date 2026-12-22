@@ -17,6 +17,9 @@ describe("golden reports", () => {
     expect(view.get('[data-field="health"]').text()).toMatch(new RegExp(`^${report.health ?? "unknown"}\\b`));
     const coverage = report.coverage === null ? "unknown" : `${report.coverage} %`;
     expect(view.get('[data-field="coverage"]').text().startsWith(coverage)).toBe(true);
+    expect(view.get('[data-field="suppressed"]').text()).toBe(
+      `${report.suppressed_weight_share} % (${report.suppressed_count})`,
+    );
     expect(view.findAll("[data-rule]")).toHaveLength(report.rules.length);
     expect(view.findAll('[data-ok="false"]')).toHaveLength(report.failed.length);
   });

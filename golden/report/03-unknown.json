@@ -28,6 +28,8 @@
     "coverage": 0,
     "partial": true,
     "cap": null,
+    "suppressed_count": 0,
+    "suppressed_weight_share": 0,
     "rules": [
       {
         "rule": "no_fail_at",

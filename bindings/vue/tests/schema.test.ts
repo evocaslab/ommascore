@@ -33,6 +33,8 @@ const report: Keys<Report> = {
   coverage: true,
   partial: true,
   cap: true,
+  suppressed_count: true,
+  suppressed_weight_share: true,
   rules: true,
   failed: true,
   parts: true,

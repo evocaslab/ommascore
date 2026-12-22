@@ -191,8 +191,15 @@ export function aggregate(records, params, today) {
   let checkedWeight = 0;
   let uncheckedWeight = 0;
   let capFails = 0;
+  let suppressedCount = 0;
+  let suppressedWeight = 0;
   for (const r of records) {
-    if (isSuppressed(r, today)) continue;
+    if (isSuppressed(r, today)) {
+      suppressedCount += 1;
+      if (counted(r)) suppressedWeight += Math.max(r.weight, 1) * (params.confidence_weighting ? r.confidence : 100);
+      else if (unchecked(r)) suppressedWeight += Math.max(r.weight, 1) * 100;
+      continue;
+    }
     if (counted(r)) {
       const w = Math.max(r.weight, 1) * (params.confidence_weighting ? r.confidence : 100);
       const credit = r.outcome === "fail" ? 0 : r.outcome === "warn" ? warn : 1000;
@@ -210,7 +217,10 @@ export function aggregate(records, params, today) {
   const capped = cap && capFails > 0 && uncapped !== null && uncapped > cap.health_max;
   const total = checkedWeight + uncheckedWeight;
   const coverage = total > 0 ? roundHalfUp(100 * checkedWeight, total) : null;
+  const all = total + suppressedWeight;
   return {
+    suppressedCount,
+    suppressedWeightShare: all > 0 ? roundHalfUp(100 * suppressedWeight, all) : 0,
     health: capped ? cap.health_max : uncapped,
     uncapped,
     coverage,
@@ -311,6 +321,8 @@ export function report(records, chosen, today) {
     coverage: health.coverage,
     partial: health.partial,
     cap: health.cap,
+    suppressed_count: health.suppressedCount,
+    suppressed_weight_share: health.suppressedWeightShare,
     rules,
     failed: rules
       .filter((r) => !r.ok)

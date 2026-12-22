@@ -81,6 +81,17 @@ all optional. A suppression is **active** on `today` only when all of these hold
 A record with an active suppression is left out of health and coverage and cannot fail `no_fail_at`, `min_health` or
 `min_coverage`. With any other suppression the record counts as its outcome.
 
+Because that raises health, a report also counts what is left out (the counter-metric): `suppressed_count`, the number
+of records with an active suppression, and `suppressed_weight_share`, the share of the weight of **all** records,
+suppressed or not, that is suppressed:
+
+```text
+m      = w for a counted record, u for an unchecked one, 0 for info and n-a   (w and u as below)
+suppressed_weight_share = round(100 * sum(m of suppressed records) / sum(m of all records))
+```
+
+It is an integer from 0 to 100, rounded half up, and 0 when the sum is 0. Both fields are always present.
+
 ## Health and coverage
 
 Take the records without an active suppression. For each **counted** record (`pass`, `good`, `warn`, `fail`):
@@ -143,6 +154,12 @@ a `warn_credit` outside 0 to 1 or a threshold above 100 makes the file invalid.
 | `required_members` | `all-ran` and some record has outcome `error`, suppressed or not (`any` ignores errors); or, under either, a required checker or check is missing |
 | `suppressions` | `unexpired` and a `fail` or `warn` record has a suppression that is not active; `ignore` never fails |
 | `unknown_health` | `reject` and health is unknown; `accept` never fails |
+
+One more rule is optional: `max_suppressed_share = N` in `[accept]` (0 to 100; a larger number makes the file invalid).
+It is absent from `strict@1` and `standard@1`, and a policy without it has no such rule, so existing verdicts do not
+change. When set, a rule `max_suppressed_share` is added at the end of `rules`; it does not hold when
+`suppressed_weight_share > N`, and its records in `failed` are those with an active suppression. Setting it makes a
+policy stricter, never looser.
 
 A checker that was dropped sends no record at all, so `[accept]` can name what must be there, in two optional lists,
 both empty when left out:
@@ -214,8 +231,8 @@ unknown_health = "reject"
 The verdict as data, described by [verdict-report-1.schema.json](../schema/verdict-report-1.schema.json): `schema`,
 `verdict` (`accept` or `reject`), `subject` (`null` for an empty set), `today`, `policy` (`name`, `version`, `hash`,
 `looser_than_default`), `health`, `health_uncapped`, `coverage`, `partial`, `cap` (`null`, or the rule, the number of
-critical fails and `health_max`), `rules` (every rule in the order of the table above, each with `ok` and a `detail`
-text for people) and `failed`.
+critical fails and `health_max`), `suppressed_count`, `suppressed_weight_share`, `rules` (every rule in the order of
+the table above, each with `ok` and a `detail` text for people) and `failed`.
 
 `failed` lists the rules that did not hold, each with the records behind it, in input order:
 
@@ -227,6 +244,7 @@ text for people) and `failed`.
 | `required_members` | every `error`, and every record of a missing required checker or check (none when it sent nothing) |
 | `suppressions` | every `fail` and `warn` whose suppression is not active |
 | `unknown_health` | every record |
+| `max_suppressed_share` | every record with an active suppression |
 
 A list may be empty when a rule fails for want of records. An undecidable set has no report.
 
@@ -289,6 +307,7 @@ file names its records, policy, day and numbers:
 | `report/01-accept.json` | a whole accepting report |
 | `report/02-reject.json` | a whole rejecting report |
 | `report/03-unknown.json` | a report with unknown health |
+| `report/04-suppressed-share.json` | a suppressed fail keeps health at 100 but shows in `suppressed_weight_share` |
 | `diff/01-old-debt-does-not-block.json` | a known fail does not reject a diff |
 | `diff/02-new-and-fixed.json` | a warn that became a fail rejects; a fixed finding and a new warning |
 | `diff/03-checker-did-not-run.json` | a finding whose check errored is unverified, not fixed |

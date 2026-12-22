@@ -549,6 +549,19 @@
         "null"
       ]
     },
+    "suppressed_count": {
+      "description": "How many records an active suppression leaves out of health and coverage.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "suppressed_weight_share": {
+      "description": "The share (percent, 0-100) of the weight of all records that is suppressed now; 0 when there is no weight.",
+      "format": "uint8",
+      "maximum": 255,
+      "minimum": 0,
+      "type": "integer"
+    },
     "today": {
       "description": "The day (`YYYY-MM-DD`) the suppressions were judged on.",
       "type": "string"
@@ -569,6 +582,8 @@
     "coverage",
     "partial",
     "cap",
+    "suppressed_count",
+    "suppressed_weight_share",
     "rules",
     "failed"
   ],

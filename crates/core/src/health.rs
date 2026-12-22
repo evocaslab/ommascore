@@ -67,6 +67,11 @@ pub struct Health {
     pub cap: Option<CapApplied>,
     /// How many records entered health.
     pub counted: usize,
+    /// How many records an active suppression leaves out of health and coverage.
+    pub suppressed_count: usize,
+    /// The share (percent, 0-100, half up) of the weight of all records, suppressed or not, that is suppressed now;
+    /// 0 when there is no weight at all. The counter-metric to health: suppressing findings raises health, this shows it.
+    pub suppressed_weight_share: u8,
 }
 
 const COVERAGE_PARTIAL_BELOW: u8 = 50;
@@ -213,7 +218,13 @@ pub fn aggregate(
     let (mut num, mut den, mut counted_w, mut unchecked_w) = (0_u64, 0_u64, 0_u64, 0_u64);
     let mut counted = 0_usize;
     let mut cap_fails = 0_usize;
-    for r in results.iter().filter(|r| !r.is_suppressed(today)) {
+    let (mut suppressed_count, mut suppressed_w) = (0_usize, 0_u64);
+    for r in results {
+        if r.is_suppressed(today) {
+            suppressed_count += 1;
+            suppressed_w += mass(r, params.confidence_weighting);
+            continue;
+        }
         match r.outcome {
             Outcome::Pass | Outcome::Good | Outcome::Fail | Outcome::Warn => {
                 let w = unit(r, params.confidence_weighting);
@@ -261,7 +272,27 @@ pub fn aggregate(
         partial: coverage.is_some_and(|c| c < COVERAGE_PARTIAL_BELOW),
         cap,
         counted,
+        suppressed_count,
+        suppressed_weight_share: share(suppressed_w, total_w + suppressed_w),
     })
+}
+
+/// `part` of `whole` in percent, half up, at most 100; 0 when there is no weight.
+fn share(part: u64, whole: u64) -> u8 {
+    if whole == 0 {
+        return 0;
+    }
+    u8::try_from(div_round(100 * part, whole).min(100)).unwrap_or(100)
+}
+
+/// What a record weighs for the suppressed share: its health weight when it counts, its coverage weight when it is
+/// `unknown` or `error`, nothing for `info` and `n-a`.
+fn mass(r: &CheckResult, weighting: bool) -> u64 {
+    match r.outcome {
+        Outcome::Pass | Outcome::Good | Outcome::Fail | Outcome::Warn => unit(r, weighting),
+        Outcome::Unknown | Outcome::Error => unit_unchecked(r),
+        Outcome::Info | Outcome::NotApplicable => 0,
+    }
 }
 
 /// Weight of an `unknown` or `error` record for coverage: confidence is taken as 100.

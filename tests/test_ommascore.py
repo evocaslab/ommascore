@@ -272,6 +272,30 @@ def test_warn_credit_rounds_half_up(credit: float, permille: int) -> None:
     assert ScoreParams(warn_credit=credit, confidence_weighting=True).warn_credit_permille() == permille
 
 
+def test_a_suppressed_share_over_the_policy_maximum_rejects() -> None:
+    suppressed = (
+        '{"subject":"a","check":"s","outcome":"fail","weight":30,"confidence":100,'
+        '"suppression":{"why":"w","added":"2026-12-01","until":"2026-12-31"}}'
+    )
+    records = [
+        parse_record('{"subject":"a","check":"p","outcome":"pass","weight":100,"confidence":100}'),
+        parse_record(suppressed),
+    ]
+    # 30 of 130 weight is suppressed: 23 % (half up).
+    text = STRICT_TOML.replace('unknown_health = "reject"', 'unknown_health = "reject"\nmax_suppressed_share = 22')
+    capped = Policy.parse(text)
+    judged = verdict(records, capped, TODAY)
+    assert (judged.health.suppressed_count, judged.health.suppressed_weight_share) == (1, 23)
+    assert [rule.rule for rule in judged.failed] == ["max_suppressed_share"]
+    assert not capped.is_looser_than_default()
+    assert verdict(records, Policy.parse(text.replace("= 22", "= 23")), TODAY).accept
+    plain = verdict(records, Policy.builtin(), TODAY)
+    assert plain.accept
+    assert len(plain.rules) == 6  # the six rules of strict@1; the optional one is absent
+    with pytest.raises(PolicyError, match="max_suppressed_share"):
+        _ = Policy.parse(text.replace("= 22", "= 101"))
+
+
 def test_mixed_subjects_are_refused_even_when_suppressed() -> None:
     records = [
         parse_record('{"subject":"a","check":"c","outcome":"pass","weight":1,"confidence":1}'),

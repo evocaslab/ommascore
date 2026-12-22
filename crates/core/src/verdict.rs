@@ -100,6 +100,9 @@ pub struct AcceptRules {
     /// What no counted result does.
     #[serde(deserialize_with = "by_name::read")]
     pub unknown_health: UnknownHealth,
+    /// The highest share (percent) of the weight that may be suppressed; none (the default) switches the rule off.
+    #[serde(default)]
+    pub max_suppressed_share: Option<u8>,
 }
 
 /// Why a policy file is not usable.
@@ -159,6 +162,9 @@ impl Policy {
         }
         if over(f.accept.min_coverage) {
             return Err(PolicyError::Threshold("min_coverage"));
+        }
+        if f.accept.max_suppressed_share.is_some_and(over) {
+            return Err(PolicyError::Threshold("max_suppressed_share"));
         }
         if f.accept
             .no_fail_at
@@ -436,6 +442,8 @@ pub(crate) fn records_behind<'a>(
             "suppressions" => r.suppression.is_some() && live(r) && bad(r),
             // No record counted, so each of them is why.
             "unknown_health" => true,
+            // The records whose suppression holds: what a reader has to look at.
+            "max_suppressed_share" => accept.max_suppressed_share.is_some() && !live(r),
             _ => false,
         })
         .collect()
@@ -452,7 +460,7 @@ pub fn verdict(
 ) -> Result<Verdict, MixedSubjects> {
     let health = aggregate(results, &policy.score, today)?;
     let a = &policy.accept;
-    let mut rules = Vec::with_capacity(6);
+    let mut rules = Vec::with_capacity(7);
 
     if let Some(b) = a.no_fail_at {
         let hits = records_behind("no_fail_at", results, a, today);
@@ -526,6 +534,18 @@ pub fn verdict(
             "no counted result".to_owned()
         },
     });
+
+    if let Some(max) = a.max_suppressed_share {
+        let share = health.suppressed_weight_share;
+        rules.push(RuleResult {
+            rule: "max_suppressed_share",
+            ok: share <= max,
+            detail: format!(
+                "{share} % of the weight is suppressed ({} record(s)) <= {max}",
+                health.suppressed_count
+            ),
+        });
+    }
 
     Ok(Verdict {
         accept: rules.iter().all(|r| r.ok),
@@ -781,6 +801,46 @@ mod tests {
         // The same records with a suppression that still holds accept.
         let v = verdict(&rs, &Policy::strict(), "2026-11-30");
         assert!(v.accept, "{v}");
+    }
+
+    #[test]
+    fn a_suppressed_share_over_the_policy_maximum_rejects() {
+        let suppressed = |weight| {
+            let mut f = rec(Outcome::Fail, weight, 100);
+            f.suppression = Some(crate::record::Suppression {
+                why: Some("r".into()),
+                added: Some("2026-12-01".into()),
+                until: Some("2026-12-31".into()),
+                ..Default::default()
+            });
+            f
+        };
+        // 30 of 130 weight is suppressed: 23 % (half up).
+        let rs = [rec(Outcome::Pass, 100, 100), suppressed(30)];
+        let text = STRICT_TOML.replace(
+            "unknown_health = \"reject\"",
+            "unknown_health = \"reject\"\nmax_suppressed_share = 22",
+        );
+        let capped = Policy::parse(&text).unwrap();
+        let v = verdict(&rs, &capped, "2026-12-06");
+        assert_eq!(
+            (v.health.suppressed_count, v.health.suppressed_weight_share),
+            (1, 23)
+        );
+        assert!(!v.accept);
+        let failed: Vec<_> = v.failed().map(|r| r.rule).collect();
+        assert_eq!(failed, ["max_suppressed_share"]);
+        assert!(!capped.is_looser_than_default());
+        // 23 holds; the default policy has no such rule and accepts.
+        let at = Policy::parse(&text.replace("= 22", "= 23")).unwrap();
+        assert!(verdict(&rs, &at, "2026-12-06").accept);
+        let plain = verdict(&rs, &Policy::strict(), "2026-12-06");
+        assert!(plain.accept && plain.rules.len() == 6);
+        let over = text.replace("= 22", "= 101");
+        assert_eq!(
+            Policy::parse(&over),
+            Err(PolicyError::Threshold("max_suppressed_share"))
+        );
     }
 
     #[test]

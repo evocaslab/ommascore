@@ -550,6 +550,7 @@ class AcceptRules:
     suppressions: SuppressionRule
     unknown_health: UnknownHealth
     no_fail_at: FailBound | None = None
+    max_suppressed_share: int | None = None
     required_checkers: tuple[str, ...] = ()
     required_checks: tuple[str, ...] = ()
 
@@ -605,10 +606,13 @@ def _accept(value: object) -> AcceptRules:
         "required_checks",
         "suppressions",
         "unknown_health",
+        "max_suppressed_share",
     )
     table = _table(value, "accept", keys)
     bound = table.get("no_fail_at")
+    share = table.get("max_suppressed_share")
     return AcceptRules(
+        max_suppressed_share=None if share is None else _integer(share, "max_suppressed_share"),
         no_fail_at=None if bound is None else _fail_bound(bound),
         min_health=_integer(_required(table, "min_health"), "min_health"),
         min_coverage=_integer(_required(table, "min_coverage"), "min_coverage"),
@@ -715,6 +719,8 @@ class Health:
     partial: bool
     cap: CapApplied | None
     counted: int
+    suppressed_count: int
+    suppressed_weight_share: int
 
 
 def _check_input(records: Sequence[Record], today: str) -> None:
@@ -740,14 +746,26 @@ def _ratio(part: int, whole: int) -> int | None:
     return min((200 * part + whole) // (2 * whole), 100)
 
 
+def _mass(record: Record, *, weighting: bool) -> int:
+    """Give what a record weighs for the suppressed share: its health weight, its coverage weight, or 0."""
+    if record.outcome in _GOOD or record.outcome in _BAD:
+        return max(record.weight, 1) * (record.confidence if weighting else 100)
+    if record.outcome in _UNCHECKED:
+        return max(record.weight, 1) * 100
+    return 0
+
+
 def aggregate(records: Sequence[Record], params: ScoreParams, today: str) -> Health:
     """Health and coverage of the records of one subject; `today` decides which suppressions hold."""
     _check_input(records, today)
     warn = params.warn_credit_permille()
     cap = params.critical_cap
     earned = total = checked = unchecked = counted = cap_fails = 0
+    suppressed_count = suppressed_weight = 0
     for record in records:
         if record.is_suppressed(today):
+            suppressed_count += 1
+            suppressed_weight += _mass(record, weighting=params.confidence_weighting)
             continue
         if record.outcome in _GOOD or record.outcome in _BAD:
             weight = max(record.weight, 1) * (record.confidence if params.confidence_weighting else 100)
@@ -778,6 +796,8 @@ def aggregate(records: Sequence[Record], params: ScoreParams, today: str) -> Hea
         partial=coverage is not None and coverage < _PARTIAL_BELOW,
         cap=applied,
         counted=counted,
+        suppressed_count=suppressed_count,
+        suppressed_weight_share=_ratio(suppressed_weight, checked + unchecked + suppressed_weight) or 0,
     )
 
 
@@ -869,6 +889,8 @@ def _records_behind(rule: str, records: Sequence[Record], accept: AcceptRules, t
         "suppressions": lambda r: r.suppression is not None and live(r) and r.outcome in _BAD,
         # No record counted, so each of them is why.
         "unknown_health": lambda _: True,
+        # The records whose suppression holds: what a reader has to look at.
+        "max_suppressed_share": lambda r: accept.max_suppressed_share is not None and not live(r),
     }
     return [record for record in records if behind[rule](record)]
 
@@ -910,6 +932,11 @@ def _rules(records: Sequence[Record], accept: AcceptRules, health: Health, today
     known = health.value is not None
     detail = "health known" if known else "no counted result"
     add("unknown_health", ok=known or accept.unknown_health == UnknownHealth.ACCEPT, detail=detail)
+    limit = accept.max_suppressed_share
+    if limit is not None:
+        share = health.suppressed_weight_share
+        detail = f"{share} % of the weight is suppressed ({health.suppressed_count} record(s)) <= {limit}"
+        add("max_suppressed_share", ok=share <= limit, detail=detail)
     return tuple(rules)
 
 
@@ -940,6 +967,8 @@ def report(records: Sequence[Record], policy: Policy, today: str) -> dict[str, o
         "coverage": health.coverage,
         "partial": health.partial,
         "cap": None if cap is None else {"rule": cap.rule, "fails": cap.fails, "health_max": cap.health_max},
+        "suppressed_count": health.suppressed_count,
+        "suppressed_weight_share": health.suppressed_weight_share,
         "rules": [{"rule": r.rule, "ok": r.ok, "detail": r.detail} for r in judged.rules],
         "failed": [
             {
