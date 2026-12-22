@@ -19,6 +19,32 @@ The docs site is [docs/site/](docs/site/index.html): try records and see the ver
 specification. The `Pages` workflow publishes it on a merge to `main`. To open it from a clone:
 `python -m http.server -d docs/site` (any static file server works), then <http://localhost:8000/>.
 
+## In plain words
+
+OmmaScore turns the results of many separate checks into one honest answer: "good enough to accept, or not".
+
+Think of the checklist before a long car trip. Someone looks at the tyres, the oil and the lights, and for each item
+writes down "fine", "broken" or "did not look". Some items matter more than others: a flat tyre matters more than a
+dirty window. A "did not look" is never counted as "fine"; it only tells you how much of the car was really looked at.
+You then say: go if nothing important is broken and enough of the car was checked. Anyone who gets the same checklist
+on the same day must reach the same answer.
+
+A tiny example, with three checks: the tests passed (weight 60), the linter found a problem (weight 40), and the
+security scan did not run (weight 60). Health is the credit of the checks that ran: 60 of 100, because the passed
+checks bring 60 and the failed one brings none. Coverage is how much of the weight was really checked: 63 %, because
+the scan that did not run is not counted as a pass. The default policy rejects this: there is a failure, health is
+under 90 and coverage is under 80.
+
+Where the analogy breaks:
+
+- Whoever writes a record also picks its weight and confidence. OmmaScore does not know what really matters; it only
+  makes the arithmetic fair and the same everywhere.
+- A check that is dropped from the pipeline and writes no record at all leaves no trace in a single run. Comparing
+  with an earlier run (`diff`) can notice it; a lone `verdict` cannot.
+- One number hides where the problem is. The report names the failed rules and records; read them, not only the number.
+
+Why OmmaScore, its trade-offs, and comparison with other scoring systems: [docs/why-ommascore.md](docs/why-ommascore.md).
+
 ## Quick start
 
 A record says how one check of one subject went. A passing one:

@@ -37,6 +37,7 @@
     <nav class="toc" aria-labelledby="toc-title">
       <p id="toc-title">On this page</p>
       <ul>
+        <li class="level-2"><a href="#in-plain-words">In plain words</a></li>
         <li class="level-2"><a href="#the-steps">The steps</a></li>
         <li class="level-2"><a href="#the-answers">The answers</a></li>
       </ul>
@@ -46,6 +47,18 @@
 <figure class="diagram"><iframe class="score" src="diagrams/score.svg" title="How a verdict is made: the records are read; a set that cannot be judged is undecidable. Active suppressions are set aside, health and coverage are computed, and the rules of a named policy answer accept or reject." sandbox="allow-scripts"></iframe><iframe class="score-tall" src="diagrams/score-tall.svg" title="How a verdict is made: the records are read; a set that cannot be judged is undecidable. Active suppressions are set aside, health and coverage are computed, and the rules of a named policy answer accept or reject." sandbox="allow-scripts"></iframe><figcaption>From records to a verdict, generated from the Atlas model in docs/architecture/score/. Point at or focus a box to light its neighbours, or play the path; <a href="diagrams/score-tall.svg">open the diagram by itself</a>.</figcaption></figure>
 <p>Tools write one record per check. From those records, a policy and a day, anyone gets the same numbers and the same
 answer. This page is the short way through; the <a href="spec.html">specification</a> holds every rule.</p>
+<h2 id="in-plain-words"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-page"/></svg>In plain words</h2>
+<p>OmmaScore turns the results of many separate checks into one honest answer: &quot;good enough to accept, or not&quot;.</p>
+<p>Think of the checklist before a long car trip: for each item someone writes &quot;fine&quot;, &quot;broken&quot; or &quot;did not look&quot;. Some
+items matter more than others. A &quot;did not look&quot; is never counted as &quot;fine&quot;; it only lowers how much of the car was
+really looked at. You go when nothing important is broken and enough was checked, and anyone with the same checklist on
+the same day reaches the same answer.</p>
+<p>Tiny example: tests pass (weight 60), the linter fails (weight 40), the security scan did not run (weight 60). Health
+is 60, coverage is 63 %, and the default policy rejects it.</p>
+<p>Where the analogy breaks: the writer of a record picks its weight and confidence; a check dropped without any record is
+invisible to a lone <code>verdict</code> (only <code>diff</code> against an earlier run can notice); and one number hides where the problem is.
+The <a href="https://github.com/evocaslab/ommascore/blob/main/README.md#in-plain-words">README</a> tells the same story in full; the
+<a href="https://github.com/evocaslab/ommascore/blob/main/docs/why-ommascore.md">why page</a> weighs it against other systems.</p>
 <h2 id="the-steps"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-list"/></svg>The steps</h2>
 <ol>
 <li><strong>Records.</strong> One <a href="spec.html#the-record-check-result1"><code>check-result/1</code></a> object per check: what was checked, the
