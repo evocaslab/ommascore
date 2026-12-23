@@ -80,7 +80,7 @@ all optional. A suppression is **active** on `today` only when all of these hold
 
 A policy may shorten the 90 days by severity, so that a serious finding has to be looked at again sooner:
 
-```toml
+```text
 [score.suppression_days]   # optional; every key is optional, a whole number 0 to 90
 critical = 14              # weight 90 to 100
 high = 14                  # weight 70 to 89

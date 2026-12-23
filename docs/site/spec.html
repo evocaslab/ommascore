@@ -216,12 +216,12 @@ all optional. A suppression is <strong>active</strong> on <code>today</code> onl
 <li><code>today</code> is not after the last day, which is the earlier of <code>until</code> (when present) and <code>added</code> plus 90 days.</li>
 </ol>
 <p>A policy may shorten the 90 days by severity, so that a serious finding has to be looked at again sooner:</p>
-<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-1"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-1"><span class="k">[score.suppression_days]</span><span class="w">   </span><span class="c1"># optional; every key is optional, a whole number 0 to 90</span>
-<span class="n">critical</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">14</span><span class="w">              </span><span class="c1"># weight 90 to 100</span>
-<span class="n">high</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">14</span><span class="w">                  </span><span class="c1"># weight 70 to 89</span>
-<span class="n">medium</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">30</span><span class="w">                </span><span class="c1"># weight 40 to 69</span>
-<span class="n">low</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">90</span><span class="w">                   </span><span class="c1"># weight 1 to 39</span>
-<span class="n">info</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">90</span><span class="w">                  </span><span class="c1"># weight 0</span></code></pre></div>
+<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-1"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-1">[score.suppression_days]   # optional; every key is optional, a whole number 0 to 90
+critical = 14              # weight 90 to 100
+high = 14                  # weight 70 to 89
+medium = 30                # weight 40 to 69
+low = 90                   # weight 1 to 39
+info = 90                  # weight 0</code></pre></div>
 <p>The number for the band of the record's <code>weight</code> takes the place of 90 in rule 4, whatever the outcome; a level left
 out keeps 90. A number above 90 or an unknown key makes the policy invalid. The table sits under <code>[score]</code> because it
 decides what enters health, so it applies to the parts and to <code>diff</code> too. A suppression past it counts as expired. It
