@@ -54,6 +54,11 @@ jobs:
         with:
           node-version: 24
       - run: uv sync --all-packages --all-groups --locked
+      # The prek hook environments (about 28 of the gate's 80 s were installing them anew on every run).
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/prek
+          key: prek-v1-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
       - run: uv run just q-check
       # Fixers must not change anything in CI: a diff means someone skipped the hooks.
       - run: git diff --exit-code

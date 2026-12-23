@@ -3,4 +3,4 @@ kind: component
 name: "T2 land gate"
 tags: [tier]
 lane: Land
-description: "A pull request with the required check gate (workflow ci: just q-check, with cargo-nextest and cargo-deny installed as prebuilt binaries, and ~/.cargo and target/ cached by rust-cache, plus Node and pnpm for the gate's vue stage), opened by the repos-ship tool; just q-integrity by hand before it."
+description: "A pull request with the required check gate (workflow ci: just q-check, with cargo-nextest and cargo-deny installed as prebuilt binaries, ~/.cargo and target/ cached by rust-cache and the prek hook environments by actions/cache, plus Node and pnpm for the gate's vue stage), opened by the repos-ship tool; just q-integrity by hand before it."
