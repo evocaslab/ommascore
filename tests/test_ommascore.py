@@ -23,6 +23,7 @@ from ommascore import (
     SuppressionState,
     aggregate,
     is_calendar_date,
+    minimal_fix,
     parse_record,
     parse_records,
     report,
@@ -32,6 +33,7 @@ from ommascore import (
 ROOT = Path(__file__).parent.parent
 GOLDEN = sorted((ROOT / "golden").glob("*.json"))
 GOLDEN_REPORTS = sorted((ROOT / "golden" / "report").glob("*.json"))
+GOLDEN_FIXES = sorted((ROOT / "golden" / "fix").glob("*.json"))
 TODAY = "2026-12-06"
 BASE = '"subject":"r","check":"c","outcome":"fail","weight":50,"confidence":100'
 
@@ -68,6 +70,7 @@ def _records(case: dict[str, object]) -> list[Record]:
 def test_the_golden_sets_are_all_there() -> None:
     assert len(GOLDEN) >= 15
     assert len(GOLDEN_REPORTS) >= 3
+    assert len(GOLDEN_FIXES) >= 4
 
 
 @pytest.mark.parametrize("path", GOLDEN, ids=[path.stem for path in GOLDEN])
@@ -103,6 +106,14 @@ def test_golden_report(path: Path) -> None:
     built = report(_records(case), Policy.builtin(_text(case, "policy")), _text(case, "today"))
     # As text, so that the order of the keys counts too.
     assert json.dumps(built) == json.dumps(case["report"])
+
+
+@pytest.mark.parametrize("path", GOLDEN_FIXES, ids=[path.stem for path in GOLDEN_FIXES])
+def test_golden_fix(path: Path) -> None:
+    case = _case(path)
+    inline = "policy_text" in case
+    policy = Policy.parse(_text(case, "policy_text")) if inline else Policy.builtin(_text(case, "policy"))
+    assert minimal_fix(_records(case), policy, _text(case, "today")) == case["fix"]
 
 
 @pytest.mark.parametrize(("name", "text"), [("strict", STRICT_TOML), ("standard", STANDARD_TOML)])
@@ -329,6 +340,9 @@ def test_mixed_subjects_are_refused_even_when_suppressed() -> None:
         ('required_members = "all-ran"', 'required_members = "some"'),
         ('suppressions = "unexpired"', "suppressions = { unexpired = 1 }"),
         ("[accept]", '[accept]\nrequired_checks = "a"'),
+        ("[accept]", "[accept]\nmin_checker_health = 101"),
+        ("[accept]", "[score.suppression_days]\nhigh = 91\n\n[accept]"),
+        ("[accept]", "[score.suppression_days]\nsevere = 1\n\n[accept]"),
         ("[accept]", "[accept]\nrequired_checkers = [1]"),
         ("no_fail_at = { min_severity = 40, min_confidence = 0 }", "no_fail_at = [40, 0]"),
         ("[accept]", "[accept"),

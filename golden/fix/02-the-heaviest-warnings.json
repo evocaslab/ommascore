@@ -1,0 +1,12 @@
+{
+  "name": "health 68 needs 90: the two heaviest warnings are enough, the lightest may stay",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 50, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "outcome": "warn", "weight": 60, "confidence": 100 },
+    { "subject": "repo:x", "check": "c", "outcome": "warn", "weight": 20, "confidence": 100 },
+    { "subject": "repo:x", "check": "d", "outcome": "warn", "weight": 10, "confidence": 100 }
+  ],
+  "fix": [1, 2]
+}

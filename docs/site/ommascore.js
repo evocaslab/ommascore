@@ -165,14 +165,21 @@ export function readLines(source) {
   return records;
 }
 
-export function isSuppressed(record, today) {
+/** `[score.suppression_days]`: the most days a suppression on a record of this weight holds. */
+function suppressionDays(weight, days) {
+  const bands = [[90, "critical"], [70, "high"], [40, "medium"], [1, "low"], [0, "info"]];
+  const [, level] = bands.find(([lowest]) => weight >= lowest);
+  return Math.min(days?.[level] ?? MAX_SUPPRESSION_DAYS, MAX_SUPPRESSION_DAYS);
+}
+
+export function isSuppressed(record, today, params) {
   const s = record.suppression;
   if (!s || s.why === undefined || isBlank(s.why)) return false;
   if (s.state !== undefined && s.state !== "active") return false;
   const now = dayNumber(today);
   const added = s.added === undefined ? null : dayNumber(s.added);
   if (now === null || added === null) return false;
-  let last = added + MAX_SUPPRESSION_DAYS;
+  let last = added + suppressionDays(record.weight, params?.suppression_days);
   if (s.until !== undefined) last = Math.min(last, dayNumber(s.until));
   return now >= added && now <= last;
 }
@@ -194,7 +201,7 @@ export function aggregate(records, params, today) {
   let suppressedCount = 0;
   let suppressedWeight = 0;
   for (const r of records) {
-    if (isSuppressed(r, today)) {
+    if (isSuppressed(r, today, params)) {
       suppressedCount += 1;
       if (counted(r)) suppressedWeight += Math.max(r.weight, 1) * (params.confidence_weighting ? r.confidence : 100);
       else if (unchecked(r)) suppressedWeight += Math.max(r.weight, 1) * 100;
@@ -242,9 +249,26 @@ function missingRequired(records, accept) {
   };
 }
 
-function recordsBehind(rule, records, accept, today) {
+const checkerOf = (r) => (r.checker === undefined ? null : withoutVersion(r.checker));
+
+/** The checkers, in order of first appearance, whose own health is below `min`. */
+function checkersBelow(records, params, min, today) {
+  return [...new Set(records.map(checkerOf))]
+    .map((name) => {
+      const own = records.filter((r) => checkerOf(r) === name);
+      return { name, health: aggregate(own, params, today).health };
+    })
+    .filter((c) => c.health !== null && c.health < min);
+}
+
+function recordsBehind(rule, records, policy, today) {
+  const accept = policy.accept;
   const missing = missingRequired(records, accept);
-  const live = (r) => !isSuppressed(r, today);
+  const live = (r) => !isSuppressed(r, today, policy.score);
+  const below =
+    rule === "min_checker_health"
+      ? checkersBelow(records, policy.score, accept.min_checker_health, today).map((c) => c.name)
+      : [];
   const filters = {
     no_fail_at: (r) =>
       r.outcome === "fail" &&
@@ -259,6 +283,7 @@ function recordsBehind(rule, records, accept, today) {
       missing.checkers.some((name) => ofChecker(r, name)),
     suppressions: (r) => r.suppression !== undefined && live(r) && bad(r),
     unknown_health: () => true,
+    min_checker_health: (r) => live(r) && bad(r) && below.includes(checkerOf(r)),
   };
   return records.filter(filters[rule]);
 }
@@ -276,7 +301,7 @@ export function report(records, chosen, today) {
   }
   const a = policy.accept;
   const health = aggregate(records, policy.score, today);
-  const behind = (rule) => recordsBehind(rule, records, a, today);
+  const behind = (rule) => recordsBehind(rule, records, policy, today);
   const rules = [];
   const rule = (name, ok, detail) => rules.push({ rule: name, ok, detail });
   if (a.no_fail_at) {
@@ -301,7 +326,7 @@ export function report(records, chosen, today) {
     (a.required_members === "any" || errors === 0) && missing.length === 0,
     `${errors} checker(s) did not run` + (missing.length > 0 ? `; missing required: ${missing.join(", ")}` : ""),
   );
-  const valid = records.filter((r) => isSuppressed(r, today)).length;
+  const valid = records.filter((r) => isSuppressed(r, today, policy.score)).length;
   const expired = behind("suppressions").length;
   rule(
     "suppressions",
@@ -310,6 +335,16 @@ export function report(records, chosen, today) {
   );
   const known = health.health !== null;
   rule("unknown_health", known || a.unknown_health === "accept", known ? "health known" : "no counted result");
+  if (a.min_checker_health !== undefined) {
+    const min = a.min_checker_health;
+    const below = checkersBelow(records, policy.score, min, today);
+    const named = below.map((c) => `${c.name ?? "(no checker)"} ${c.health}`).join(", ");
+    rule(
+      "min_checker_health",
+      below.length === 0,
+      `${below.length} checker(s) below health ${min}` + (below.length > 0 ? `: ${named}` : ""),
+    );
+  }
   return {
     schema: "verdict-report/1",
     verdict: rules.every((r) => r.ok) ? "accept" : "reject",

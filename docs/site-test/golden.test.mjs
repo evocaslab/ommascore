@@ -20,9 +20,10 @@ function inlinePolicy(source) {
   const policy = { hash: "", looser: false };
   let table = policy;
   for (const line of source.split("\n").filter((l) => l !== "")) {
-    const header = /^\[([a-z_]+)\]$/.exec(line);
+    const header = /^\[([a-z_]+)(?:\.([a-z_]+))?\]$/.exec(line);
     if (header) {
-      table = policy[header[1]] = {};
+      const [, name, sub] = header;
+      table = sub === undefined ? (policy[name] = {}) : (policy[name][sub] = {});
       continue;
     }
     const [, key, value] = /^([a-z_]+) = (.*)$/.exec(line);

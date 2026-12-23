@@ -14,7 +14,7 @@ use sha2::{Digest, Sha256};
 use crate::by_name::{self, Named};
 use crate::diff::without_version;
 use crate::health::{Health, MixedSubjects, ScoreParams, aggregate};
-use crate::record::{CheckResult, Outcome, Polarity};
+use crate::record::{CheckResult, MAX_SUPPRESSION_DAYS, Outcome, Polarity};
 
 const STRICT_TOML: &str = include_str!("../policies/strict.toml");
 const STANDARD_TOML: &str = include_str!("../policies/standard.toml");
@@ -103,6 +103,10 @@ pub struct AcceptRules {
     /// The highest share (percent) of the weight that may be suppressed; none (the default) switches the rule off.
     #[serde(default)]
     pub max_suppressed_share: Option<u8>,
+    /// The lowest health each checker's own records must have, so another checker's passes cannot dilute its
+    /// findings; none (the default) switches the rule off.
+    #[serde(default)]
+    pub min_checker_health: Option<u8>,
 }
 
 /// Why a policy file is not usable.
@@ -117,6 +121,9 @@ pub enum PolicyError {
     /// A threshold above 100.
     #[error("{0} is above 100")]
     Threshold(&'static str),
+    /// A `[score.suppression_days]` level above the 90 days of the standard.
+    #[error("suppression_days {0} is above 90")]
+    SuppressionDays(u8),
     /// `name@version` names no built-in policy.
     #[error("unknown policy {0:?}; built in: strict@1, standard@1")]
     Unknown(String),
@@ -165,6 +172,19 @@ impl Policy {
         }
         if f.accept.max_suppressed_share.is_some_and(over) {
             return Err(PolicyError::Threshold("max_suppressed_share"));
+        }
+        if f.accept.min_checker_health.is_some_and(over) {
+            return Err(PolicyError::Threshold("min_checker_health"));
+        }
+        if let Some(days) = f
+            .score
+            .suppression_days
+            .levels()
+            .into_iter()
+            .flatten()
+            .find(|d| u16::from(*d) > MAX_SUPPRESSION_DAYS)
+        {
+            return Err(PolicyError::SuppressionDays(days));
         }
         if f.accept
             .no_fail_at
@@ -408,20 +428,63 @@ fn missing_required<'a>(
     (checkers, checks)
 }
 
+/// The checker of a record without a trailing version; none for a record that names no checker.
+fn checker_of(r: &CheckResult) -> Option<&str> {
+    r.checker.as_deref().map(without_version)
+}
+
+/// A checker and the health of its own records.
+type CheckerHealth<'a> = (Option<&'a str>, u8);
+
+/// The checkers, in the order they first appear, whose own health is below `min`. Records without a checker are one
+/// group; a checker with no counted record has no health and is left to the other rules.
+fn checkers_below<'a>(
+    results: &'a [CheckResult],
+    params: &ScoreParams,
+    min: u8,
+    today: &str,
+) -> Vec<CheckerHealth<'a>> {
+    let mut names: Vec<Option<&str>> = Vec::new();
+    for r in results {
+        if !names.contains(&checker_of(r)) {
+            names.push(checker_of(r));
+        }
+    }
+    names
+        .into_iter()
+        .filter_map(|name| {
+            let own: Vec<CheckResult> = results
+                .iter()
+                .filter(|r| checker_of(r) == name)
+                .cloned()
+                .collect();
+            let health = aggregate(&own, params, today).ok()?.value?;
+            (health < min).then_some((name, health))
+        })
+        .collect()
+}
+
 /// The records that count against `rule`: what a reader has to look at when it does not hold. The one place that
 /// says which record fails which rule, shared by [`verdict()`] and the report.
 pub(crate) fn records_behind<'a>(
     rule: &str,
     results: &'a [CheckResult],
-    accept: &AcceptRules,
+    policy: &Policy,
     today: &str,
 ) -> Vec<&'a CheckResult> {
-    let live = |r: &CheckResult| !r.is_suppressed(today);
+    let accept = &policy.accept;
+    let live = |r: &CheckResult| !policy.score.suppresses(r, today);
     let bad = |r: &CheckResult| r.outcome.polarity() == Polarity::Bad;
     let (checkers, checks) = if rule == "required_members" {
         missing_required(results, accept)
     } else {
         (Vec::new(), Vec::new())
+    };
+    let below = match accept.min_checker_health {
+        Some(min) if rule == "min_checker_health" => {
+            checkers_below(results, &policy.score, min, today)
+        }
+        _ => Vec::new(),
     };
     results
         .iter()
@@ -444,9 +507,50 @@ pub(crate) fn records_behind<'a>(
             "unknown_health" => true,
             // The records whose suppression holds: what a reader has to look at.
             "max_suppressed_share" => accept.max_suppressed_share.is_some() && !live(r),
+            "min_checker_health" => {
+                live(r) && bad(r) && below.iter().any(|(name, _)| *name == checker_of(r))
+            }
             _ => false,
         })
         .collect()
+}
+
+/// The rules a policy has only when it sets them, in the order they follow the others.
+fn optional_rules(
+    results: &[CheckResult],
+    policy: &Policy,
+    health: &Health,
+    today: &str,
+) -> Vec<RuleResult> {
+    let mut rules = Vec::new();
+    if let Some(max) = policy.accept.max_suppressed_share {
+        let share = health.suppressed_weight_share;
+        rules.push(RuleResult {
+            rule: "max_suppressed_share",
+            ok: share <= max,
+            detail: format!(
+                "{share} % of the weight is suppressed ({} record(s)) <= {max}",
+                health.suppressed_count
+            ),
+        });
+    }
+    if let Some(min) = policy.accept.min_checker_health {
+        let below = checkers_below(results, &policy.score, min, today);
+        let mut detail = format!("{} checker(s) below health {min}", below.len());
+        if !below.is_empty() {
+            let named: Vec<String> = below
+                .iter()
+                .map(|(name, health)| format!("{} {health}", name.unwrap_or("(no checker)")))
+                .collect();
+            detail = format!("{detail}: {}", named.join(", "));
+        }
+        rules.push(RuleResult {
+            rule: "min_checker_health",
+            ok: below.is_empty(),
+            detail,
+        });
+    }
+    rules
 }
 
 /// Judge `results` (one subject) with `policy`. `today` (`YYYY-MM-DD`) decides which suppressions still hold.
@@ -460,10 +564,10 @@ pub fn verdict(
 ) -> Result<Verdict, MixedSubjects> {
     let health = aggregate(results, &policy.score, today)?;
     let a = &policy.accept;
-    let mut rules = Vec::with_capacity(7);
+    let mut rules = Vec::with_capacity(8);
 
     if let Some(b) = a.no_fail_at {
-        let hits = records_behind("no_fail_at", results, a, today);
+        let hits = records_behind("no_fail_at", results, policy, today);
         let first = hits
             .first()
             .map_or_default(|r| format!(" [check {}]", r.check));
@@ -517,8 +621,11 @@ pub fn verdict(
         detail,
     });
 
-    let valid = results.iter().filter(|r| r.is_suppressed(today)).count();
-    let bad = records_behind("suppressions", results, a, today).len();
+    let valid = results
+        .iter()
+        .filter(|r| policy.score.suppresses(r, today))
+        .count();
+    let bad = records_behind("suppressions", results, policy, today).len();
     rules.push(RuleResult {
         rule: "suppressions",
         ok: a.suppressions == SuppressionRule::Ignore || bad == 0,
@@ -535,17 +642,7 @@ pub fn verdict(
         },
     });
 
-    if let Some(max) = a.max_suppressed_share {
-        let share = health.suppressed_weight_share;
-        rules.push(RuleResult {
-            rule: "max_suppressed_share",
-            ok: share <= max,
-            detail: format!(
-                "{share} % of the weight is suppressed ({} record(s)) <= {max}",
-                health.suppressed_count
-            ),
-        });
-    }
+    rules.extend(optional_rules(results, policy, &health, today));
 
     Ok(Verdict {
         accept: rules.iter().all(|r| r.ok),
@@ -730,7 +827,7 @@ mod tests {
             let v = verdict(&rs, &policy, "2026-12-06");
             assert!(!members(&v).ok, "{outcome}: {v}");
             assert_eq!(
-                records_behind("required_members", &rs, &policy.accept, "2026-12-06"),
+                records_behind("required_members", &rs, &policy, "2026-12-06"),
                 [&rs[1]],
                 "{outcome}"
             );
@@ -762,7 +859,7 @@ mod tests {
         let v = verdict(&rs, &policy, "2026-12-06");
         assert!(!members(&v).ok, "{v}");
         assert_eq!(
-            records_behind("required_members", &rs, &policy.accept, "2026-12-06"),
+            records_behind("required_members", &rs, &policy, "2026-12-06"),
             [&rs[1], &rs[2]]
         );
         let ran = [rs[1].clone(), by("p", "t", Outcome::Pass)];
@@ -841,6 +938,57 @@ mod tests {
             Policy::parse(&over),
             Err(PolicyError::Threshold("max_suppressed_share"))
         );
+    }
+
+    #[test]
+    fn a_checker_floor_is_not_diluted_by_another_checker() {
+        let mut rs: Vec<CheckResult> = (0..200).map(|_| by("p", "noisy", Outcome::Pass)).collect();
+        rs.push(by("w", "quiet 1.0", Outcome::Warn));
+        let plain = verdict(&rs, &Policy::strict(), "2026-12-06");
+        assert!(plain.accept, "{plain}");
+        let policy = requiring("min_checker_health = 90");
+        let v = verdict(&rs, &policy, "2026-12-06");
+        assert!(!v.accept);
+        assert_eq!(
+            v.rules.last().map(|r| r.detail.as_str()),
+            Some("1 checker(s) below health 90: quiet 50")
+        );
+        assert_eq!(
+            records_behind("min_checker_health", &rs, &policy, "2026-12-06"),
+            [&rs[200]]
+        );
+        assert!(!policy.is_looser_than_default());
+        assert!(verdict(&rs, &requiring("min_checker_health = 50"), "2026-12-06").accept);
+        assert_eq!(
+            Policy::parse(&format!("{STRICT_TOML}min_checker_health = 101\n")),
+            Err(PolicyError::Threshold("min_checker_health"))
+        );
+    }
+
+    #[test]
+    fn a_policy_shortens_a_suppression_by_severity() {
+        let with =
+            |days: &str| Policy::parse(&format!("{STRICT_TOML}[score.suppression_days]\n{days}\n"));
+        let policy = with("critical = 14\nhigh = 14").unwrap();
+        let suppressed = |weight| {
+            let mut f = rec(Outcome::Fail, weight, 100);
+            f.suppression = Some(crate::record::Suppression {
+                why: Some("r".into()),
+                added: Some("2026-12-01".into()),
+                ..Default::default()
+            });
+            [rec(Outcome::Pass, 100, 100), f]
+        };
+        for weight in [70, 90] {
+            assert!(verdict(&suppressed(weight), &policy, "2026-12-15").accept);
+            let v = verdict(&suppressed(weight), &policy, "2026-12-16");
+            assert!(v.failed().any(|r| r.rule == "suppressions"), "{v}");
+            assert!(verdict(&suppressed(weight), &Policy::strict(), "2026-12-16").accept);
+        }
+        // A level left out keeps the 90 days.
+        assert!(verdict(&suppressed(39), &policy, "2027-03-01").accept);
+        assert!(!policy.is_looser_than_default());
+        assert_eq!(with("low = 91"), Err(PolicyError::SuppressionDays(91)));
     }
 
     #[test]

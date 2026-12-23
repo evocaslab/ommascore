@@ -107,7 +107,9 @@ It holds `verdict` (`accept` or `reject`), `subject`, `today`, the `policy` (nam
 default), `health`, `health_uncapped`, `coverage`, `partial`, `cap`, `suppressed_count` and `suppressed_weight_share` (the share of the
 weight that active suppressions leave out of health: suppressing findings raises health, this shows it), every rule in
 `rules`, and in `failed` each rule that did not hold with the records behind it. A policy may add
-`max_suppressed_share = N` to `[accept]` to reject above that share. Unknown health or coverage is `null`, never 0 or 100. Nothing is printed
+`max_suppressed_share = N` to `[accept]` to reject above that share, `min_checker_health = N` to ask that health of each
+checker on its own, and `[score.suppression_days]` to end suppressions of serious findings sooner than 90 days
+([docs/spec.md](docs/spec.md#policies)). Unknown health or coverage is `null`, never 0 or 100. Nothing is printed
 when it cannot decide (exit 2). Schema: [schema/verdict-report-1.schema.json](schema/verdict-report-1.schema.json).
 
 ## Explain, SARIF, Markdown and badge
@@ -121,7 +123,8 @@ cargo run -q -p ommascore -- verdict --format sarif results.jsonl     # SARIF 2.
 cargo run -q -p ommascore -- verdict --format badge results.jsonl     # a shields.io endpoint, e.g. "accept 92"
 ```
 
-`explain` is `verdict --format explain`. The SARIF log holds one result per record behind each failed rule and the
+`explain` is `verdict --format explain`; on a reject it ends with the minimal fix, the records to make pass for an
+accept. The SARIF log holds one result per record behind each failed rule and the
 verdict in the run properties; an accept has no results, so read `properties.verdict`, never an empty list alone. The
 badge is grey when health is unknown, never green. They are pure functions of the report in
 `ommascore_core::render`. `--json` equals `--format json`; `diff` takes only a line or `--json`.

@@ -126,6 +126,7 @@ fn the_conformance_table_lists_exactly_the_golden_cases() {
     for (dir, prefix) in [
         ("golden", ""),
         ("golden/diff", "diff/"),
+        ("golden/fix", "fix/"),
         ("golden/report", "report/"),
     ] {
         for entry in fs::read_dir(root().join(dir)).unwrap() {

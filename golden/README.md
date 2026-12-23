@@ -29,6 +29,12 @@ A case that must not be judged at all has `"expect": { "refused": "<text>" }` in
 `report/*.json` holds `{name, policy, today, results, report}`: `report` is the whole `verdict-report/1` object for those
 records, compared field by field, so it also fixes which records each failed rule names.
 
+## Fix cases
+
+`fix/*.json` holds `{name, policy or policy_text, today, results, fix}`: `fix` is the minimal fix of the
+specification, the positions (from 0) of the records to turn into a `pass`, or `null` when no fix of records reaches
+accept.
+
 ## Diff cases
 
 `diff/*.json` holds `{name, policy, today, old, new, report}`: `report` is the whole `diff-report/1` object for the two

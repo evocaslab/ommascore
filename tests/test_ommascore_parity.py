@@ -178,6 +178,10 @@ def _policy_text(rng: random.Random) -> str:
     if rng.random() < 0.8:
         cap = f"health_max = {_level(rng)}, min_severity = {_level(rng)}, min_confidence = {_level(rng)}"
         lines.append(f"critical_cap = {{ {cap} }}")
+    if rng.random() < 0.4:
+        levels = rng.sample(("critical", "high", "medium", "low", "info"), k=rng.randint(0, 3))
+        days = ", ".join(f"{level} = {rng.choice((0, 1, 5, 14, 90))}" for level in levels)
+        lines.append(f"suppression_days = {{ {days} }}")
     lines.append("[accept]")
     if rng.random() < 0.8:
         lines.append(f"no_fail_at = {{ min_severity = {_level(rng)}, min_confidence = {_level(rng)} }}")
@@ -194,6 +198,9 @@ def _policy_text(rng: random.Random) -> str:
         if rng.random() < 0.4:
             # A JSON array of strings is also a TOML array.
             lines.append(f"{key} = {json.dumps(rng.choices(values, k=rng.choice((0, 1, 1, 2))))}")
+    lines.extend(
+        f"{key} = {_level(rng)}" for key in ("max_suppressed_share", "min_checker_health") if rng.random() < 0.3
+    )
     return "\n".join(lines) + "\n"
 
 

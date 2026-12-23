@@ -7,10 +7,10 @@
 use std::fmt::Write as _;
 use std::io::{Read, Write};
 
-use ommascore_core::render::{badge, explain, markdown, sarif};
+use ommascore_core::render::{badge, explain, fix_hint, markdown, sarif};
 use ommascore_core::{
     CheckResult, PartHealth, by_part, by_subject, check_result_schema, diff, diff_report_schema,
-    report, verdict, verdict_report_schema,
+    minimal_fix, report, verdict, verdict_report_schema,
 };
 
 use crate::input::{By, Format, Options, records};
@@ -152,6 +152,14 @@ fn judge(results: &[CheckResult], o: &Options) -> Result<Done, String> {
         let mut r = report(results, &o.policy, &o.today).map_err(|e| e.to_string())?;
         r.parts = parts;
         let text = match o.format {
+            Format::Explain if r.exit_code() != 0 => {
+                let fix = minimal_fix(results, &o.policy, &o.today).map_err(|e| e.to_string())?;
+                Ok(format!(
+                    "{}\n\n{}",
+                    explain(&r).trim_end(),
+                    fix_hint(results, fix.as_deref())
+                ))
+            }
             Format::Explain => Ok(explain(&r).trim_end().to_owned()),
             Format::Markdown => Ok(markdown(&r).trim_end().to_owned()),
             Format::Sarif => serde_json::to_string(&sarif(&r)),
@@ -269,6 +277,10 @@ mod tests {
         let (code, out, _) = go(&["explain", "--today", "2026-12-06"], &both());
         assert_eq!(code, 1, "{out}");
         assert!(out.contains("Not held: no_fail_at"), "{out}");
+        assert!(
+            out.contains("Minimal fix: make these 1 record(s) pass"),
+            "{out}"
+        );
         let (code2, out2, _) = go(
             &["verdict", "--format", "explain", "--today", "2026-12-06"],
             &both(),

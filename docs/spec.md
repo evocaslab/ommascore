@@ -78,6 +78,22 @@ all optional. A suppression is **active** on `today` only when all of these hold
 3. `added` is present and `today` is not before it;
 4. `today` is not after the last day, which is the earlier of `until` (when present) and `added` plus 90 days.
 
+A policy may shorten the 90 days by severity, so that a serious finding has to be looked at again sooner:
+
+```text
+[score.suppression_days]   # optional; every key is optional, a whole number 0 to 90
+critical = 14              # weight 90 to 100
+high = 14                  # weight 70 to 89
+medium = 30                # weight 40 to 69
+low = 90                   # weight 1 to 39
+info = 90                  # weight 0
+```
+
+The number for the band of the record's `weight` takes the place of 90 in rule 4, whatever the outcome; a level left
+out keeps 90. A number above 90 or an unknown key makes the policy invalid. The table sits under `[score]` because it
+decides what enters health, so it applies to the parts and to `diff` too. A suppression past it counts as expired. It
+only tightens, so it never makes a policy looser than default.
+
 A record with an active suppression is left out of health and coverage and cannot fail `no_fail_at`, `min_health` or
 `min_coverage`. With any other suppression the record counts as its outcome.
 
@@ -160,6 +176,17 @@ It is absent from `strict@1` and `standard@1`, and a policy without it has no su
 change. When set, a rule `max_suppressed_share` is added at the end of `rules`; it does not hold when
 `suppressed_weight_share > N`, and its records in `failed` are those with an active suppression. Setting it makes a
 policy stricter, never looser.
+
+Another optional rule is `min_checker_health = N` in `[accept]` (0 to 100; a larger number makes the file invalid),
+against dilution: hundreds of easy passes of one checker can lift the pooled health over `min_health` and hide the
+findings of another. Records are grouped by `checker`, compared without a trailing version (as below); the records that
+name none are one group. Each group's health is computed as the whole set's is, with the same `[score]` table (critical
+cap and suppressions included). The rule does not hold when a group's health is known and below `N`; a group with
+unknown health is left to the other rules. It follows `max_suppressed_share` in `rules`, its `detail` is
+`K checker(s) below health N`, followed when `K > 0` by `: name health, ...` in the order the checkers first appear
+(`(no checker)` for the unnamed group), and its records in `failed` are the `fail` and `warn` records without an active
+suppression of those groups. Without it there is no such rule. There is no weight cap, see
+[decision 0004](decisions/0004-checker-floor-not-weight-cap.md).
 
 A checker that was dropped sends no record at all, so `[accept]` can name what must be there, in two optional lists,
 both empty when left out:
@@ -245,14 +272,36 @@ the table above, each with `ok` and a `detail` text for people) and `failed`.
 | `suppressions` | every `fail` and `warn` whose suppression is not active |
 | `unknown_health` | every record |
 | `max_suppressed_share` | every record with an active suppression |
+| `min_checker_health` | every `fail` and `warn` without an active suppression of the checkers below the number |
 
 A list may be empty when a rule fails for want of records. An undecidable set has no report.
 
 A command that implements the verdict exits 0 for accept, 1 for reject and 2 for undecidable.
 
 A report may also hold `parts`, only when asked for: health, coverage and `partial` of the records of each part (`kind`
-and `id`, in the order they first appear; `null` for both for the records without a part). `parent` rolls nothing up,
-and the parts do not change the verdict.
+and `id`, in the order they first appear; `null` for both for the records without a part). `parent` rolls nothing up
+([decision 0005](decisions/0005-no-part-parent-rollup.md)), and the parts do not change the verdict.
+
+## Minimal fix
+
+For a rejected set an implementation may say which records to fix. Fixing a record means reading it as a `pass`
+without a suppression, weight and confidence kept; only `fail`, `warn`, `unknown` and `error` records can be fixed.
+
+1. A set that is accepted needs nothing: the fix is empty.
+2. Fix every fixable record. If that is still rejected (a required checker or check sent nothing, no records), there is
+   no fix.
+3. Give records back one at a time, ordered by `impact` from the smallest, and of equal impact the later record first;
+   a record stays given back when the set is still accepted.
+
+```text
+impact = max(weight, 1) * c * (1000 - credit)
+c      = confidence, or 100 for unknown and error and when confidence_weighting is false
+credit = round(1000 * warn_credit) for a warn without an active suppression, else 0
+```
+
+No record of the result can be left out. When `min_health` is the only rule that fails it is also the smallest such
+set; in general the smallest is not promised, as finding it is a search over every subset. The `explain` output of the
+command appends this list to a reject; the report `verdict-report/1` does not hold it.
 
 ## Comparing two runs: `diff-report/1`
 
@@ -304,6 +353,13 @@ file names its records, policy, day and numbers:
 | `17-required-checkers-ran.json` | every required checker and check ran: accept |
 | `18-required-checker-missing.json` | a required checker that sent nothing rejects |
 | `19-required-check-only-unknown.json` | an `unknown` is not a run, also under `any` |
+| `20-suppression-past-the-severity-ttl.json` | a policy's shorter lifetime for high findings |
+| `21-suppression-within-the-severity-ttl.json` | the same suppression on its last day |
+| `22-checker-below-its-floor.json` | many passes of one checker do not hide another's warning |
+| `fix/01-the-blocking-fail.json` | the minimal fix of a blocking fail |
+| `fix/02-the-heaviest-warnings.json` | the heaviest warnings, to reach `min_health` |
+| `fix/03-nothing-to-fix.json` | no fix when a required checker sent nothing |
+| `fix/04-the-broken-checker.json` | an `error` must be fixed, an `unknown` may stay |
 | `report/01-accept.json` | a whole accepting report |
 | `report/02-reject.json` | a whole rejecting report |
 | `report/03-unknown.json` | a report with unknown health |

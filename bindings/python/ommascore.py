@@ -23,7 +23,7 @@ import math
 import re
 import tomllib
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import Final, TypeIs, override
 
@@ -264,23 +264,26 @@ class Suppression:
     where: str | None = None
     state: SuppressionState | None = None
 
-    def state_on(self, today: str) -> SuppressionState:
-        """Where the suppression stands on `today`; anything that is not a date means it does not hold."""
+    def state_on(self, today: str, days: int = MAX_SUPPRESSION_DAYS) -> SuppressionState:
+        """Where the suppression stands on `today`; anything that is not a date means it does not hold.
+
+        It holds at most `days` days after `added`, never more than `MAX_SUPPRESSION_DAYS`.
+        """
         if self.why is None or not self.why.strip(_BLANK):
             return SuppressionState.NO_REASON
         if self.state is not None and self.state != SuppressionState.ACTIVE:
             return self.state
-        return SuppressionState.ACTIVE if self._in_window(today) else SuppressionState.EXPIRED
+        return SuppressionState.ACTIVE if self._in_window(today, days) else SuppressionState.EXPIRED
 
-    def is_active(self, today: str) -> bool:
-        return self.state_on(today) == SuppressionState.ACTIVE
+    def is_active(self, today: str, days: int = MAX_SUPPRESSION_DAYS) -> bool:
+        return self.state_on(today, days) == SuppressionState.ACTIVE
 
-    def _in_window(self, today: str) -> bool:
+    def _in_window(self, today: str, days: int) -> bool:
         day = _day_number(today)
         added = None if self.added is None else _day_number(self.added)
         if day is None or added is None:
             return False
-        last = added + MAX_SUPPRESSION_DAYS
+        last = added + min(days, MAX_SUPPRESSION_DAYS)
         if self.until is not None:
             until = _day_number(self.until)
             if until is None:
@@ -518,12 +521,34 @@ class CriticalCap:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class SuppressionDays:
+    """`[score.suppression_days]`: the longest a suppression holds, by the severity band of the record's weight."""
+
+    critical: int | None = None
+    high: int | None = None
+    medium: int | None = None
+    low: int | None = None
+    info: int | None = None
+
+    def for_weight(self, weight: int) -> int:
+        bands = ((90, self.critical), (70, self.high), (40, self.medium), (1, self.low), (0, self.info))
+        days = next((days for lowest, days in bands if weight >= lowest), None)
+        return MAX_SUPPRESSION_DAYS if days is None else days
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ScoreParams:
     """How health is computed: the `[score]` table of a policy."""
 
     warn_credit: float
     confidence_weighting: bool
     critical_cap: CriticalCap | None = None
+    suppression_days: SuppressionDays = SuppressionDays()
+
+    def suppresses(self, record: Record, today: str) -> bool:
+        """Tell whether a suppression on `record` holds on `today`: what leaves it out of health."""
+        held = record.suppression
+        return held is not None and held.is_active(today, self.suppression_days.for_weight(record.weight))
 
     def warn_credit_permille(self) -> int:
         """Give the credit of a `warn` in thousandths, rounded half up (not Python's `round`, which rounds to even)."""
@@ -551,6 +576,7 @@ class AcceptRules:
     unknown_health: UnknownHealth
     no_fail_at: FailBound | None = None
     max_suppressed_share: int | None = None
+    min_checker_health: int | None = None
     required_checkers: tuple[str, ...] = ()
     required_checks: tuple[str, ...] = ()
 
@@ -569,8 +595,15 @@ def _fail_bound(value: object) -> FailBound:
     return FailBound(min_severity=min_severity, min_confidence=min_confidence)
 
 
+def _suppression_days(value: object) -> SuppressionDays:
+    keys = ("critical", "high", "medium", "low", "info")
+    table = _table(value, "suppression_days", keys)
+    days = {key: _integer(table[key], "suppression_days", MAX_SUPPRESSION_DAYS) for key in keys if key in table}
+    return SuppressionDays(**days)
+
+
 def _score(value: object) -> ScoreParams:
-    table = _table(value, "score", ("warn_credit", "confidence_weighting", "critical_cap"))
+    table = _table(value, "score", ("warn_credit", "confidence_weighting", "critical_cap", "suppression_days"))
     credit = _required(table, "warn_credit")
     if not isinstance(credit, int | float) or isinstance(credit, bool) or not 0.0 <= credit <= 1.0:
         msg = f"warn_credit {credit!r} is not a number from 0.0 to 1.0"
@@ -580,6 +613,7 @@ def _score(value: object) -> ScoreParams:
         warn_credit=float(credit),
         confidence_weighting=_flag(_required(table, "confidence_weighting"), "confidence_weighting"),
         critical_cap=None if cap is None else _critical_cap(cap),
+        suppression_days=_suppression_days(table.get("suppression_days", {})),
     )
 
 
@@ -607,12 +641,15 @@ def _accept(value: object) -> AcceptRules:
         "suppressions",
         "unknown_health",
         "max_suppressed_share",
+        "min_checker_health",
     )
     table = _table(value, "accept", keys)
     bound = table.get("no_fail_at")
     share = table.get("max_suppressed_share")
+    floor = table.get("min_checker_health")
     return AcceptRules(
         max_suppressed_share=None if share is None else _integer(share, "max_suppressed_share"),
+        min_checker_health=None if floor is None else _integer(floor, "min_checker_health"),
         no_fail_at=None if bound is None else _fail_bound(bound),
         min_health=_integer(_required(table, "min_health"), "min_health"),
         min_coverage=_integer(_required(table, "min_coverage"), "min_coverage"),
@@ -763,7 +800,7 @@ def aggregate(records: Sequence[Record], params: ScoreParams, today: str) -> Hea
     earned = total = checked = unchecked = counted = cap_fails = 0
     suppressed_count = suppressed_weight = 0
     for record in records:
-        if record.is_suppressed(today):
+        if params.suppresses(record, today):
             suppressed_count += 1
             suppressed_weight += _mass(record, weighting=params.confidence_weighting)
             continue
@@ -865,13 +902,35 @@ def _missing_required(records: Sequence[Record], accept: AcceptRules) -> tuple[l
     return checkers, checks
 
 
-def _records_behind(rule: str, records: Sequence[Record], accept: AcceptRules, today: str) -> list[Record]:
+def _checker_of(record: Record) -> str | None:
+    return None if record.checker is None else _without_version(record.checker)
+
+
+def _checkers_below(
+    records: Sequence[Record], params: ScoreParams, minimum: int, today: str
+) -> list[tuple[str | None, int]]:
+    """Give the checkers, in order of first appearance, whose own health is below `minimum`."""
+    below: list[tuple[str | None, int]] = []
+    for name in dict.fromkeys(_checker_of(record) for record in records):
+        own = [record for record in records if _checker_of(record) == name]
+        health = aggregate(own, params, today).value
+        if health is not None and health < minimum:
+            below.append((name, health))
+    return below
+
+
+def _records_behind(rule: str, records: Sequence[Record], policy: Policy, today: str) -> list[Record]:
     """Give the records that count against `rule`, in input order."""
+    accept = policy.accept
     bound = accept.no_fail_at
     checkers, checks = _missing_required(records, accept)
+    floor = accept.min_checker_health
+    below: set[str | None] = set()
+    if rule == "min_checker_health" and floor is not None:
+        below = {name for name, _ in _checkers_below(records, policy.score, floor, today)}
 
     def live(r: Record) -> bool:
-        return not r.is_suppressed(today)
+        return not policy.score.suppresses(r, today)
 
     behind: dict[str, Callable[[Record], bool]] = {
         "no_fail_at": lambda r: (
@@ -891,12 +950,14 @@ def _records_behind(rule: str, records: Sequence[Record], accept: AcceptRules, t
         "unknown_health": lambda _: True,
         # The records whose suppression holds: what a reader has to look at.
         "max_suppressed_share": lambda r: accept.max_suppressed_share is not None and not live(r),
+        "min_checker_health": lambda r: live(r) and r.outcome in _BAD and _checker_of(r) in below,
     }
     return [record for record in records if behind[rule](record)]
 
 
-def _rules(records: Sequence[Record], accept: AcceptRules, health: Health, today: str) -> tuple[RuleResult, ...]:
+def _rules(records: Sequence[Record], policy: Policy, health: Health, today: str) -> tuple[RuleResult, ...]:
     """Judge every rule of `[accept]`, in policy order."""
+    accept = policy.accept
     rules: list[RuleResult] = []
 
     def add(rule: str, *, ok: bool, detail: str) -> None:
@@ -904,7 +965,7 @@ def _rules(records: Sequence[Record], accept: AcceptRules, health: Health, today
 
     bound = accept.no_fail_at
     if bound is not None:
-        hits = _records_behind("no_fail_at", records, accept, today)
+        hits = _records_behind("no_fail_at", records, policy, today)
         first = f" [check {hits[0].check}]" if hits else ""
         detail = (
             f"{len(hits)} active fail at weight >= {bound.min_severity} and confidence >= {bound.min_confidence}{first}"
@@ -925,8 +986,8 @@ def _rules(records: Sequence[Record], accept: AcceptRules, health: Health, today
         detail += f"; missing required: {', '.join(missing)}"
     ran = (accept.required_members == RequiredMembers.ANY or errors == 0) and not missing
     add("required_members", ok=ran, detail=detail)
-    valid = sum(record.is_suppressed(today) for record in records)
-    bad = len(_records_behind("suppressions", records, accept, today))
+    valid = sum(policy.score.suppresses(record, today) for record in records)
+    bad = len(_records_behind("suppressions", records, policy, today))
     held = accept.suppressions == SuppressionRule.IGNORE or bad == 0
     add("suppressions", ok=held, detail=f"{valid} valid, {bad} expired or without a reason")
     known = health.value is not None
@@ -937,14 +998,69 @@ def _rules(records: Sequence[Record], accept: AcceptRules, health: Health, today
         share = health.suppressed_weight_share
         detail = f"{share} % of the weight is suppressed ({health.suppressed_count} record(s)) <= {limit}"
         add("max_suppressed_share", ok=share <= limit, detail=detail)
+    floor = accept.min_checker_health
+    if floor is not None:
+        below = _checkers_below(records, policy.score, floor, today)
+        detail = f"{len(below)} checker(s) below health {floor}"
+        if below:
+            named = ", ".join(f"{'(no checker)' if name is None else name} {value}" for name, value in below)
+            detail = f"{detail}: {named}"
+        add("min_checker_health", ok=not below, detail=detail)
     return tuple(rules)
 
 
 def verdict(records: Sequence[Record], policy: Policy, today: str) -> Verdict:
     """Judge the records of one subject with `policy`."""
     health = aggregate(records, policy.score, today)
-    rules = _rules(records, policy.accept, health, today)
+    rules = _rules(records, policy, health, today)
     return Verdict(accept=all(rule.ok for rule in rules), policy=policy, rules=rules, health=health)
+
+
+# The minimal fix
+
+_FIXABLE: Final = _BAD | _UNCHECKED
+
+
+def _impact(record: Record, params: ScoreParams, today: str) -> int:
+    """How much fixing `record` can add: its weight times the credit it does not earn now."""
+    scaled = record.outcome not in _UNCHECKED and params.confidence_weighting
+    confidence = record.confidence if scaled else 100
+    warned = record.outcome == Outcome.WARN and not params.suppresses(record, today)
+    return max(record.weight, 1) * confidence * (1000 - (params.warn_credit_permille() if warned else 0))
+
+
+def _apply(records: Sequence[Record], fixed: set[int]) -> list[Record]:
+    """Give the records with those at `fixed` turned into a `pass` without a suppression."""
+    return [
+        replace(record, outcome=Outcome.PASS, suppression=None) if index in fixed else record
+        for index, record in enumerate(records)
+    ]
+
+
+def minimal_fix(records: Sequence[Record], policy: Policy, today: str) -> list[int] | None:
+    """Give the positions of the records to turn into a `pass` so that `policy` accepts.
+
+    Empty when it already does, none when fixing records cannot get there. No record of the answer can be left out; it
+    is also the smallest such set when health is the only rule that fails, in general that is not promised.
+    """
+    if verdict(records, policy, today).accept:
+        return []
+    fixed = {index for index, record in enumerate(records) if record.outcome in _FIXABLE}
+    if not verdict(_apply(records, fixed), policy, today).accept:
+        return None
+    order = sorted(fixed, key=lambda index: (_impact(records[index], policy.score, today), -index))
+    # Give back in growing steps: fixing more never turns an accept into a reject.
+    start, step = 0, 1
+    while start < len(order):
+        take = min(step, len(order) - start)
+        fewer = fixed.difference(order[start : start + take])
+        if verdict(_apply(records, fewer), policy, today).accept:
+            fixed, start, step = fewer, start + take, step * 2
+        elif take == 1:
+            start += 1
+        else:
+            step = take // 2
+    return sorted(fixed)
 
 
 def report(records: Sequence[Record], policy: Policy, today: str) -> dict[str, object]:
@@ -974,7 +1090,7 @@ def report(records: Sequence[Record], policy: Policy, today: str) -> dict[str, o
             {
                 "rule": rule.rule,
                 "detail": rule.detail,
-                "records": [r.to_dict() for r in _records_behind(rule.rule, records, policy.accept, today)],
+                "records": [r.to_dict() for r in _records_behind(rule.rule, records, policy, today)],
             }
             for rule in judged.failed
         ],
