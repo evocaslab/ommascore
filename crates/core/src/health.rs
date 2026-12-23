@@ -14,7 +14,7 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::record::{CheckResult, Outcome, PartKind};
+use crate::record::{CheckResult, MAX_SUPPRESSION_DAYS, Outcome, PartKind, SuppressionState};
 
 /// How health is computed: the `[score]` table of a policy.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -27,6 +27,61 @@ pub struct ScoreParams {
     /// The cap rule, or none to switch it off.
     #[serde(default)]
     pub critical_cap: Option<CriticalCap>,
+    /// Shorter suppression lifetimes by severity; a level left out keeps the 90 days of the standard.
+    #[serde(default)]
+    pub suppression_days: SuppressionDays,
+}
+
+/// The longest a suppression holds, in days after `added`, by the severity band of the record's `weight`
+/// (`[score.suppression_days]`). It can only shorten the 90 days of the standard.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SuppressionDays {
+    /// Weight 90 to 100.
+    #[serde(default)]
+    pub critical: Option<u8>,
+    /// Weight 70 to 89.
+    #[serde(default)]
+    pub high: Option<u8>,
+    /// Weight 40 to 69.
+    #[serde(default)]
+    pub medium: Option<u8>,
+    /// Weight 1 to 39.
+    #[serde(default)]
+    pub low: Option<u8>,
+    /// Weight 0.
+    #[serde(default)]
+    pub info: Option<u8>,
+}
+
+impl SuppressionDays {
+    /// No level is shortened.
+    pub const NONE: Self = Self {
+        critical: None,
+        high: None,
+        medium: None,
+        low: None,
+        info: None,
+    };
+
+    /// The levels as written.
+    #[must_use]
+    pub const fn levels(&self) -> [Option<u8>; 5] {
+        [self.critical, self.high, self.medium, self.low, self.info]
+    }
+
+    /// The most days a suppression on a record of this weight holds.
+    #[must_use]
+    pub fn for_weight(&self, weight: u8) -> u16 {
+        let days = match weight {
+            90.. => self.critical,
+            70..=89 => self.high,
+            40..=69 => self.medium,
+            1..=39 => self.low,
+            0 => self.info,
+        };
+        days.map_or(MAX_SUPPRESSION_DAYS, u16::from)
+    }
 }
 
 /// One fail at or above these bounds caps health at `health_max`.
@@ -92,6 +147,15 @@ impl ScoreParams {
         )]
         let permille = (clamped * 1000.0).round() as u64;
         permille
+    }
+
+    /// True when a suppression on `r` holds on `today` under these settings: what leaves a record out of health.
+    #[must_use]
+    pub fn suppresses(&self, r: &CheckResult, today: &str) -> bool {
+        r.suppression.as_ref().is_some_and(|s| {
+            s.state_within(today, self.suppression_days.for_weight(r.weight))
+                == SuppressionState::Active
+        })
     }
 }
 
@@ -220,7 +284,7 @@ pub fn aggregate(
     let mut cap_fails = 0_usize;
     let (mut suppressed_count, mut suppressed_w) = (0_usize, 0_u64);
     for r in results {
-        if r.is_suppressed(today) {
+        if params.suppresses(r, today) {
             suppressed_count += 1;
             suppressed_w += mass(r, params.confidence_weighting);
             continue;
@@ -312,6 +376,7 @@ mod tests {
             min_severity: 90,
             min_confidence: 70,
         }),
+        suppression_days: SuppressionDays::NONE,
     };
 
     fn rec(outcome: Outcome, weight: u8, confidence: u8) -> CheckResult {

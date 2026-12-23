@@ -5,6 +5,7 @@
 //! - [`health`]: `aggregate()`, health 0-100 with coverage and the `critical-cap` rule.
 //! - [`mod@verdict`]: `verdict()`, accept or reject from a named, versioned policy (`strict@1`, `standard@1`).
 //! - [`mod@report`]: `report()`, the same verdict as data (`verdict-report/1`) with the records behind each failed rule.
+//! - [`fix`]: `minimal_fix()`, the records to fix so that a rejected set accepts.
 //! - [`render`]: a report as an explanation, a Markdown summary, a badge value or a SARIF log.
 //! - [`mod@diff`]: `diff()`, what changed between two runs (`diff-report/1`), rejecting only what is new or unchecked.
 //! - [`bands`]: the level of a 0-100 score (critical 90-100 ... info 0), the alias table for foreign labels.
@@ -17,6 +18,7 @@ pub mod bands;
 mod by_name;
 pub mod date;
 pub mod diff;
+pub mod fix;
 pub mod health;
 pub mod record;
 pub mod render;
@@ -25,7 +27,10 @@ pub mod verdict;
 
 pub use date::is_calendar_date;
 pub use diff::{Change, DIFF_SCHEMA_ID, Diff, DiffError, diff};
-pub use health::{Health, MixedSubjects, PartHealth, ScoreParams, aggregate, by_part, by_subject};
+pub use fix::minimal_fix;
+pub use health::{
+    Health, MixedSubjects, PartHealth, ScoreParams, SuppressionDays, aggregate, by_part, by_subject,
+};
 pub use record::{
     CheckResult, MAX_SUPPRESSION_DAYS, Outcome, Part, PartKind, Polarity, SCHEMA_ID, Suppression,
     SuppressionState,

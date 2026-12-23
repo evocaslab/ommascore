@@ -1,0 +1,13 @@
+{
+  "name": "one medium fail blocks: fixing it is enough, the low warn may stay",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo:x", "check": "c", "outcome": "pass", "weight": 60, "confidence": 100 },
+    { "subject": "repo:x", "check": "d", "outcome": "fail", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "e", "outcome": "warn", "weight": 10, "confidence": 100 }
+  ],
+  "fix": [3]
+}

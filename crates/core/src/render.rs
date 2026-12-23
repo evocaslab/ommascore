@@ -56,8 +56,32 @@ fn remedy(rule: &str) -> &'static str {
         "unknown_health" => {
             "Give at least one record that can be weighed: health cannot be unknown."
         }
+        "max_suppressed_share" => {
+            "Fix suppressed records and remove their suppressions until the share is within the maximum."
+        }
+        "min_checker_health" => {
+            "Fix the failing records of each named checker: its own health must reach the policy minimum."
+        }
         _ => "See the policy for this rule.",
     }
+}
+
+/// The text `explain` adds to a reject: the records of [`crate::minimal_fix`] (positions in `results`), or why there
+/// are none.
+#[must_use]
+pub fn fix_hint(results: &[CheckResult], fix: Option<&[usize]>) -> String {
+    let Some(fix) = fix else {
+        return "No fix of these records alone turns it to accept: something the policy asks for sent nothing."
+            .to_owned();
+    };
+    let mut text = format!(
+        "Minimal fix: make these {} record(s) pass and it turns to accept (each one is needed):",
+        fix.len()
+    );
+    for r in fix.iter().filter_map(|i| results.get(*i)) {
+        put!(text, "\n  {}", record_line(r));
+    }
+    text
 }
 
 fn verdict_word(r: &Report) -> &'static str {

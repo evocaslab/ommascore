@@ -7,6 +7,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A policy may set `[accept] min_checker_health = N`, a health floor per checker, so another checker's passes cannot
+  dilute its findings, and `[score.suppression_days]`, shorter suppression lifetimes by severity. Both are absent from
+  `strict@1` and `standard@1`. `AcceptRules`, `ScoreParams` and `PolicyError` gain members (public API change).
+- `explain` lists the minimal fix of a reject: the records to make pass for an accept (`minimal_fix`).
 - `verdict-report/1` gains `suppressed_count` and `suppressed_weight_share` (percent of the weight that active
   suppressions leave out of health), and a policy may set `[accept] max_suppressed_share = N` to reject above it;
   absent from `strict@1` and `standard@1`, so their verdicts do not change.

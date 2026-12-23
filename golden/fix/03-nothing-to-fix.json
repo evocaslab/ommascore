@@ -1,0 +1,9 @@
+{
+  "name": "a required checker sent nothing: no record can be fixed to reach accept",
+  "policy_text": "name = \"required\"\nversion = 1\n\n[score]\nwarn_credit = 0.5\nconfidence_weighting = true\n\n[accept]\nmin_health = 90\nmin_coverage = 80\nrequired_members = \"all-ran\"\nrequired_checkers = [\"gitleaks\"]\nsuppressions = \"unexpired\"\nunknown_health = \"reject\"\n",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "lint", "checker": "ruff 0.9.1", "outcome": "fail", "weight": 40, "confidence": 100 }
+  ],
+  "fix": null
+}

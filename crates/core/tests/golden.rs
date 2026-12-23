@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use ommascore_core::{
     CheckResult, Health, Policy, Verdict, aggregate, check_result_schema, diff, diff_report_schema,
-    is_calendar_date, report, verdict, verdict_report_schema,
+    is_calendar_date, minimal_fix, report, verdict, verdict_report_schema,
 };
 use serde::Deserialize;
 
@@ -364,6 +364,38 @@ fn every_judged_golden_case_has_a_report_that_agrees_and_matches_the_schema() {
         let value = serde_json::to_value(&r).unwrap();
         assert!(validator.is_valid(&value), "schema: {file}: {value}");
     }
+}
+
+/// One minimal-fix case in `golden/fix/`: the input and the positions of the records to fix, or null.
+#[derive(Deserialize)]
+struct FixCase {
+    name: String,
+    policy: Option<String>,
+    policy_text: Option<String>,
+    today: String,
+    results: Vec<serde_json::Value>,
+    fix: Option<Vec<usize>>,
+}
+
+#[test]
+fn every_fix_case_gives_exactly_the_expected_records() {
+    let mut seen = 0;
+    for entry in fs::read_dir(root().join("golden/fix")).unwrap() {
+        let path = entry.unwrap().path();
+        let case: FixCase = serde_json::from_str(&fs::read_to_string(&path).unwrap())
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let ctx = format!("{} ({})", path.display(), case.name);
+        let results: Vec<CheckResult> = case.results.iter().map(|r| read(r).unwrap()).collect();
+        let policy = match (&case.policy, &case.policy_text) {
+            (Some(id), None) => Policy::builtin(id).unwrap(),
+            (None, Some(text)) => Policy::parse(text).unwrap(),
+            _ => panic!("{ctx}: a case has exactly one of policy and policy_text"),
+        };
+        let got = minimal_fix(&results, &policy, &case.today).unwrap();
+        assert_eq!(got, case.fix, "{ctx}");
+        seen += 1;
+    }
+    assert!(seen >= 4, "the fix cases shrank to {seen}");
 }
 
 /// One diff case in `golden/diff/`: the two runs and the whole expected `diff-report/1`.

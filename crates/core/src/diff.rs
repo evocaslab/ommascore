@@ -21,7 +21,7 @@ use std::fmt;
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::health::{MixedSubjects, aggregate, one_subject};
+use crate::health::{MixedSubjects, ScoreParams, aggregate, one_subject};
 use crate::record::{CheckResult, Outcome, PartKind, Polarity};
 use crate::report::Decision;
 use crate::verdict::{Policy, PolicyRef};
@@ -216,10 +216,15 @@ fn not_run_again(finding: &CheckResult, new: &[CheckResult]) -> bool {
 }
 
 /// The new `unknown` and `error` records beyond those the old run already had for the same identity and outcome.
-fn newly_unchecked(old: &[CheckResult], new: &[CheckResult], today: &str) -> Vec<CheckResult> {
+fn newly_unchecked(
+    old: &[CheckResult],
+    new: &[CheckResult],
+    score: &ScoreParams,
+    today: &str,
+) -> Vec<CheckResult> {
     let mut taken = vec![false; old.len()];
     new.iter()
-        .filter(|n| is_unchecked(n) && !n.is_suppressed(today))
+        .filter(|n| is_unchecked(n) && !score.suppresses(n, today))
         .filter(|n| {
             let found = old
                 .iter()
@@ -266,11 +271,11 @@ pub fn diff(
     let old_bad: Vec<&CheckResult> = old
         .iter()
         .filter(bad)
-        .filter(|r| !r.is_suppressed(today))
+        .filter(|r| !policy.score.suppresses(r, today))
         .collect();
     let mut new_bad: Vec<&CheckResult> = new.iter().filter(bad).collect();
     // Unsuppressed records choose their partner first: a suppressed twin must not take it from them.
-    new_bad.sort_by_key(|r| r.is_suppressed(today));
+    new_bad.sort_by_key(|r| policy.score.suppresses(r, today));
     let mut taken = vec![false; old_bad.len()];
     let mut partner = vec![None; new_bad.len()];
     let passes: [Same; 3] = [
@@ -284,7 +289,7 @@ pub fn diff(
 
     let (mut new_failures, mut new_warnings) = (Vec::new(), Vec::new());
     for (n, partner) in new_bad.iter().zip(&partner) {
-        if n.is_suppressed(today) {
+        if policy.score.suppresses(n, today) {
             continue;
         }
         let was = partner.and_then(|i| old_bad.get(i)).map(|o| o.outcome);
@@ -300,7 +305,7 @@ pub fn diff(
         .filter(|(_, taken)| !**taken)
         .map(|(o, _)| (*o).clone())
         .partition(|o| not_run_again(o, new));
-    let unchecked = newly_unchecked(old, new, today);
+    let unchecked = newly_unchecked(old, new, &policy.score, today);
 
     let reject = !(new_failures.is_empty() && unverified.is_empty() && unchecked.is_empty());
     Ok(Diff {

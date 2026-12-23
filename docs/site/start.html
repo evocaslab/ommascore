@@ -75,7 +75,9 @@ pooled; <code>--by subject</code> judges each subject on its own. <code>--today<
 default), <code>health</code>, <code>health_uncapped</code>, <code>coverage</code>, <code>partial</code>, <code>cap</code>, <code>suppressed_count</code> and <code>suppressed_weight_share</code> (the share of the
 weight that active suppressions leave out of health: suppressing findings raises health, this shows it), every rule in
 <code>rules</code>, and in <code>failed</code> each rule that did not hold with the records behind it. A policy may add
-<code>max_suppressed_share = N</code> to <code>[accept]</code> to reject above that share. Unknown health or coverage is <code>null</code>, never 0 or 100. Nothing is printed
+<code>max_suppressed_share = N</code> to <code>[accept]</code> to reject above that share, <code>min_checker_health = N</code> to ask that health of each
+checker on its own, and <code>[score.suppression_days]</code> to end suppressions of serious findings sooner than 90 days
+(<a href="spec.html#policies">docs/spec.md</a>). Unknown health or coverage is <code>null</code>, never 0 or 100. Nothing is printed
 when it cannot decide (exit 2). Schema: <a href="https://github.com/evocaslab/ommascore/blob/main/schema/verdict-report-1.schema.json">schema/verdict-report-1.schema.json</a>.</p>
 <h2 id="import-from-sarif"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"/></svg>Import from SARIF</h2>
 <p>Most code scanners write SARIF. <code>ommascore-sarif</code> turns such a log into records; a run that did not finish or found

@@ -199,11 +199,18 @@ impl Suppression {
     /// `added` or `until`, means it does not hold (fail closed).
     #[must_use]
     pub fn state(&self, today: &str) -> SuppressionState {
+        self.state_within(today, MAX_SUPPRESSION_DAYS)
+    }
+
+    /// [`Suppression::state`] when it may hold at most `days` days after `added` (never more than
+    /// [`MAX_SUPPRESSION_DAYS`]), as a policy's `[score.suppression_days]` asks.
+    #[must_use]
+    pub fn state_within(&self, today: &str, days: u16) -> SuppressionState {
         if self.why.as_deref().is_none_or(|w| w.trim().is_empty()) {
             return SuppressionState::NoReason;
         }
         match self.state {
-            Some(SuppressionState::Active) | None if self.in_window(today) => {
+            Some(SuppressionState::Active) | None if self.in_window(today, days) => {
                 SuppressionState::Active
             }
             Some(SuppressionState::Active) | None => SuppressionState::Expired,
@@ -218,14 +225,14 @@ impl Suppression {
     }
 
     /// True when `today` is between `added` and the earlier of `until` and the cap.
-    fn in_window(&self, today: &str) -> bool {
+    fn in_window(&self, today: &str, days: u16) -> bool {
         let (Some(today), Some(added)) = (
             day_number(today),
             self.added.as_deref().and_then(day_number),
         ) else {
             return false;
         };
-        let cap = added + i32::from(MAX_SUPPRESSION_DAYS);
+        let cap = added + i32::from(days.min(MAX_SUPPRESSION_DAYS));
         let last = match self.until.as_deref() {
             None => cap,
             Some(until) => match day_number(until) {
