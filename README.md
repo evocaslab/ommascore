@@ -2,6 +2,9 @@
 
 OmmaScore is a checking score: an open standard for quality assurance.
 
+Status: beta. Releases are tagged `v0.x`, so a minor version may break the API; changes are listed in
+[CHANGELOG.md](CHANGELOG.md).
+
 **[Docs: try it in your browser](https://docs.evocaslab.com/ommascore/)**
 
 This repository is the standard as a Rust library: the `check-result/1` record and its JSON Schema, health 0-100 with
@@ -15,6 +18,7 @@ Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`
 [`crates/import`](crates/import/README.md) (`ommascore-import`, JUnit, clippy, semgrep and cargo-deny output to records).
 The standard itself, independent of any code: **[specification](docs/spec.md)**.
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
+Why it is so: [why OmmaScore](docs/why-ommascore.md), [decision records](docs/decisions/).
 The docs site is [docs/site/](docs/site/index.html): try records and see the verdict live, how a verdict is made, the
 specification. The `Pages` workflow publishes it on a merge to `main`. To open it from a clone:
 `python -m http.server -d docs/site` (any static file server works), then <http://localhost:8000/>.
