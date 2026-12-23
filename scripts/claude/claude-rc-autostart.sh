@@ -8,6 +8,8 @@
 #   -C   the project (any git checkout; default: the repo holding this script)
 # Linux: systemd user units (no sudo; at boot only with `loginctl enable-linger`). macOS: a launch agent (at login).
 set -euo pipefail
+# `$(...)` keeps `set -e` too; bash 3.2 (macOS) lacks the option.
+shopt -s inherit_errexit 2>/dev/null || true
 
 usage() {
     sed -n '4,8s/^# \{0,1\}//p' "$0" >&2
