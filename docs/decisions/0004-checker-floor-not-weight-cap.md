@@ -1,3 +1,10 @@
+---
+id: 0004-checker-floor-not-weight-cap
+status: accepted
+date: 2026-12-23
+reopen_when: a consumer shows a case where many passes of one checker hide another's warnings despite the floor
+---
+
 # A health floor per checker, not a weight cap
 
 ## Status
@@ -17,6 +24,13 @@ A cap changes the health number itself, and that has costs:
   what `strict@1` rejects.
 - Health would no longer be a weighted mean that a person can recompute from the records.
 - A record has no category, so "per category" would need a new record field.
+
+## Considered options
+
+| Option | Fits | Cost | Hard to undo |
+| --- | --- | --- | --- |
+| **Floor per checker** (chosen) | each checker must pass on its own records | the pooled health can still be diluted | no, an optional policy key |
+| Weight cap per checker or category | limits how far one checker moves the pooled number | changes the health number, see above | yes, every implementation must reproduce it |
 
 ## Decision
 
