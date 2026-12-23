@@ -1,3 +1,10 @@
+---
+id: 0005-no-part-parent-rollup
+status: accepted
+date: 2026-12-23
+reopen_when: a consumer asks for health per parent part
+---
+
 # No rollup along `part.parent`
 
 ## Status
@@ -17,6 +24,13 @@ was to roll the children's records up into the parent.
 
 Every implementation would have to settle these the same way, for a number that changes no verdict. No consumer has
 asked for it.
+
+## Considered options
+
+| Option | Fits | Cost | Hard to undo |
+| --- | --- | --- | --- |
+| **Carry `parent`, keep `parts` flat** (chosen) | a consumer rolls up its own tree | no built-in health per parent | no, a rollup can be added later |
+| Roll records up into `part.parent` | one number per parent | every implementation needs the same rules, see above | yes, published numbers change |
 
 ## Decision
 
