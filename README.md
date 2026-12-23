@@ -19,6 +19,7 @@ Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`
 The standard itself, independent of any code: **[specification](docs/spec.md)**.
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
 Why it is so: [why OmmaScore](docs/why-ommascore.md), [decision records](docs/decisions/).
+Name and mark: [brand](docs/brand.md) ([source](brand/brand.yaml)).
 The docs site is [docs/site/](docs/site/index.html): try records and see the verdict live, how a verdict is made, the
 specification. The `Pages` workflow publishes it on a merge to `main`. To open it from a clone:
 `python -m http.server -d docs/site` (any static file server works), then <http://localhost:8000/>.
