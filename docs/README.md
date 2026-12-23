@@ -2,7 +2,7 @@
 
 | Where | What |
 | --- | --- |
-| [backlog/](backlog/README.md) | open work, one file per item (`just docs-backlog`) |
+| [backlog/](backlog/README.md) | where to report a bug or ask for a feature |
 | [CHORES.md](CHORES.md) | recurring work: git cleanup, backlog review, upgrades (`just docs-chores`) |
 | [runbook.md](runbook.md) | how to run, check and restart a service (stub) |
 | [incidents/](incidents/README.md) | post-incident notes |
