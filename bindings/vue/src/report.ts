@@ -25,6 +25,12 @@ export interface Suppression {
 }
 
 export interface CheckResult {
+  /** `check-result/2`; absent in a version 1 record, which has none of the four fields it guards. */
+  schema?: string | null;
+  finding?: string | null;
+  location?: string | null;
+  fix?: string | null;
+  url?: string | null;
   subject: string;
   check: string;
   outcome: Outcome;

@@ -31,12 +31,22 @@ is `check-result/1`. A reader of version 2 accepts both and applies each version
 refused. A version 1 reader refuses a version 2 record, which fails closed. The new field is optional and changes no
 number; a field that changes a number is a new policy or report version too.
 
+## Version 2 is defined (2026-12-24)
+
+The four fields and the `flag:` kind of the table below are `check-result/2` (spec, "Version 2"). Decided with it:
+
+- `schema` is written only by version 2; `check-result/1` named in a record is refused, as version 1 has no such key.
+- `finding` separates two findings only when both records have one, so a version 1 baseline still compares.
+- `verdict-report/1` and `diff-report/1` stay: they hold the records as read, and their schemas list the new keys.
+- A version 2 key set to `null` in a record without `schema` is read as absent; the version 1 schema refuses it.
+- The importers and `ommascore-sarif` write version 1 unless asked (`--record 2`).
+
 ## Consequences
 
 - Producers keep writing version 1 until they need a new field, and readers are released before producers.
 - `fix` and `location` wait for that step.
 
-## Waiting for version 2
+## What version 2 was asked for
 
 Asked for by the first tool with a full rule catalogue. A version 1 reader refuses the whole input on any of them (an
 unknown key, or a `suppression.where` of another kind; exit 2), so none fits version 1:

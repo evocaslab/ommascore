@@ -133,7 +133,7 @@ function readPart(value) {
   return part;
 }
 
-function readSuppression(value) {
+function readSuppression(value, version2) {
   object(value, ["who", "why", "added", "until", "where", "state"], "suppression");
   const out = {};
   optionalTexts(value, out, ["who", "why", "added", "until", "where"], "suppression.");
@@ -145,17 +145,33 @@ function readSuppression(value) {
       fail(`suppression.${key} ${JSON.stringify(out[key])} is not a YYYY-MM-DD calendar date`);
     }
   }
-  if ("where" in out && !/^(file|inline|baseline):[\s\S]/.test(out.where)) {
-    fail("suppression.where is not file:<path>, inline:<path:line> or baseline:<file>");
+  const kinds = version2 ? /^(file|inline|baseline|flag):[\s\S]/ : /^(file|inline|baseline):[\s\S]/;
+  if ("where" in out && !kinds.test(out.where)) {
+    fail("suppression.where is not file:<path>, inline:<path:line> or baseline:<file> (version 2: or flag:<name>)");
   }
   return out;
 }
+
+const VERSION_2_FIELDS = ["finding", "location", "fix", "url"];
 
 /** Read and check one record; returns it as a report writes it. */
 export function readRecord(value) {
   object(
     value,
-    ["subject", "check", "checker", "outcome", "weight", "severity", "confidence", "evidence", "part", "suppression"],
+    [
+      "schema",
+      ...VERSION_2_FIELDS,
+      "subject",
+      "check",
+      "checker",
+      "outcome",
+      "weight",
+      "severity",
+      "confidence",
+      "evidence",
+      "part",
+      "suppression",
+    ],
     "record",
   );
   if ("weight" in value === "severity" in value) fail("a record needs exactly one of weight and severity");
@@ -166,10 +182,17 @@ export function readRecord(value) {
   record.outcome = choice(value.outcome, OUTCOMES, "outcome");
   record.weight = score("weight" in value ? value.weight : value.severity, "weight");
   record.confidence = score(value.confidence, "confidence");
-  optionalTexts(value, record, ["checker", "evidence"], "");
+  optionalTexts(value, record, ["checker", "evidence", "schema", ...VERSION_2_FIELDS], "");
+  if (record.schema === undefined) {
+    const held = VERSION_2_FIELDS.find((key) => key in record);
+    if (held !== undefined) fail(`${held} is a check-result/2 field and the record has no schema`);
+  } else if (record.schema !== "check-result/2") {
+    fail(`schema ${JSON.stringify(record.schema)} is not check-result/2`);
+  }
+  if (record.finding !== undefined && isBlank(record.finding)) fail("finding is empty");
   if (value.part !== undefined && value.part !== null) record.part = readPart(value.part);
   if (value.suppression !== undefined && value.suppression !== null) {
-    record.suppression = readSuppression(value.suppression);
+    record.suppression = readSuppression(value.suppression, record.schema !== undefined);
   }
   return record;
 }

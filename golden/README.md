@@ -41,16 +41,17 @@ accept.
 runs, compared field by field.
 
 `crates/core/tests/golden.rs` runs every file and checks that `schema/check-result-1.schema.json` and the record type
-accept and refuse the same records, apart from the two differences below.
+accept and refuse the same records, apart from the differences below. `check-result/2` has its own schema.
 
 ## Where the schema and the type differ
 
-Both are intended, and neither form is part of the contract: a producer writes every record, `part` and `suppression`
+All are intended, and no such form is part of the contract: a producer writes every record, `part` and `suppression`
 as a JSON object, and `weight` and `confidence` without a fraction.
 
 | Input | JSON Schema | Rust type | Why it stays |
 | --- | --- | --- | --- |
 | `"weight": 50.0` (also `confidence`) | accepts | refuses | JSON Schema counts a zero fraction as an integer and has no keyword that refuses it |
+| `finding`, `location`, `fix` or `url` set to `null` in a record without `schema` | refuses | accepts | `null` says nothing, so nothing is dropped; the version 1 schema does not know the key |
 | a record, `part` or `suppression` as an array of its fields in order | refuses | accepts | the derived reader does this; refusing it needs hand-written readers, and a checked object is what producers write |
 
 An implementation may refuse either input. A consumer that must reject arrays validates against the schema first.

@@ -18,7 +18,9 @@ compatibility: Needs the ommascore command, 0.1.0 or newer, on PATH.
    and stop; do not install it on your own.
 2. Read the schema before writing records.
 3. Write one record per line (JSON lines), all with the same `subject`. Required: `subject`, `check`, `outcome`,
-   `weight` (0-100) and `confidence` (0-100).
+   `weight` (0-100) and `confidence` (0-100). Only when the command is new enough (`ommascore schema record-2` works)
+   and every reader of the records is: `"schema": "check-result/2"` allows `finding` (an id that stays when lines move),
+   `location`, `fix`, `url` and a `flag:<name>` skip. An older reader refuses such a record.
 4. Run `ommascore verdict results.jsonl` (or pipe the lines to it). The default policy is `strict@2`;
    `--policy strict@1`, `--policy standard@1` or `--policy-file FILE` choose another (all looser); `--today YYYY-MM-DD` fixes the date.
 5. Report the printed line as it is, and the exit code: 0 accept, 1 reject, 2 it could not decide.

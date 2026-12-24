@@ -72,13 +72,39 @@ pub fn convert_with(
     subject: &str,
     clean_pass: bool,
 ) -> Result<Vec<CheckResult>, ImportError> {
+    convert_version(format, input, subject, clean_pass, false)
+}
+
+/// [`convert_with`], writing `check-result/2` records: the line is `location` and the part the file, so a finding stays
+/// itself when lines move, and `finding`, `fix` and `url` are filled where the tool states them. Only for a consumer
+/// that reads version 2: an older reader refuses the whole input. A baseline written by [`convert`] has the line in the
+/// part, so write it again when you switch.
+///
+/// # Errors
+/// [`ImportError`] when the input as a whole cannot be read; there are no records then.
+pub fn convert_2(
+    format: Format,
+    input: &str,
+    subject: &str,
+    clean_pass: bool,
+) -> Result<Vec<CheckResult>, ImportError> {
+    convert_version(format, input, subject, clean_pass, true)
+}
+
+fn convert_version(
+    format: Format,
+    input: &str,
+    subject: &str,
+    clean_pass: bool,
+    version_2: bool,
+) -> Result<Vec<CheckResult>, ImportError> {
     if subject.trim().is_empty() {
         return Err(ImportError::Subject);
     }
     match format {
-        Format::Junit => junit::convert(input, subject, clean_pass),
-        Format::ClippyJson => clippy::convert(input, subject, clean_pass),
-        Format::SemgrepJson => semgrep::convert(input, subject, clean_pass),
-        Format::CargoDeny => deny::convert(input, subject, clean_pass),
+        Format::Junit => junit::convert(input, subject, version_2),
+        Format::ClippyJson => clippy::convert(input, subject, clean_pass, version_2),
+        Format::SemgrepJson => semgrep::convert(input, subject, clean_pass, version_2),
+        Format::CargoDeny => deny::convert(input, subject, clean_pass, version_2),
     }
 }

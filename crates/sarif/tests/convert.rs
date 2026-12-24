@@ -13,6 +13,7 @@ fn options(listed_rules_pass: bool) -> Options {
     Options {
         subject: "repo".to_owned(),
         listed_rules_pass,
+        version_2: false,
     }
 }
 
@@ -54,6 +55,7 @@ fn a_log_that_says_nothing_is_refused_not_passed() {
     let blank = Options {
         subject: " ".to_owned(),
         listed_rules_pass: false,
+        version_2: false,
     };
     assert_eq!(convert("{}", &blank), Err(ConvertError::Subject));
 }
@@ -259,4 +261,33 @@ fn logs_of_real_tools_give_the_golden_records() {
         }
         assert_eq!(lines, std::fs::read_to_string(&path).unwrap(), "{tool}");
     }
+}
+
+#[test]
+fn record_2_keeps_a_finding_itself_when_lines_move() {
+    let log = |line: u32| {
+        format!(
+            r#"{{"version":"2.1.0","runs":[{{"tool":{{"driver":{{"name":"t","rules":[
+              {{"id":"r","helpUri":"https://example.com/r"}}]}}}},"results":[{{"ruleId":"r","message":{{"text":"m"}},
+              "partialFingerprints":{{"primaryLocationLineHash":"abc:1"}},"locations":[{{"physicalLocation":
+              {{"artifactLocation":{{"uri":"src/a.rs"}},"region":{{"startLine":{line}}}}}}}]}}]}}]}}"#
+        )
+    };
+    let two = |line| {
+        let options = Options {
+            version_2: true,
+            ..options(false)
+        };
+        convert(&log(line), &options).unwrap().remove(0)
+    };
+    let (old, new) = (two(3), two(40));
+    assert_eq!(old.schema.as_deref(), Some("check-result/2"));
+    assert_eq!(old.part, new.part);
+    assert_eq!(old.finding.as_deref(), Some("abc:1"));
+    assert_eq!(new.location.as_deref(), Some("src/a.rs:40"));
+    assert_eq!(new.url.as_deref(), Some("https://example.com/r"));
+    old.validate().unwrap();
+    let one = convert(&log(3), &options(false)).unwrap().remove(0);
+    assert_eq!((one.schema, one.finding, one.location), (None, None, None));
+    assert_eq!(one.part.map(|p| p.id).as_deref(), Some("src/a.rs:3"));
 }

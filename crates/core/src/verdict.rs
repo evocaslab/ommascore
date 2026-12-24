@@ -960,6 +960,11 @@ mod tests {
 
     fn rec(outcome: Outcome, weight: u8, confidence: u8) -> CheckResult {
         CheckResult {
+            schema: None,
+            finding: None,
+            location: None,
+            fix: None,
+            url: None,
             subject: "s".into(),
             check: "c".into(),
             checker: None,

@@ -16,6 +16,12 @@ with nothing on stdout, so `ommascore verdict` then rejects an empty input. The 
 
 As a library: `ommascore_import::convert(Format::Junit, text, "my-repo")`.
 
+`--record 2` (library: `convert_2`) writes [`check-result/2`](../../docs/spec.md#version-2-check-result2) records: the
+line goes to `location` and the part is the file, so `diff` keeps a finding when lines move; `finding`, `fix` and
+`url` are filled where the tool states them (clippy `help`, semgrep `extra.fix`, `extra.fingerprint` and
+`metadata.source`, cargo-deny `advisory`, JUnit `line`). Use it only when every reader of the records knows version 2
+(an older one refuses the whole input), and write the baseline again when you switch.
+
 ## Silence is never a pass
 
 | Format | The input says | Record |

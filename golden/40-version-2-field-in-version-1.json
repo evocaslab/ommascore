@@ -1,0 +1,9 @@
+{
+  "name": "a record without schema is check-result/1, so a finding id refuses the set",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    {"subject": "repo:x", "check": "pin-versions", "outcome": "fail", "weight": 50, "confidence": 100, "finding": "from-latest"}
+  ],
+  "expect": {"refused": "finding"}
+}

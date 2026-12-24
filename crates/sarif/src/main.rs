@@ -9,9 +9,10 @@ use std::process::ExitCode;
 use ommascore_sarif::{Options, convert};
 
 const USAGE: &str = "usage:
-  ommascore-sarif --subject NAME [--listed-rules-pass] [FILE|-]
+  ommascore-sarif --subject NAME [--listed-rules-pass] [--record 1|2] [FILE|-]
       reads one SARIF 2.1.0 log (FILE, or stdin) and prints one check-result/1 record per line;
       --listed-rules-pass counts each listed rule with no result as a pass: only for a tool that lists what it ran
+      --record 2: write check-result/2 (location, finding, fix, url), for a reader that knows it; default 1
       exit 0 converted, 2 not converted (nothing on stdout)
   ommascore-sarif --version
   ommascore-sarif --help";
@@ -64,11 +65,19 @@ fn records(
     stdin: &mut dyn Read,
 ) -> Result<Vec<String>, String> {
     let (mut subject, mut listed_rules_pass, mut input) = (None, false, None);
+    let mut version_2 = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--subject" => subject = it.next().cloned(),
             "--listed-rules-pass" => listed_rules_pass = true,
+            "--record" => {
+                version_2 = match it.next().map(String::as_str) {
+                    Some("1") => false,
+                    Some("2") => true,
+                    other => return Err(format!("--record is 1 or 2, not {other:?}\n{USAGE}")),
+                }
+            }
             other if other.starts_with("--") => {
                 return Err(format!("unknown option {other}\n{USAGE}"));
             }
@@ -93,6 +102,7 @@ fn records(
     let options = Options {
         subject,
         listed_rules_pass,
+        version_2,
     };
     convert(&log, &options)
         .map_err(|e| e.to_string())?

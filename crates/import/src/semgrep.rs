@@ -3,7 +3,7 @@
 use ommascore_core::{CheckResult, Outcome};
 use serde_json::Value;
 
-use crate::common::{ImportError, Maker, file_part, one_line, str_of};
+use crate::common::{ImportError, Maker, one_line, str_of};
 
 const FORMAT: &str = "semgrep JSON";
 
@@ -11,6 +11,7 @@ pub fn convert(
     input: &str,
     subject: &str,
     clean_pass: bool,
+    version_2: bool,
 ) -> Result<Vec<CheckResult>, ImportError> {
     let log: Value = serde_json::from_str(input).map_err(|e| ImportError::Parse(e.to_string()))?;
     let results = log["results"]
@@ -24,6 +25,7 @@ pub fn convert(
         subject,
         checker: &checker,
         clean_pass,
+        version_2,
     };
     let mut out: Vec<CheckResult> = log["errors"]
         .as_array()
@@ -98,6 +100,12 @@ fn finding(maker: &Maker<'_>, result: &Value) -> CheckResult {
         confidence,
         &one_line(extra["message"].as_str().unwrap_or_default()),
     );
-    record.part = str_of(result, "path").map(|p| file_part(p, result["start"]["line"].as_u64()));
+    if let Some(path) = str_of(result, "path") {
+        maker.place(&mut record, path, result["start"]["line"].as_u64());
+    }
+    // Without a login semgrep writes this text instead of a fingerprint, the same for every finding.
+    record.finding = maker.detail(str_of(extra, "fingerprint").filter(|f| *f != "requires login"));
+    record.fix = maker.detail(str_of(extra, "fix"));
+    record.url = maker.detail(str_of(&extra["metadata"], "source"));
     record
 }

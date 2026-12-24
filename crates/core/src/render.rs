@@ -115,8 +115,12 @@ fn record_line(r: &CheckResult) -> String {
         .evidence
         .as_ref()
         .map_or_else(String::new, |e| format!(" - {e}"));
+    let more: String = [("at", &r.location), ("fix", &r.fix), ("see", &r.url)]
+        .iter()
+        .filter_map(|(label, value)| value.as_ref().map(|v| format!("; {label} {v}")))
+        .collect();
     format!(
-        "{}{part}: {} (weight {}, confidence {}){evidence}",
+        "{}{part}: {} (weight {}, confidence {}){evidence}{more}",
         r.check,
         outcome_word(r),
         r.weight,
