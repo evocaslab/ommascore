@@ -366,7 +366,7 @@ dependencies = [
 
 [[package]]
 name = "ommascore"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ommascore-core",
  "serde_json",
@@ -374,7 +374,7 @@ dependencies = [
 
 [[package]]
 name = "ommascore-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "jsonschema",
  "schemars",
@@ -387,7 +387,7 @@ dependencies = [
 
 [[package]]
 name = "ommascore-import"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ommascore-core",
  "roxmltree",
@@ -397,7 +397,7 @@ dependencies = [
 
 [[package]]
 name = "ommascore-sarif"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "ommascore-core",
  "serde_json",

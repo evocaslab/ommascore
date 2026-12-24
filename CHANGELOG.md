@@ -5,6 +5,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
 ### Record version 2
 
 - `check-result/2`: a record that says `"schema": "check-result/2"` may hold `finding`, `location`, `fix`, `url` and a
@@ -35,6 +37,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `ommascore-import --clean-pass` also writes the `<tool>.run` pass next to the findings of a finished run.
 - A `verdict-report/1` or `diff-report/1` written by 0.3.0 still validates: the fields added since are optional in the
   schemas. They are always written, except `gone` and `no_longer_checked`, which are left out when empty.
+- Public API of `ommascore-core`: `AcceptRules` has two new public fields (required checkers and checks) and is no
+  longer `Copy` (clone or borrow it). The Python binding's `AcceptRules` has the same fields, as tuples.
 
 ### Added
 
@@ -68,11 +72,6 @@ versions follow [Semantic Versioning](https://semver.org/).
 - A policy can require checkers and checks: `[accept] required_checkers` and `required_checks` (both empty by default)
   reject when one of them has no `pass`, `good`, `warn` or `fail` record, so a silently dropped scanner no longer
   accepts. Golden cases may carry their own policy as `policy_text`.
-
-### Changed
-
-- Public API of `ommascore-core`: `AcceptRules` has the two new public fields and is no longer `Copy` (clone or borrow
-  it). The Python binding's `AcceptRules` has the same fields, as tuples.
 
 ### Fixed
 
