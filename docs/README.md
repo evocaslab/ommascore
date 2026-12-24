@@ -6,6 +6,7 @@
 | [checkers.md](checkers.md) | which public checkers emit `check-result/1`, and why not the others |
 | [backlog/](backlog/README.md) | where to report a bug or ask for a feature |
 | [CHORES.md](CHORES.md) | recurring work: git cleanup, backlog review, upgrades (`just docs-chores`) |
+| [RELEASING.md](RELEASING.md) | how a release is cut, and the first upload of a new crate |
 | [runbook.md](runbook.md) | how to run, check and restart a service (stub) |
 | [incidents/](incidents/README.md) | post-incident notes |
 | [changelog/](changelog/README.md) | what landed, one file per landed branch |

@@ -40,7 +40,7 @@ per rule, and `subject_of`.
 
 ## What a switch has to settle
 
-docker-checks goes first. tierline cannot switch while `ommascore-rules` has `publish = false`: its release runs
+docker-checks goes first. tierline cannot switch before `ommascore-rules` is on crates.io: its release runs
 `cargo publish`, and crates.io takes no crate with a dependency that is only in git.
 
 - docker-checks depends on `ommascore-core` 0.3 from crates.io; the crate needs the core of its own tag.

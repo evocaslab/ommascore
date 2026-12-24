@@ -16,7 +16,7 @@ every implementation must reproduce: the Rust crate and the [Python binding](#us
 Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`, a small CLI) and
 [`crates/sarif`](crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records) and
 [`crates/import`](crates/import/README.md) (`ommascore-import`, JUnit, clippy, semgrep and cargo-deny output to records).
-To write a checker: [`crates/rules`](crates/rules/README.md) (`ommascore-rules`, not published yet) has the rule
+To write a checker: [`crates/rules`](crates/rules/README.md) (`ommascore-rules`) has the rule
 catalogue, skips with reasons, records and fixes.
 The standard itself, independent of any code: **[specification](docs/spec.md)**.
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
@@ -343,7 +343,7 @@ Workflows, all on GitHub-hosted runners with actions pinned by commit SHA: `ci` 
 and on pull requests; `dev-flow` checks the development-flow rules (`tierline check`) on the same events; `scan` runs a static scan on pushes to `main` and on pull requests (it skips with a
 notice while the hosted runner has no scanner); `nightly` runs `just q-check` on `main` every night at 01:17 UTC (`gh workflow run nightly.yml` starts it by
 hand); `release` turns a pushed `vX.Y.Z` tag into a GitHub release with the attested binaries the action downloads and, once the maintainer has set up trusted
-publishing, uploads the crates to crates.io.
+publishing, uploads the crates to crates.io ([releasing](docs/RELEASING.md), with the first upload of a new crate).
 
 Security reports: [SECURITY.md](SECURITY.md).
 

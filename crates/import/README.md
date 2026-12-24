@@ -8,7 +8,7 @@ ommascore-import --format junit --subject my-repo report.xml | ommascore verdict
 cargo clippy --message-format=json 2>/dev/null | ommascore-import --format clippy-json --subject my-repo | ommascore verdict
 ```
 
-Until the crates are published, from a clone: `cargo run -q -p ommascore-import -- --format junit --subject r report.xml`.
+From a clone: `cargo run -q -p ommascore-import -- --format junit --subject r report.xml`.
 
 `--format` is `junit`, `clippy-json`, `semgrep-json` or `cargo-deny`; `--subject` is required. Without a file name
 (or with `-`) the input is read from stdin. Exit codes: 0 converted; 2 not converted (not that format, bad usage),

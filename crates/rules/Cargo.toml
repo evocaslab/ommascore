@@ -7,10 +7,11 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 readme = "README.md"
+documentation = "https://docs.rs/ommascore-rules"
 keywords = ["quality", "linter", "rules", "policy", "ommascore"]
 categories = ["development-tools"]
-# Used by git tag. Publishing it is a separate decision of the maintainer.
-publish = false
+# The tests read the schema of the whole repository.
+exclude = ["tests/"]
 
 [dependencies]
 ommascore_core.workspace = true

@@ -3,7 +3,7 @@
 What a checker needs around its own rules, by [the shape of a checker's rules](../../docs/rule-shape.md): a catalogue,
 a policy, skips that need a reason, records and fixes. The tool keeps its rules, its parsers and its command line.
 
-Not on crates.io (`publish = false`). There is no plugin system: a tool calls the functions it needs.
+There is no plugin system: a tool calls the functions it needs.
 
 | Part | Use |
 | --- | --- |
