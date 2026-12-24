@@ -271,6 +271,9 @@ critical cap, a suppression that holds longer, any replaced weight), and its ver
 default before, is therefore looser than default: it lacks the three optional rules and holds a suppression for 90 days
 at every severity. `required_checkers` and `required_checks` are never looser, as no built-in policy sets them.
 
+Each accept rule, with why it is there, an example that passes and one that fails and how to change it, is in
+[the rule entries](../crates/core/rules.md); `ommascore explain-rule <id>` prints one.
+
 ### A policy that extends a built-in one
 
 A policy file may change single values of a built-in policy instead of copying it:

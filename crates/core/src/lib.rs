@@ -23,6 +23,7 @@ pub mod health;
 pub mod record;
 pub mod render;
 pub mod report;
+pub mod rules;
 pub mod verdict;
 
 pub use date::is_calendar_date;

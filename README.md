@@ -76,6 +76,7 @@ verdict: reject (policy strict@2; failed: no_fail_at - 1 active fail at weight >
 `explain` in place of `verdict` also says what would change the answer. Other commands:
 
 ```bash
+cargo run -q -p ommascore -- explain-rule min_certainty  # one accept rule: why, examples, how to change it
 cargo run -q -p ommascore -- schema     # JSON Schema of one record
 cargo run -q -p ommascore -- schema verdict  # JSON Schema of the report `verdict --json` prints (or: schema diff)
 cargo run -q -p ommascore -- --version  # ommascore X.Y.Z (commit[-dirty])

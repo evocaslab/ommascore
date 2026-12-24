@@ -434,6 +434,8 @@ that is told no policy uses it. A policy is <strong>looser than default</strong>
 critical cap, a suppression that holds longer, any replaced weight), and its verdict says so. <code>strict@1</code>, which was the
 default before, is therefore looser than default: it lacks the three optional rules and holds a suppression for 90 days
 at every severity. <code>required_checkers</code> and <code>required_checks</code> are never looser, as no built-in policy sets them.</p>
+<p>Each accept rule, with why it is there, an example that passes and one that fails and how to change it, is in
+<a href="https://github.com/evocaslab/ommascore/blob/main/crates/core/rules.md">the rule entries</a>; <code>ommascore explain-rule &lt;id&gt;</code> prints one.</p>
 <h3 id="a-policy-that-extends-a-built-in-one">A policy that extends a built-in one</h3>
 <p>A policy file may change single values of a built-in policy instead of copying it:</p>
 <div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-8"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-8">name = "project"

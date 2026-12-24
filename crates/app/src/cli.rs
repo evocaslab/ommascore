@@ -1,4 +1,4 @@
-//! The command line: `verdict`, `diff` and `schema`. Reads, prints and returns an exit code; the judging is in the core
+//! The command line: `verdict`, `diff`, `explain-rule` and `schema`. Reads, prints and returns an exit code; the judging is in the core
 //! crate.
 //!
 //! Exit codes: 0 accept, 1 reject, 2 the tool could not decide (bad input or date, records of more than one subject,
@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 use std::io::{Read, Write};
 
 use ommascore_core::render::{badge, explain, fix_hint, markdown, sarif};
+use ommascore_core::rules::{rule_doc, rule_docs};
 use ommascore_core::{
     CheckResult, PartHealth, by_part, by_subject, check_result_schema, diff, diff_report_schema,
     minimal_fix, report, verdict, verdict_report_schema,
@@ -27,6 +28,9 @@ const USAGE: &str = "usage:
       it), a Markdown summary for a pull request, a SARIF 2.1.0 log of the failures, or a shields.io badge endpoint
   ommascore explain [verdict options] [FILE|-]
       the same as verdict --format explain
+  ommascore explain-rule [ID]
+      prints what one accept rule checks, why, a passing and a failing example and how to change it;
+      without ID, lists the rule ids
   ommascore diff [--json] [--policy NAME@VERSION | --policy-file FILE] [--today YYYY-MM-DD] OLD NEW
       compares two runs of one subject (- for one of them reads stdin): prints the new, fixed and unverified findings,
       the checks that are gone and the health change, or with --json one diff-report/1 object;
@@ -60,7 +64,7 @@ pub fn run(
     let result = match command {
         Some("--version") => return say(out, &format!("ommascore {VERSION}"), 0),
         Some("--help" | "-h" | "help") => return say(out, USAGE, 0),
-        Some("verdict" | "explain" | "diff" | "schema")
+        Some("verdict" | "explain" | "explain-rule" | "diff" | "schema")
             if args[1..].iter().any(|a| a == "--help" || a == "-h") =>
         {
             return say(out, USAGE, 0);
@@ -76,6 +80,10 @@ pub fn run(
             let text = serde_json::to_string_pretty(&schema).unwrap_or_default();
             return say(out, &text, 0);
         }
+        Some("explain-rule") => match explain_rule(&args[1..]) {
+            Ok(text) => return say(out, &text, 0),
+            Err(msg) => return say(err, &format!("ommascore: {msg}"), 2),
+        },
         Some("verdict") => verdict_command(&args[1..], read_file, stdin),
         Some("explain") => {
             // `explain` is `verdict --format explain`.
@@ -89,6 +97,18 @@ pub fn run(
     match result {
         Ok(v) => say(out, &v.text, v.code),
         Err(msg) => say(err, &format!("ommascore: {msg}"), 2),
+    }
+}
+
+/// The entry of one accept rule, or the list of ids.
+fn explain_rule(args: &[String]) -> Result<String, String> {
+    let ids = || rule_docs().map(|(id, _)| id).collect::<Vec<_>>().join("\n");
+    match args {
+        [] => Ok(ids()),
+        [id] => rule_doc(id)
+            .map(|body| format!("{id}\n\n{body}"))
+            .ok_or_else(|| format!("unknown rule {id:?}; the rules are:\n{}", ids())),
+        _ => Err(format!("explain-rule takes one rule id\n{USAGE}")),
     }
 }
 
@@ -549,6 +569,7 @@ mod tests {
             vec!["verdict", "--help"],
             vec!["diff", "--help"],
             vec!["schema", "-h"],
+            vec!["explain-rule", "--help"],
         ] {
             let (code, out, err) = go(&args, "");
             assert_eq!(code, 0, "{args:?}: {err}");
@@ -576,5 +597,15 @@ mod tests {
         let (code, out, _) = go(&["schema"], "");
         assert_eq!(code, 0);
         serde_json::from_str::<serde_json::Value>(&out).unwrap();
+    }
+
+    #[test]
+    fn explain_rule_prints_one_entry_or_the_ids() {
+        let (code, out, _) = go(&["explain-rule"], "");
+        assert!(code == 0 && out.contains("min_certainty"), "{out}");
+        let (code, out, _) = go(&["explain-rule", "min_certainty"], "");
+        assert!(code == 0 && out.contains("**Why:**"), "{out}");
+        let (code, _, err) = go(&["explain-rule", "nothing"], "");
+        assert!(code == 2 && err.contains("min_health"), "{err}");
     }
 }

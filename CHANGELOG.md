@@ -16,6 +16,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `ommascore explain-rule [ID]` prints one accept rule: what it checks, why, a passing and a failing example and how to
+  change it, from [crates/core/rules.md](crates/core/rules.md). The crate gains `rules`.
 - A policy file may `extends = "strict@2"` (or another built-in) and hold only what it changes; the report's `policy`
   then names the `base` and each of the `changes`, with whether it is looser. `Policy` and `PolicyRef` gain `base` and
   `changes` (public API change).
