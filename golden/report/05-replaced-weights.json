@@ -1,0 +1,11 @@
+{
+  "name": "a lowered weight hides a fail: the report names it and marks the policy looser than default",
+  "policy_text": "name = \"own\"\nversion = 1\n[score]\nwarn_credit = 0.5\nconfidence_weighting = true\n[score.critical_cap]\nhealth_max = 49\nmin_severity = 90\nmin_confidence = 70\n[score.weights.checks]\n\"secrets\" = 1\n[accept]\nmin_health = 90\nmin_coverage = 80\nrequired_members = \"all-ran\"\nsuppressions = \"unexpired\"\nunknown_health = \"reject\"\n[accept.no_fail_at]\nmin_severity = 40\nmin_confidence = 0\n",
+  "today": "2026-12-06",
+  "results": [
+    {"subject": "repo:x", "check": "secrets", "outcome": "fail", "weight": 95, "confidence": 100, "checker": "scan 2"},
+    {"subject": "repo:x", "check": "readme", "outcome": "pass", "weight": 50, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "license", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"}
+  ],
+  "report": {"schema": "verdict-report/1", "verdict": "accept", "subject": "repo:x", "today": "2026-12-06", "policy": {"name": "own", "version": 1, "hash": "7b75d38b2e54bcdb06e72d4ab39158984b7b32a016a5529ea8d56fa5353d28be", "looser_than_default": true}, "health": 99, "health_uncapped": 99, "coverage": 100, "partial": false, "certainty": 100, "cap": null, "suppressed_count": 0, "suppressed_weight_share": 0, "replaced_weights": [{"check": "secrets", "checker": "scan 2", "from": 95, "to": 1}], "rules": [{"rule": "no_fail_at", "ok": true, "detail": "0 active fail at weight >= 40 and confidence >= 0"}, {"rule": "min_health", "ok": true, "detail": "health 99 >= 90"}, {"rule": "min_coverage", "ok": true, "detail": "coverage 100 % >= 80"}, {"rule": "required_members", "ok": true, "detail": "0 checker(s) did not run"}, {"rule": "suppressions", "ok": true, "detail": "0 valid, 0 expired or without a reason"}, {"rule": "unknown_health", "ok": true, "detail": "health known"}], "failed": []}
+}

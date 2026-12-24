@@ -182,6 +182,10 @@ def _policy_text(rng: random.Random) -> str:
         levels = rng.sample(("critical", "high", "medium", "low", "info"), k=rng.randint(0, 3))
         days = ", ".join(f"{level} = {rng.choice((0, 1, 5, 14, 90))}" for level in levels)
         lines.append(f"suppression_days = {{ {days} }}")
+    for table, names in (("checks", TEXTS), ("checkers", ("tool", "tool 1.2.0", "readme 3"))):
+        if rng.random() < 0.2:
+            # One key each: two names of one checker are refused, and that has its own test.
+            lines.extend((f"[score.weights.{table}]", f"{json.dumps(rng.choice(names))} = {_level(rng)}"))
     lines.append("[accept]")
     if rng.random() < 0.8:
         lines.append(f"no_fail_at = {{ min_severity = {_level(rng)}, min_confidence = {_level(rng)} }}")

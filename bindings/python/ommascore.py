@@ -545,11 +545,42 @@ class ScoreParams:
     confidence_weighting: bool
     critical_cap: CriticalCap | None = None
     suppression_days: SuppressionDays = SuppressionDays()
+    check_weights: tuple[tuple[str, int], ...] = ()
+    checker_weights: tuple[tuple[str, int], ...] = ()
+
+    def weight_of(self, record: Record) -> int:
+        """Give the weight `record` is judged with: the policy's when `[score.weights]` names it."""
+        for check, weight in self.check_weights:
+            if check == record.check:
+                return weight
+        if record.checker is not None:
+            own = _without_version(record.checker)
+            for checker, weight in self.checker_weights:
+                if _without_version(checker) == own:
+                    return weight
+        return record.weight
+
+    def weighed(self, record: Record) -> Record:
+        """Give `record` with the weight it is judged with."""
+        weight = self.weight_of(record)
+        return record if weight == record.weight else replace(record, weight=weight)
+
+    def replaced_weights(self, records: Sequence[Record]) -> list[dict[str, object]]:
+        """Give the weights of `records` that the policy changed, each once, in input order."""
+        entries: list[dict[str, object]] = []
+        for record in records:
+            weight = self.weight_of(record)
+            entry = _without_none(
+                (("check", record.check), ("checker", record.checker), ("from", record.weight), ("to", weight))
+            )
+            if weight != record.weight and entry not in entries:
+                entries.append(entry)
+        return entries
 
     def suppresses(self, record: Record, today: str) -> bool:
         """Tell whether a suppression on `record` holds on `today`: what leaves it out of health."""
         held = record.suppression
-        return held is not None and held.is_active(today, self.suppression_days.for_weight(record.weight))
+        return held is not None and held.is_active(today, self.suppression_days.for_weight(self.weight_of(record)))
 
     def warn_credit_permille(self) -> int:
         """Give the credit of a `warn` in thousandths, rounded half up (not Python's `round`, which rounds to even)."""
@@ -604,14 +635,38 @@ def _suppression_days(value: object) -> SuppressionDays:
     return SuppressionDays(**days)
 
 
+def _weight_table(value: object) -> tuple[tuple[str, int], ...]:
+    if not _is_table(value):
+        msg = "weights is not a table"
+        raise OmmaScoreError(msg)
+    for key in value:
+        if not key.strip(_BLANK):
+            msg = "[score.weights]: a key is blank"
+            raise OmmaScoreError(msg)
+    return tuple((key, _integer(weight, "weights")) for key, weight in sorted(value.items()))
+
+
+def _weights(value: object) -> tuple[tuple[tuple[str, int], ...], tuple[tuple[str, int], ...]]:
+    table = _table(value, "weights", ("checks", "checkers"))
+    checks, checkers = (_weight_table(table.get(key, {})) for key in ("checks", "checkers"))
+    if len({_without_version(name) for name, _ in checkers}) < len(checkers):
+        msg = "[score.weights]: two keys name one checker"
+        raise OmmaScoreError(msg)
+    return checks, checkers
+
+
 def _score(value: object) -> ScoreParams:
-    table = _table(value, "score", ("warn_credit", "confidence_weighting", "critical_cap", "suppression_days"))
+    keys = ("warn_credit", "confidence_weighting", "critical_cap", "suppression_days", "weights")
+    table = _table(value, "score", keys)
     credit = _required(table, "warn_credit")
     if not isinstance(credit, int | float) or isinstance(credit, bool) or not 0.0 <= credit <= 1.0:
         msg = f"warn_credit {credit!r} is not a number from 0.0 to 1.0"
         raise OmmaScoreError(msg)
     cap = table.get("critical_cap")
+    checks, checkers = _weights(table.get("weights", {}))
     return ScoreParams(
+        check_weights=checks,
+        checker_weights=checkers,
         warn_credit=float(credit),
         confidence_weighting=_flag(_required(table, "confidence_weighting"), "confidence_weighting"),
         critical_cap=None if cap is None else _critical_cap(cap),
@@ -717,8 +772,11 @@ def _score_is_looser(mine: ScoreParams, base: ScoreParams) -> bool:
         or cap.min_severity > base_cap.min_severity
         or cap.min_confidence > base_cap.min_confidence
     )
+    # Any replaced weight: raising a pass lifts health, lowering a fail hides it.
+    weights = (mine.check_weights, mine.checker_weights)
     return (
         cap_looser
+        or (any(weights) and weights != (base.check_weights, base.checker_weights))
         or mine.warn_credit_permille() > base.warn_credit_permille()
         or (base.confidence_weighting and not mine.confidence_weighting)
     )
@@ -805,7 +863,7 @@ def aggregate(records: Sequence[Record], params: ScoreParams, today: str) -> Hea
     cap = params.critical_cap
     earned = total = checked = unchecked = counted = cap_fails = 0
     suppressed_count = suppressed_weight = sure = askable = 0
-    for record in records:
+    for record in (params.weighed(r) for r in records):
         if params.suppresses(record, today):
             suppressed_count += 1
             suppressed_weight += _mass(record, weighting=params.confidence_weighting)
@@ -947,7 +1005,7 @@ def _records_behind(rule: str, records: Sequence[Record], policy: Policy, today:
             bound is not None
             and r.outcome == Outcome.FAIL
             and live(r)
-            and r.weight >= bound.min_severity
+            and policy.score.weight_of(r) >= bound.min_severity
             and r.confidence >= bound.min_confidence
         ),
         "min_health": lambda r: live(r) and r.outcome in _BAD,
@@ -1060,7 +1118,7 @@ def _impact(record: Record, params: ScoreParams, today: str) -> int:
     scaled = record.outcome not in _UNCHECKED and params.confidence_weighting
     confidence = record.confidence if scaled else 100
     warned = record.outcome == Outcome.WARN and not params.suppresses(record, today)
-    return max(record.weight, 1) * confidence * (1000 - (params.warn_credit_permille() if warned else 0))
+    return max(params.weight_of(record), 1) * confidence * (1000 - (params.warn_credit_permille() if warned else 0))
 
 
 def _apply(records: Sequence[Record], fixed: set[int]) -> list[Record]:
@@ -1120,6 +1178,7 @@ def report(records: Sequence[Record], policy: Policy, today: str) -> dict[str, o
         "cap": None if cap is None else {"rule": cap.rule, "fails": cap.fails, "health_max": cap.health_max},
         "suppressed_count": health.suppressed_count,
         "suppressed_weight_share": health.suppressed_weight_share,
+        **({"replaced_weights": replaced} if (replaced := policy.score.replaced_weights(records)) else {}),
         "rules": [{"rule": r.rule, "ok": r.ok, "detail": r.detail} for r in judged.rules],
         "failed": [
             {

@@ -13,6 +13,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `diff` lists `missing_checks`, checks that passed in the old run and have no record at all in the new one, and
   rejects on them. A run that accepted before can reject now: a removed, renamed or silently skipped check is one.
   `Diff` gains a field (public API change).
+- A policy may replace the producer's weights per check or per checker, `[score.weights.checks]` and
+  `[score.weights.checkers]`; the report lists them in `replaced_weights`, and such a policy is looser than default.
+  `ScoreParams` gains `weights` and is no longer `Copy` (public API change).
 - A policy may set `[accept] min_checker_health = N`, a health floor per checker, so another checker's passes cannot
   dilute its findings, and `[score.suppression_days]`, shorter suppression lifetimes by severity. Both are absent from
   `strict@1` and `standard@1`. `AcceptRules`, `ScoreParams` and `PolicyError` gain members (public API change).

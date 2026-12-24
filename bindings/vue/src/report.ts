@@ -51,6 +51,13 @@ export interface CapApplied {
   health_max: number;
 }
 
+export interface ReplacedWeight {
+  check: string;
+  checker?: string | null;
+  from: number;
+  to: number;
+}
+
 export interface RuleResult {
   rule: string;
   ok: boolean;
@@ -85,6 +92,7 @@ export interface Report {
   cap: CapApplied | null;
   suppressed_count: number;
   suppressed_weight_share: number;
+  replaced_weights?: ReplacedWeight[];
   rules: RuleResult[];
   failed: FailedRule[];
   parts?: PartHealth[] | null;

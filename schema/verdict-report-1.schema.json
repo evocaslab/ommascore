@@ -356,6 +356,42 @@
       ],
       "type": "object"
     },
+    "ReplacedWeight": {
+      "description": "A weight the policy put in place of the producer's.",
+      "properties": {
+        "check": {
+          "description": "The record's check.",
+          "type": "string"
+        },
+        "checker": {
+          "description": "The record's checker, when it names one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from": {
+          "description": "The producer's weight.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "to": {
+          "description": "The policy's weight.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "check",
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
     "RuleResult": {
       "description": "The result of one accept rule.",
       "properties": {
@@ -539,6 +575,13 @@
     "policy": {
       "$ref": "#/$defs/PolicyRef",
       "description": "The policy that judged."
+    },
+    "replaced_weights": {
+      "description": "The weights the policy put in place of the producer's; left out when none.",
+      "items": {
+        "$ref": "#/$defs/ReplacedWeight"
+      },
+      "type": "array"
     },
     "rules": {
       "description": "Every rule of the policy, in policy order.",

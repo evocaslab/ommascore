@@ -20,19 +20,22 @@ function inlinePolicy(source) {
   const policy = { hash: "", looser: false };
   let table = policy;
   for (const line of source.split("\n").filter((l) => l !== "")) {
-    const header = /^\[([a-z_]+)(?:\.([a-z_]+))?\]$/.exec(line);
+    const header = /^\[([a-z_.]+)\]$/.exec(line);
     if (header) {
-      const [, name, sub] = header;
-      table = sub === undefined ? (policy[name] = {}) : (policy[name][sub] = {});
+      table = policy;
+      for (const name of header[1].split(".")) table = table[name] ??= {};
       continue;
     }
-    const [, key, value] = /^([a-z_]+) = (.*)$/.exec(line);
-    table[key] = JSON.parse(value);
+    const [, quoted, bare, value] = /^(?:"([^"]*)"|([A-Za-z0-9_-]+)) = (.*)$/.exec(line);
+    table[quoted ?? bare] = JSON.parse(value);
   }
   return policy;
 }
 
-const judge = (c) => report(c.results.map(readRecord), c.policy_text ? inlinePolicy(c.policy_text) : c.policy, c.today);
+const judge = (c) => {
+  const inline = c.policy_text && { ...inlinePolicy(c.policy_text), hash: createHash("sha256").update(c.policy_text).digest("hex") };
+  return report(c.results.map(readRecord), inline ?? c.policy, c.today);
+};
 
 test("the policies are the built-in files, by hash and by setting", () => {
   for (const [id, policy] of Object.entries(POLICIES)) {

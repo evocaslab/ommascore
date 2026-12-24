@@ -13,6 +13,7 @@ import type {
   PartHealth,
   PartKind,
   PolicyRef,
+  ReplacedWeight,
   Report,
   RuleResult,
   Suppression,
@@ -36,6 +37,7 @@ const report: Keys<Report> = {
   cap: true,
   suppressed_count: true,
   suppressed_weight_share: true,
+  replaced_weights: true,
   rules: true,
   failed: true,
   parts: true,
@@ -48,6 +50,7 @@ const objects: {
   Part: Keys<Part>;
   PartHealth: Keys<PartHealth>;
   PolicyRef: Keys<PolicyRef>;
+  ReplacedWeight: Keys<ReplacedWeight>;
   RuleResult: Keys<RuleResult>;
   Suppression: Keys<Suppression>;
 } = {
@@ -68,6 +71,7 @@ const objects: {
   Part: { kind: true, id: true, parent: true },
   PartHealth: { kind: true, id: true, health: true, coverage: true, partial: true },
   PolicyRef: { name: true, version: true, hash: true, looser_than_default: true },
+  ReplacedWeight: { check: true, checker: true, from: true, to: true },
   RuleResult: { rule: true, ok: true, detail: true },
   Suppression: { who: true, why: true, added: true, until: true, where: true, state: true },
 };

@@ -63,6 +63,9 @@ pub struct Report {
     pub suppressed_count: usize,
     /// The share (percent, 0-100) of the weight of all records that is suppressed now; 0 when there is no weight.
     pub suppressed_weight_share: u8,
+    /// The weights the policy put in place of the producer's; left out when none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub replaced_weights: Vec<ReplacedWeight>,
     /// Every rule of the policy, in policy order.
     pub rules: Vec<RuleResult>,
     /// The rules that did not hold, with their records; empty on accept.
@@ -122,6 +125,7 @@ pub fn report(
         cap: v.health.cap,
         suppressed_count: v.health.suppressed_count,
         suppressed_weight_share: v.health.suppressed_weight_share,
+        replaced_weights: policy.score.replaced_weights(results),
         rules: v.rules,
         failed,
         parts: None,

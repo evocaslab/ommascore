@@ -11,13 +11,17 @@
 //! health. A record with an active suppression is left out; an expired or reasonless one counts as its outcome.
 //! One critical fail caps health (the `critical-cap` rule) so many small passes cannot hide it.
 
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::diff::without_version;
 use crate::record::{CheckResult, MAX_SUPPRESSION_DAYS, Outcome, PartKind, SuppressionState};
 
 /// How health is computed: the `[score]` table of a policy.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScoreParams {
     /// The credit of a `warn`, 0.0 to 1.0 (default policy value 0.5).
@@ -30,6 +34,60 @@ pub struct ScoreParams {
     /// Shorter suppression lifetimes by severity; a level left out keeps the 90 days of the standard.
     #[serde(default)]
     pub suppression_days: SuppressionDays,
+    /// Weights that replace the producer's, so the consumer decides what matters.
+    #[serde(default)]
+    pub weights: Weights,
+}
+
+/// `[score.weights]`: by check id, or by checker (compared without a trailing version). A check entry wins.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Weights {
+    /// Check id to weight, 0 to 100.
+    #[serde(default)]
+    pub checks: BTreeMap<String, u8>,
+    /// Checker name to weight, 0 to 100.
+    #[serde(default)]
+    pub checkers: BTreeMap<String, u8>,
+}
+
+impl Weights {
+    /// No weight is replaced.
+    pub const NONE: Self = Self {
+        checks: BTreeMap::new(),
+        checkers: BTreeMap::new(),
+    };
+
+    /// True when the table replaces nothing.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.checks.is_empty() && self.checkers.is_empty()
+    }
+
+    fn of(&self, r: &CheckResult) -> Option<u8> {
+        if let Some(weight) = self.checks.get(&r.check) {
+            return Some(*weight);
+        }
+        let checker = without_version(r.checker.as_deref()?);
+        self.checkers
+            .iter()
+            .find(|(name, _)| without_version(name) == checker)
+            .map(|(_, weight)| *weight)
+    }
+}
+
+/// A weight the policy put in place of the producer's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ReplacedWeight {
+    /// The record's check.
+    pub check: String,
+    /// The record's checker, when it names one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub checker: Option<String>,
+    /// The producer's weight.
+    pub from: u8,
+    /// The policy's weight.
+    pub to: u8,
 }
 
 /// The longest a suppression holds, in days after `added`, by the severity band of the record's `weight`
@@ -152,11 +210,47 @@ impl ScoreParams {
         permille
     }
 
+    /// The weight `r` is judged with: the policy's when `[score.weights]` names it, else the producer's.
+    #[must_use]
+    pub fn weight_of(&self, r: &CheckResult) -> u8 {
+        self.weights.of(r).unwrap_or(r.weight)
+    }
+
+    /// `r` with the weight it is judged with.
+    fn weighed<'a>(&self, r: &'a CheckResult) -> Cow<'a, CheckResult> {
+        let weight = self.weight_of(r);
+        if weight == r.weight {
+            return Cow::Borrowed(r);
+        }
+        let mut own = r.clone();
+        own.weight = weight;
+        Cow::Owned(own)
+    }
+
+    /// The weights of `results` that the policy changed, each once, in input order.
+    #[must_use]
+    pub fn replaced_weights(&self, results: &[CheckResult]) -> Vec<ReplacedWeight> {
+        let mut replaced: Vec<ReplacedWeight> = Vec::new();
+        for r in results {
+            let to = self.weight_of(r);
+            let entry = ReplacedWeight {
+                check: r.check.clone(),
+                checker: r.checker.clone(),
+                from: r.weight,
+                to,
+            };
+            if to != r.weight && !replaced.contains(&entry) {
+                replaced.push(entry);
+            }
+        }
+        replaced
+    }
+
     /// True when a suppression on `r` holds on `today` under these settings: what leaves a record out of health.
     #[must_use]
     pub fn suppresses(&self, r: &CheckResult, today: &str) -> bool {
         r.suppression.as_ref().is_some_and(|s| {
-            s.state_within(today, self.suppression_days.for_weight(r.weight))
+            s.state_within(today, self.suppression_days.for_weight(self.weight_of(r)))
                 == SuppressionState::Active
         })
     }
@@ -288,6 +382,8 @@ pub fn aggregate(
     let (mut sure, mut askable) = (0_u64, 0_u64);
     let (mut suppressed_count, mut suppressed_w) = (0_usize, 0_u64);
     for r in results {
+        let weighed = params.weighed(r);
+        let r = weighed.as_ref();
         if params.suppresses(r, today) {
             suppressed_count += 1;
             suppressed_w += mass(r, params.confidence_weighting);
@@ -386,6 +482,7 @@ mod tests {
             min_confidence: 70,
         }),
         suppression_days: SuppressionDays::NONE,
+        weights: Weights::NONE,
     };
 
     fn rec(outcome: Outcome, weight: u8, confidence: u8) -> CheckResult {

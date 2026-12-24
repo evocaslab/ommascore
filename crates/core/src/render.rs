@@ -148,6 +148,18 @@ fn headline(r: &Report) -> String {
     if r.partial {
         text.push_str("; partial (under 50 % checked)");
     }
+    if !r.replaced_weights.is_empty() {
+        let each: Vec<String> = r
+            .replaced_weights
+            .iter()
+            .map(|w| format!("{} {} -> {}", w.check, w.from, w.to))
+            .collect();
+        put!(
+            text,
+            "; weights replaced by the policy: {}",
+            each.join(", ")
+        );
+    }
     text
 }
 

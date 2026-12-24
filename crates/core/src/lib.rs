@@ -29,7 +29,8 @@ pub use date::is_calendar_date;
 pub use diff::{Change, DIFF_SCHEMA_ID, Diff, DiffError, diff};
 pub use fix::minimal_fix;
 pub use health::{
-    Health, MixedSubjects, PartHealth, ScoreParams, SuppressionDays, aggregate, by_part, by_subject,
+    Health, MixedSubjects, PartHealth, ReplacedWeight, ScoreParams, SuppressionDays, Weights,
+    aggregate, by_part, by_subject,
 };
 pub use record::{
     CheckResult, MAX_SUPPRESSION_DAYS, Outcome, Part, PartKind, Polarity, SCHEMA_ID, Suppression,

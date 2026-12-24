@@ -172,6 +172,30 @@ function suppressionDays(weight, days) {
   return Math.min(days?.[level] ?? MAX_SUPPRESSION_DAYS, MAX_SUPPRESSION_DAYS);
 }
 
+/** The weight a record is judged with: the policy's when `[score.weights]` names it, else the producer's. */
+export function weightOf(record, params) {
+  const own = (table, key) => (table !== undefined && Object.hasOwn(table, key) ? table[key] : undefined);
+  const byCheck = own(params?.weights?.checks, record.check);
+  if (byCheck !== undefined) return byCheck;
+  if (record.checker !== undefined) {
+    const name = withoutVersion(record.checker);
+    const found = Object.entries(params?.weights?.checkers ?? {}).find(([key]) => withoutVersion(key) === name);
+    if (found) return found[1];
+  }
+  return record.weight;
+}
+
+function replacedWeights(records, params) {
+  const seen = new Map();
+  for (const r of records) {
+    const to = weightOf(r, params);
+    if (to === r.weight) continue;
+    const entry = { check: r.check, ...(r.checker === undefined ? {} : { checker: r.checker }), from: r.weight, to };
+    seen.set(JSON.stringify(entry), entry);
+  }
+  return [...seen.values()];
+}
+
 export function isSuppressed(record, today, params) {
   const s = record.suppression;
   if (!s || s.why === undefined || isBlank(s.why)) return false;
@@ -179,7 +203,7 @@ export function isSuppressed(record, today, params) {
   const now = dayNumber(today);
   const added = s.added === undefined ? null : dayNumber(s.added);
   if (now === null || added === null) return false;
-  let last = added + suppressionDays(record.weight, params?.suppression_days);
+  let last = added + suppressionDays(weightOf(record, params), params?.suppression_days);
   if (s.until !== undefined) last = Math.min(last, dayNumber(s.until));
   return now >= added && now <= last;
 }
@@ -202,7 +226,8 @@ export function aggregate(records, params, today) {
   let suppressedWeight = 0;
   let sure = 0;
   let askable = 0;
-  for (const r of records) {
+  for (const given of records) {
+    const r = { ...given, weight: weightOf(given, params) };
     if (isSuppressed(r, today, params)) {
       suppressedCount += 1;
       if (counted(r)) suppressedWeight += Math.max(r.weight, 1) * (params.confidence_weighting ? r.confidence : 100);
@@ -279,7 +304,7 @@ function recordsBehind(rule, records, policy, today) {
     no_fail_at: (r) =>
       r.outcome === "fail" &&
       live(r) &&
-      r.weight >= accept.no_fail_at.min_severity &&
+      weightOf(r, policy.score) >= accept.no_fail_at.min_severity &&
       r.confidence >= accept.no_fail_at.min_confidence,
     min_health: (r) => live(r) && bad(r),
     min_coverage: (r) => live(r) && unchecked(r),
@@ -356,12 +381,15 @@ export function report(records, chosen, today) {
     if (health.certainty === null) rule("min_certainty", true, "certainty unknown, see unknown_health");
     else rule("min_certainty", health.certainty >= a.min_certainty, `certainty ${health.certainty} >= ${a.min_certainty}`);
   }
+  const replaced = replacedWeights(records, policy.score);
+  const weights = policy.score.weights;
+  const reweighed = [weights?.checks, weights?.checkers].some((table) => Object.keys(table ?? {}).length > 0);
   return {
     schema: "verdict-report/1",
     verdict: rules.every((r) => r.ok) ? "accept" : "reject",
     subject: records.length > 0 ? records[0].subject : null,
     today,
-    policy: { name: policy.name, version: policy.version, hash: policy.hash, looser_than_default: policy.looser },
+    policy: { name: policy.name, version: policy.version, hash: policy.hash, looser_than_default: policy.looser || reweighed },
     health: health.health,
     health_uncapped: health.uncapped,
     coverage: health.coverage,
@@ -370,6 +398,7 @@ export function report(records, chosen, today) {
     cap: health.cap,
     suppressed_count: health.suppressedCount,
     suppressed_weight_share: health.suppressedWeightShare,
+    ...(replaced.length > 0 ? { replaced_weights: replaced } : {}),
     rules,
     failed: rules
       .filter((r) => !r.ok)

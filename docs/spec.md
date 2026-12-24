@@ -206,6 +206,23 @@ Another optional rule is `min_certainty = N` in `[accept]` (0 to 100; a larger n
 `certainty unknown, see unknown_health`, and its records in `failed` are the counted records without an active
 suppression whose `confidence` is below `N`. Without it there is no such rule.
 
+**Weights.** A producer sets `weight`, but only the consumer knows what matters to it. A policy may replace weights:
+
+```text
+[score.weights.checks]     # optional; check id, matched as written
+"secrets" = 100
+[score.weights.checkers]   # optional; checker name, compared without a trailing version
+"linter" = 10
+```
+
+A record whose `check` is named takes that weight; else one whose `checker` is named takes that one; else it keeps the
+producer's. The replaced weight is used everywhere a weight is read: health, coverage, the suppressed share, the
+critical cap, `no_fail_at`, the suppression lifetime and the minimal fix. The records in a report stay as they were
+produced, and the report lists what was changed in `replaced_weights` (`check`, `checker`, `from`, `to`; each once, in
+input order; absent when nothing changed). A weight is 0 to 100; a blank key, or two checker keys that name one checker,
+make the file invalid. A lower weight can hide a finding and a higher one on a passing check can dilute another, and a
+policy cannot know which without the records, so **any** non-empty table makes the policy looser than default.
+
 A checker that was dropped sends no record at all, so `[accept]` can name what must be there, in two optional lists,
 both empty when left out:
 
@@ -387,6 +404,7 @@ file names its records, policy, day and numbers:
 | `23-passes-that-are-guesses.json` | under `strict@1` passes at confidence 1 accept; `certainty` is 1 |
 | `24-certainty-below-the-minimum.json` | the same passes rejected by `min_certainty` |
 | `25-certainty-without-confidence-weighting.json` | certainty reads `confidence` even when health does not; coverage is 100 |
+| `26-weights-make-a-finding-count.json` | a policy weight for a checker makes findings count that passes had hidden |
 | `fix/01-the-blocking-fail.json` | the minimal fix of a blocking fail |
 | `fix/02-the-heaviest-warnings.json` | the heaviest warnings, to reach `min_health` |
 | `fix/03-nothing-to-fix.json` | no fix when a required checker sent nothing |
@@ -395,6 +413,7 @@ file names its records, policy, day and numbers:
 | `report/02-reject.json` | a whole rejecting report |
 | `report/03-unknown.json` | a report with unknown health |
 | `report/04-suppressed-share.json` | a suppressed fail keeps health at 100 but shows in `suppressed_weight_share` |
+| `report/05-replaced-weights.json` | a lowered weight is listed in the report and marks the policy looser |
 | `diff/01-old-debt-does-not-block.json` | a known fail does not reject a diff |
 | `diff/02-new-and-fixed.json` | a warn that became a fail rejects; a fixed finding and a new warning |
 | `diff/03-checker-did-not-run.json` | a finding whose check errored is unverified, not fixed |

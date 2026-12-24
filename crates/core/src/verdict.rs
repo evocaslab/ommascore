@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 
 use crate::by_name::{self, Named};
 use crate::diff::without_version;
-use crate::health::{Health, MixedSubjects, ScoreParams, aggregate};
+use crate::health::{Health, MixedSubjects, ScoreParams, Weights, aggregate};
 use crate::record::{CheckResult, MAX_SUPPRESSION_DAYS, Outcome, Polarity};
 
 const STRICT_TOML: &str = include_str!("../policies/strict.toml");
@@ -128,6 +128,9 @@ pub enum PolicyError {
     /// A `[score.suppression_days]` level above the 90 days of the standard.
     #[error("suppression_days {0} is above 90")]
     SuppressionDays(u8),
+    /// A `[score.weights]` key that names nothing or the same checker twice.
+    #[error("[score.weights]: {0}")]
+    Weights(String),
     /// `name@version` names no built-in policy.
     #[error("unknown policy {0:?}; built in: strict@1, standard@1")]
     Unknown(String),
@@ -183,6 +186,7 @@ impl Policy {
         if f.accept.min_certainty.is_some_and(over) {
             return Err(PolicyError::Threshold("min_certainty"));
         }
+        check_weights(&f.score.weights)?;
         if let Some(days) = f
             .score
             .suppression_days
@@ -284,7 +288,9 @@ impl Policy {
             }
             _ => false,
         };
+        // Any replaced weight: raising a pass lifts health, lowering a fail hides it.
         cap_looser
+            || (!mine.weights.is_empty() && mine.weights != base.weights)
             || mine.warn_credit_permille() > base.warn_credit_permille()
             || (base.confidence_weighting && !mine.confidence_weighting)
     }
@@ -309,6 +315,30 @@ impl Policy {
             || (mine.unknown_health == UnknownHealth::Accept
                 && strict.unknown_health == UnknownHealth::Reject)
     }
+}
+
+/// Refuse a weight above 100, a blank key and two keys that name one checker.
+fn check_weights(weights: &Weights) -> Result<(), PolicyError> {
+    let all = weights.checks.iter().chain(&weights.checkers);
+    for (key, weight) in all {
+        if key.trim().is_empty() {
+            return Err(PolicyError::Weights("a key is blank".to_owned()));
+        }
+        if *weight > 100 {
+            return Err(PolicyError::Threshold("weights"));
+        }
+    }
+    let mut names: Vec<&str> = Vec::new();
+    for key in weights.checkers.keys() {
+        let name = without_version(key);
+        if names.contains(&name) {
+            return Err(PolicyError::Weights(format!(
+                "two keys name the checker {name:?}"
+            )));
+        }
+        names.push(name);
+    }
+    Ok(())
 }
 
 /// One lowercase hex digit of a nibble (0..=15).
@@ -499,7 +529,7 @@ pub(crate) fn records_behind<'a>(
             "no_fail_at" => accept.no_fail_at.is_some_and(|b| {
                 r.outcome == Outcome::Fail
                     && live(r)
-                    && r.weight >= b.min_severity
+                    && policy.score.weight_of(r) >= b.min_severity
                     && r.confidence >= b.min_confidence
             }),
             "min_health" => live(r) && bad(r),

@@ -331,6 +331,18 @@ suppression of those groups. Without it there is no such rule. There is no weigh
 <code>min_health</code>. It follows <code>min_checker_health</code> in <code>rules</code>; its <code>detail</code> is <code>certainty C &gt;= N</code>, or
 <code>certainty unknown, see unknown_health</code>, and its records in <code>failed</code> are the counted records without an active
 suppression whose <code>confidence</code> is below <code>N</code>. Without it there is no such rule.</p>
+<p><strong>Weights.</strong> A producer sets <code>weight</code>, but only the consumer knows what matters to it. A policy may replace weights:</p>
+<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-7"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-7">[score.weights.checks]     # optional; check id, matched as written
+"secrets" = 100
+[score.weights.checkers]   # optional; checker name, compared without a trailing version
+"linter" = 10</code></pre></div>
+<p>A record whose <code>check</code> is named takes that weight; else one whose <code>checker</code> is named takes that one; else it keeps the
+producer's. The replaced weight is used everywhere a weight is read: health, coverage, the suppressed share, the
+critical cap, <code>no_fail_at</code>, the suppression lifetime and the minimal fix. The records in a report stay as they were
+produced, and the report lists what was changed in <code>replaced_weights</code> (<code>check</code>, <code>checker</code>, <code>from</code>, <code>to</code>; each once, in
+input order; absent when nothing changed). A weight is 0 to 100; a blank key, or two checker keys that name one checker,
+make the file invalid. A lower weight can hide a finding and a higher one on a passing check can dilute another, and a
+policy cannot know which without the records, so <strong>any</strong> non-empty table makes the policy looser than default.</p>
 <p>A checker that was dropped sends no record at all, so <code>[accept]</code> can name what must be there, in two optional lists,
 both empty when left out:</p>
 <ul>
@@ -349,7 +361,7 @@ that is told no policy uses it. A policy is <strong>looser than default</strong>
 critical cap), and its verdict says so.</p>
 <h3 id="strict1"><code>strict@1</code></h3>
 <p>SHA-256 <code>fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5</code> of this text, with a final newline:</p>
-<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-7"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-7"><span class="c1"># strict@1: the default when no policy is named (the strictest policy is the default).</span>
+<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-8"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-8"><span class="c1"># strict@1: the default when no policy is named (the strictest policy is the default).</span>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"strict"</span>
 <span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
 
@@ -368,7 +380,7 @@ critical cap), and its verdict says so.</p>
 <h3 id="standard1"><code>standard@1</code></h3>
 <p>Opt-in, looser than the default on three rules. SHA-256
 <code>8a88a048cb65962a6741b25ffa9738fe15095cc2d763ccda819fa49ebe2148e9</code>:</p>
-<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-8"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-8"><span class="c1"># standard@1: opt-in. A first scan of an old repo, a lab target. Looser than strict@1 on three rules.</span>
+<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-9"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-9"><span class="c1"># standard@1: opt-in. A first scan of an old repo, a lab target. Looser than strict@1 on three rules.</span>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"standard"</span>
 <span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
 
@@ -452,7 +464,7 @@ no fix.</li>
 <li>Give records back one at a time, ordered by <code>impact</code> from the smallest, and of equal impact the later record first;
 a record stays given back when the set is still accepted.</li>
 </ol>
-<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-9"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-9">impact = max(weight, 1) * c * (1000 - credit)
+<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-10"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-10">impact = max(weight, 1) * c * (1000 - credit)
 c      = confidence, or 100 for unknown and error and when confidence_weighting is false
 credit = round(1000 * warn_credit) for a warn without an active suppression, else 0</code></pre></div>
 <p>No record of the result can be left out. When <code>min_health</code> is the only rule that fails it is also the smallest such
@@ -630,6 +642,10 @@ file names its records, policy, day and numbers:</p>
 <td>certainty reads <code>confidence</code> even when health does not; coverage is 100</td>
 </tr>
 <tr>
+<td><code>26-weights-make-a-finding-count.json</code></td>
+<td>a policy weight for a checker makes findings count that passes had hidden</td>
+</tr>
+<tr>
 <td><code>fix/01-the-blocking-fail.json</code></td>
 <td>the minimal fix of a blocking fail</td>
 </tr>
@@ -660,6 +676,10 @@ file names its records, policy, day and numbers:</p>
 <tr>
 <td><code>report/04-suppressed-share.json</code></td>
 <td>a suppressed fail keeps health at 100 but shows in <code>suppressed_weight_share</code></td>
+</tr>
+<tr>
+<td><code>report/05-replaced-weights.json</code></td>
+<td>a lowered weight is listed in the report and marks the policy looser</td>
 </tr>
 <tr>
 <td><code>diff/01-old-debt-does-not-block.json</code></td>

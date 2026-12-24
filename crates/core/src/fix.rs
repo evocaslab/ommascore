@@ -30,7 +30,7 @@ fn impact(r: &CheckResult, params: &ScoreParams, today: &str) -> u64 {
     } else {
         0
     };
-    u64::from(r.weight.max(1)) * confidence * (1000 - credit)
+    u64::from(params.weight_of(r).max(1)) * confidence * (1000 - credit)
 }
 
 /// The records with those at `fixed` turned into a `pass` without a suppression.

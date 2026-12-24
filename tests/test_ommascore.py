@@ -69,6 +69,11 @@ def _records(case: dict[str, object], key: str = "results") -> list[Record]:
     return [parse_record(json.dumps(result)) for result in results]
 
 
+def _policy(case: dict[str, object]) -> Policy:
+    inline = "policy_text" in case
+    return Policy.parse(_text(case, "policy_text")) if inline else Policy.builtin(_text(case, "policy"))
+
+
 def test_the_golden_sets_are_all_there() -> None:
     assert len(GOLDEN) >= 15
     assert len(GOLDEN_REPORTS) >= 3
@@ -110,7 +115,7 @@ def test_golden_case(path: Path) -> None:
 @pytest.mark.parametrize("path", GOLDEN_REPORTS, ids=[path.stem for path in GOLDEN_REPORTS])
 def test_golden_report(path: Path) -> None:
     case = _case(path)
-    built = report(_records(case), Policy.builtin(_text(case, "policy")), _text(case, "today"))
+    built = report(_records(case), _policy(case), _text(case, "today"))
     # As text, so that the order of the keys counts too.
     assert json.dumps(built) == json.dumps(case["report"])
 
@@ -131,9 +136,7 @@ def test_a_diff_against_an_empty_new_run_is_refused() -> None:
 @pytest.mark.parametrize("path", GOLDEN_FIXES, ids=[path.stem for path in GOLDEN_FIXES])
 def test_golden_fix(path: Path) -> None:
     case = _case(path)
-    inline = "policy_text" in case
-    policy = Policy.parse(_text(case, "policy_text")) if inline else Policy.builtin(_text(case, "policy"))
-    assert minimal_fix(_records(case), policy, _text(case, "today")) == case["fix"]
+    assert minimal_fix(_records(case), _policy(case), _text(case, "today")) == case["fix"]
 
 
 @pytest.mark.parametrize(("name", "text"), [("strict", STRICT_TOML), ("standard", STANDARD_TOML)])
