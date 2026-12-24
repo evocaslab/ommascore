@@ -8,6 +8,7 @@
 | [incidents/](incidents/README.md) | post-incident notes |
 | [changelog/](changelog/README.md) | what landed, one file per landed branch |
 | [decisions/](decisions/README.md) | decisions and their reasons |
+| [research/](research/261224-docker-checks-records.md) | measurements behind the method |
 | Maintainer questions | GitHub issues with the label `maintainer-question` (`just docs-questions`) |
 | Manual actions | GitHub issues with the label `manual-action` (`just docs-actions`) |
 
