@@ -8,7 +8,7 @@ Status: beta. Releases are tagged `v0.x`, so a minor version may break the API; 
 **[Docs: try it in your browser](https://docs.evocaslab.com/ommascore/)**
 
 This repository is the standard as a Rust library: the `check-result/1` record and its JSON Schema, health 0-100 with
-coverage and the critical-cap rule, and accept/reject verdicts from named, versioned policies (`strict@1`,
+coverage and the critical-cap rule, and accept/reject verdicts from named, versioned policies (`strict@2`, `strict@1`,
 `standard@1`). Pure code, no IO, no clock (`today` is an argument). The golden cases in `golden/` are the contract
 every implementation must reproduce: the Rust crate and the [Python binding](#use-from-python). The
 [Vue binding](#show-a-report-in-vue) shows a report; it computes nothing.
@@ -44,8 +44,9 @@ Where the analogy breaks:
 
 - Whoever writes a record also picks its weight and confidence. OmmaScore does not know what really matters; it only
   makes the arithmetic fair and the same everywhere.
-- A check that is dropped from the pipeline and writes no record at all leaves no trace in a single run. Comparing
-  with an earlier run (`diff`) can notice it; a lone `verdict` cannot.
+- A check that is dropped from the pipeline and writes no record at all leaves no trace in a single run. `diff`
+  against an earlier run rejects it (`missing_checks`); a lone `verdict` can only when the policy names what must run
+  (`required_checkers`), which no built-in policy can do for you.
 - One number hides where the problem is. The report names the failed rules and records; read them, not only the number.
 
 Why OmmaScore, its trade-offs, and comparison with other scoring systems: [docs/why-ommascore.md](docs/why-ommascore.md).
@@ -59,7 +60,7 @@ echo '{"subject":"r","check":"tests","outcome":"pass","weight":80,"confidence":1
 ```
 
 ```text
-verdict: accept (policy strict@1; health 100; coverage 100 %)
+verdict: accept (policy strict@2; health 100; coverage 100 %)
 ```
 
 The same check failing (exit code 1):
@@ -69,7 +70,7 @@ echo '{"subject":"r","check":"tests","outcome":"fail","weight":80,"confidence":1
 ```
 
 ```text
-verdict: reject (policy strict@1; failed: no_fail_at - 1 active fail at weight >= 40 and confidence >= 0 [check tests]; min_health - health 0 >= 90; health 0; coverage 100 %)
+verdict: reject (policy strict@2; failed: no_fail_at - 1 active fail at weight >= 40 and confidence >= 0 [check tests]; min_health - health 0 >= 90; health 0; coverage 100 %)
 ```
 
 `explain` in place of `verdict` also says what would change the answer. Other commands:
@@ -84,7 +85,7 @@ cargo run -q -p ommascore -- --version  # ommascore X.Y.Z (commit[-dirty])
 All records must have the same `subject`: health is one number per subject, so a mixed set is refused (exit 2), never
 pooled; `--by subject` judges each subject on its own. `--today`, `suppression.added` and `suppression.until` must be real
 `YYYY-MM-DD` dates, else the exit code is 2. A policy file with any looser `[accept]` or `[score]` setting than
-`strict@1` is marked "looser than default".
+`strict@2` (the default) is marked "looser than default".
 
 A scanner that was dropped sends no record, so a policy file can name what must be there, in `[accept]`:
 
@@ -233,7 +234,7 @@ from ommascore import OmmaScoreError, Outcome, Policy, Record, report
 
 record = Record(subject="repo", check="readme", outcome=Outcome.FAIL, weight=80, confidence=100)
 print(record.to_json_line())  # validated; the input of `ommascore verdict`
-result = report([record], Policy.builtin(), today="2026-12-06")  # strict@1; a `verdict-report/1` dict
+result = report([record], Policy.builtin(), today="2026-12-06")  # strict@2; a `verdict-report/1` dict
 print(result["verdict"], result["health"])  # reject 0
 ```
 

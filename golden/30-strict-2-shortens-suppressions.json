@@ -1,0 +1,29 @@
+{
+  "name": "a high finding suppressed 40 days ago holds under strict@1, not under strict@2",
+  "policy": "strict@2",
+  "today": "2026-12-06",
+  "results": [
+    {"subject": "repo:x", "check": "ok-0", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-1", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-2", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-3", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-4", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-5", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-6", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-7", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-8", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-9", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-10", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-11", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-12", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-13", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-14", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-15", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-16", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-17", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-18", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "ok-19", "outcome": "pass", "weight": 80, "confidence": 100},
+    {"subject": "repo:x", "check": "old-finding", "outcome": "fail", "weight": 75, "confidence": 100, "suppression": {"why": "later", "added": "2026-10-27"}}
+  ],
+  "expect": {"health": 96, "uncapped": 96, "coverage": 100, "certainty": 100, "capped": false, "accept": false, "failed_rules": ["no_fail_at", "suppressions"]}
+}

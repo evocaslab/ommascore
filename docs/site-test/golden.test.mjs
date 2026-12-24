@@ -39,7 +39,7 @@ const judge = (c) => {
 
 test("the policies are the built-in files, by hash and by setting", () => {
   for (const [id, policy] of Object.entries(POLICIES)) {
-    const toml = read(`crates/core/policies/${policy.name}.toml`);
+    const toml = read(`crates/core/policies/${policy.name}${policy.version > 1 ? `-${policy.version}` : ""}.toml`);
     assert.equal(createHash("sha256").update(toml).digest("hex"), policy.hash, id);
     const settings = { ...policy.score, ...policy.accept };
     for (const [key, value] of Object.entries(settings)) {

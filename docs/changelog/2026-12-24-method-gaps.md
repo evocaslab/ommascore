@@ -4,6 +4,8 @@ Works on B-261224-ommascore-method-gaps.
 
 ## What changed
 
+- **Breaking:** `strict@2` is built in and is the default. Migration: name `strict@1` to keep the old verdict.
+- Decisions 0006 (`strict@2`) and 0007 (how the record will be versioned).
 - The specification says which `weight` and `confidence` a producer should give, per band, and that both are judgments.
 - `verdict-report/1` gains `certainty`, the weighted mean confidence of the counted records, and a policy may set
   `[accept] min_certainty`. No built-in policy of version 1 has the rule.

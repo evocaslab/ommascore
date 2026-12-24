@@ -9,5 +9,5 @@
   "new": [
     {"subject":"repo:x","check":"tests","outcome":"pass","weight":80,"confidence":100,"checker":"t 1"}
   ],
-  "report": {"schema":"diff-report/1","verdict":"reject","subject":"repo:x","today":"2026-12-06","policy":{"name":"strict","version":1,"hash":"fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5","looser_than_default":false},"health":{"old":100,"new":100},"coverage":{"old":100,"new":100},"new_failures":[],"new_warnings":[],"fixed":[],"unverified":[],"unchecked":[],"missing_checks":[{"subject":"repo:x","check":"scan","checker":"scanner 1","outcome":"pass","weight":90,"confidence":100}]}
+  "report": {"schema":"diff-report/1","verdict":"reject","subject":"repo:x","today":"2026-12-06","policy":{"name":"strict","version":1,"hash":"fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5","looser_than_default":true},"health":{"old":100,"new":100},"coverage":{"old":100,"new":100},"new_failures":[],"new_warnings":[],"fixed":[],"unverified":[],"unchecked":[],"missing_checks":[{"subject":"repo:x","check":"scan","checker":"scanner 1","outcome":"pass","weight":90,"confidence":100}]}
 }

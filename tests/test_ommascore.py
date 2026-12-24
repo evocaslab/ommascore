@@ -8,6 +8,7 @@ from typing import TypeIs
 import pytest
 from ommascore import (
     STANDARD_TOML,
+    STRICT_2_TOML,
     STRICT_TOML,
     MixedSubjectsError,
     OmmaScoreError,
@@ -139,16 +140,23 @@ def test_golden_fix(path: Path) -> None:
     assert minimal_fix(_records(case), _policy(case), _text(case, "today")) == case["fix"]
 
 
-@pytest.mark.parametrize(("name", "text"), [("strict", STRICT_TOML), ("standard", STANDARD_TOML)])
-def test_the_embedded_policy_is_the_file_byte_for_byte(name: str, text: str) -> None:
-    assert text.encode() == (ROOT / "crates" / "core" / "policies" / f"{name}.toml").read_bytes()
-    assert Policy.builtin(f"{name}@1").name == name
-    assert not Policy.builtin("strict@1").is_looser_than_default()
-    assert Policy.builtin("standard@1").is_looser_than_default()
+@pytest.mark.parametrize(
+    ("policy_id", "file", "text"),
+    [
+        ("strict@2", "strict-2", STRICT_2_TOML),
+        ("strict@1", "strict", STRICT_TOML),
+        ("standard@1", "standard", STANDARD_TOML),
+    ],
+)
+def test_the_embedded_policy_is_the_file_byte_for_byte(policy_id: str, file: str, text: str) -> None:
+    assert text.encode() == (ROOT / "crates" / "core" / "policies" / f"{file}.toml").read_bytes()
+    loaded = Policy.builtin(policy_id)
+    assert f"{loaded.name}@{loaded.version}" == policy_id
+    assert loaded.is_looser_than_default() == (policy_id != "strict@2")
 
 
 def test_an_unknown_policy_is_refused() -> None:
-    with pytest.raises(PolicyError, match=r"built in: strict@1, standard@1"):
+    with pytest.raises(PolicyError, match=r"built in: strict@2, strict@1, standard@1"):
         _ = Policy.builtin("strict@2")
 
 
@@ -321,9 +329,9 @@ def test_a_suppressed_share_over_the_policy_maximum_rejects() -> None:
     judged = verdict(records, capped, TODAY)
     assert (judged.health.suppressed_count, judged.health.suppressed_weight_share) == (1, 23)
     assert [rule.rule for rule in judged.failed] == ["max_suppressed_share"]
-    assert not capped.is_looser_than_default()
+    assert not capped.is_looser_than(Policy.builtin("strict@1"))
     assert verdict(records, Policy.parse(text.replace("= 22", "= 23")), TODAY).accept
-    plain = verdict(records, Policy.builtin(), TODAY)
+    plain = verdict(records, Policy.builtin("strict@1"), TODAY)
     assert plain.accept
     assert len(plain.rules) == 6  # the six rules of strict@1; the optional one is absent
     with pytest.raises(PolicyError, match="max_suppressed_share"):
@@ -378,7 +386,7 @@ def test_a_bad_policy_file_is_refused(old: str, new: str) -> None:
 
 
 def test_the_hash_covers_the_text_as_given() -> None:
-    builtin = Policy.builtin()
+    builtin = Policy.builtin("strict@1")
     assert builtin.hash == "fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5"
     for text in ("\ufeff" + STRICT_TOML, STRICT_TOML.replace("\n", "\r\n"), STRICT_TOML + "# note\n"):
         policy = Policy.parse(text)

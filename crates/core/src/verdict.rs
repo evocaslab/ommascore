@@ -1,9 +1,9 @@
 //! One verdict, accept or reject, from a named and versioned policy file.
 //!
 //! A policy is a TOML file with a `[score]` table (how health is computed, see [`ScoreParams`]) and an `[accept]`
-//! table (rules that must all hold). The built-in policies are `strict@1` (the default), `standard@1`; each verdict
+//! table (rules that must all hold). The built-in policies are `strict@2` (the default), `strict@1`, `standard@1`; each verdict
 //! carries the policy name, version and the SHA-256 of the file text, so an old result can be re-judged and compared.
-//! A looser policy says so: "looser than default strict@1".
+//! A looser policy says so: "looser than default strict@2".
 
 use std::fmt;
 
@@ -17,10 +17,11 @@ use crate::health::{Health, MixedSubjects, ScoreParams, Weights, aggregate};
 use crate::record::{CheckResult, MAX_SUPPRESSION_DAYS, Outcome, Polarity};
 
 const STRICT_TOML: &str = include_str!("../policies/strict.toml");
+const STRICT_2_TOML: &str = include_str!("../policies/strict-2.toml");
 const STANDARD_TOML: &str = include_str!("../policies/standard.toml");
 
 /// The default policy name and version.
-pub const DEFAULT_POLICY: &str = "strict@1";
+pub const DEFAULT_POLICY: &str = "strict@2";
 
 /// "No active fail from this weight and confidence up."
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -132,7 +133,7 @@ pub enum PolicyError {
     #[error("[score.weights]: {0}")]
     Weights(String),
     /// `name@version` names no built-in policy.
-    #[error("unknown policy {0:?}; built in: strict@1, standard@1")]
+    #[error("unknown policy {0:?}; built in: strict@2, strict@1, standard@1")]
     Unknown(String),
 }
 
@@ -224,12 +225,13 @@ impl Policy {
         })
     }
 
-    /// A built-in policy by `name@version` (`strict@1`, `standard@1`).
+    /// A built-in policy by `name@version` (`strict@2`, `strict@1`, `standard@1`).
     ///
     /// # Errors
     /// [`PolicyError::Unknown`] for any other name.
     pub fn builtin(id: &str) -> Result<Self, PolicyError> {
         let text = match id {
+            "strict@2" => STRICT_2_TOML,
             "strict@1" => STRICT_TOML,
             "standard@1" => STANDARD_TOML,
             other => return Err(PolicyError::Unknown(other.to_owned())),
@@ -237,7 +239,7 @@ impl Policy {
         Self::parse(text)
     }
 
-    /// The default policy, `strict@1`.
+    /// The default policy, `strict@2`.
     ///
     /// # Panics
     /// Never in practice: a unit test parses the same file.
@@ -247,7 +249,7 @@ impl Policy {
             clippy::expect_used,
             reason = "the built-in file is parsed by a unit test"
         )]
-        Self::builtin(DEFAULT_POLICY).expect("strict@1 is built in and valid")
+        Self::builtin(DEFAULT_POLICY).expect("strict@2 is built in and valid")
     }
 
     /// `name@version`.
@@ -268,11 +270,17 @@ impl Policy {
     }
 
     /// True when some setting of this policy, in `[accept]` or `[score]`, is looser than the default policy's:
-    /// it can accept, or score higher, what `strict@1` would not.
+    /// it can accept, or score higher, what `strict@2` would not.
     #[must_use]
     pub fn is_looser_than_default(&self) -> bool {
-        let default = Self::strict();
-        self.accept_is_looser(&default.accept) || self.score_is_looser(&default.score)
+        self.is_looser_than(&Self::strict())
+    }
+
+    /// True when some setting of this policy is looser than `base`'s: it can accept, or score higher, what `base`
+    /// would not.
+    #[must_use]
+    pub fn is_looser_than(&self, base: &Self) -> bool {
+        self.accept_is_looser(&base.accept) || self.score_is_looser(&base.score)
     }
 
     /// `[score]`: more credit for a warn, confidence weighting off, or a critical cap that is missing, higher or
@@ -289,7 +297,18 @@ impl Policy {
             _ => false,
         };
         // Any replaced weight: raising a pass lifts health, lowering a fail hides it.
+        // A level left out holds the 90 days of the standard.
+        let days = |p: &ScoreParams| {
+            p.suppression_days
+                .levels()
+                .map(|d| d.map_or(MAX_SUPPRESSION_DAYS, u16::from))
+        };
+        let holds_longer = days(mine)
+            .iter()
+            .zip(days(base))
+            .any(|(own, base)| *own > base);
         cap_looser
+            || holds_longer
             || (!mine.weights.is_empty() && mine.weights != base.weights)
             || mine.warn_credit_permille() > base.warn_credit_permille()
             || (base.confidence_weighting && !mine.confidence_weighting)
@@ -305,7 +324,15 @@ impl Policy {
             }
             _ => false,
         };
+        // An optional rule the base has: off, or more forgiving, is looser.
+        let higher =
+            |own: Option<u8>, base: Option<u8>| base.is_some_and(|b| own.is_none_or(|o| o > b));
+        let lower =
+            |own: Option<u8>, base: Option<u8>| base.is_some_and(|b| own.is_none_or(|o| o < b));
         fail_bound_looser
+            || higher(mine.max_suppressed_share, strict.max_suppressed_share)
+            || lower(mine.min_checker_health, strict.min_checker_health)
+            || lower(mine.min_certainty, strict.min_certainty)
             || mine.min_health < strict.min_health
             || mine.min_coverage < strict.min_coverage
             || (mine.required_members == RequiredMembers::Any
@@ -734,17 +761,18 @@ mod tests {
         let mut other = rec(Outcome::Pass, 50, 100);
         other.subject = "t".into();
         let rs = [rec(Outcome::Pass, 50, 100), other];
-        let e = super::verdict(&rs, &Policy::strict(), "2026-12-06").unwrap_err();
+        let e = super::verdict(&rs, &strict_1(), "2026-12-06").unwrap_err();
         assert_eq!((e.first.as_str(), e.other.as_str()), ("s", "t"));
     }
 
     #[test]
     fn the_built_in_policies_parse_and_strict_is_the_default() {
-        let s = Policy::builtin("strict@1").unwrap();
+        let s = Policy::builtin("strict@2").unwrap();
         assert_eq!(s, Policy::strict());
         assert_eq!(s.id(), DEFAULT_POLICY);
         assert_eq!(s.hash.len(), 64);
         assert!(!s.is_looser_than_default());
+        assert!(strict_1().is_looser_than_default());
         assert_eq!(
             Policy::builtin("nope@1"),
             Err(PolicyError::Unknown("nope@1".into()))
@@ -772,7 +800,7 @@ mod tests {
         let v = verdict(&[rec(Outcome::Pass, 50, 100)], &standard, "2026-12-06");
         assert!(v.accept);
         assert!(
-            v.to_string().contains("looser than default strict@1"),
+            v.to_string().contains("looser than default strict@2"),
             "{v}"
         );
         let strict = verdict(
@@ -791,7 +819,7 @@ mod tests {
             assert!(strict.contains(from), "{from}");
             Policy::parse(&strict.replace(from, to))
                 .unwrap()
-                .is_looser_than_default()
+                .is_looser_than(&strict_1())
         };
         assert!(looser("warn_credit = 0.5", "warn_credit = 0.9"));
         assert!(looser(
@@ -812,10 +840,15 @@ mod tests {
     #[test]
     fn a_checker_that_did_not_run_rejects_under_strict() {
         let rs = [rec(Outcome::Pass, 50, 100), rec(Outcome::Error, 10, 100)];
-        let v = verdict(&rs, &Policy::strict(), "2026-12-06");
+        let v = verdict(&rs, &strict_1(), "2026-12-06");
         assert!(!v.accept);
         assert!(v.failed().any(|r| r.rule == "required_members"));
         assert_eq!(v.exit_code(), 1);
+    }
+
+    /// The policy the engine tests were written for.
+    fn strict_1() -> Policy {
+        Policy::builtin("strict@1").unwrap()
     }
 
     /// `strict@1` with extra `[accept]` lines.
@@ -865,7 +898,7 @@ mod tests {
             members(&v).detail,
             "0 checker(s) did not run; missing required: checker t, check z, check a"
         );
-        assert!(!policy.is_looser_than_default());
+        assert!(!policy.is_looser_than(&strict_1()));
     }
 
     #[test]
@@ -922,11 +955,7 @@ mod tests {
 
     #[test]
     fn no_counted_result_rejects_under_strict() {
-        let v = verdict(
-            &[rec(Outcome::Info, 50, 100)],
-            &Policy::strict(),
-            "2026-12-06",
-        );
+        let v = verdict(&[rec(Outcome::Info, 50, 100)], &strict_1(), "2026-12-06");
         assert!(!v.accept);
         assert!(v.failed().any(|r| r.rule == "unknown_health"));
     }
@@ -946,11 +975,11 @@ mod tests {
             rec(Outcome::Pass, 60, 100),
             f,
         ];
-        let v = verdict(&rs, &Policy::strict(), "2026-12-06");
+        let v = verdict(&rs, &strict_1(), "2026-12-06");
         assert!(v.failed().any(|r| r.rule == "no_fail_at"));
         assert!(v.failed().any(|r| r.rule == "suppressions"));
         // The same records with a suppression that still holds accept.
-        let v = verdict(&rs, &Policy::strict(), "2026-11-30");
+        let v = verdict(&rs, &strict_1(), "2026-11-30");
         assert!(v.accept, "{v}");
     }
 
@@ -981,11 +1010,11 @@ mod tests {
         assert!(!v.accept);
         let failed: Vec<_> = v.failed().map(|r| r.rule).collect();
         assert_eq!(failed, ["max_suppressed_share"]);
-        assert!(!capped.is_looser_than_default());
+        assert!(!capped.is_looser_than(&strict_1()));
         // 23 holds; the default policy has no such rule and accepts.
         let at = Policy::parse(&text.replace("= 22", "= 23")).unwrap();
         assert!(verdict(&rs, &at, "2026-12-06").accept);
-        let plain = verdict(&rs, &Policy::strict(), "2026-12-06");
+        let plain = verdict(&rs, &strict_1(), "2026-12-06");
         assert!(plain.accept && plain.rules.len() == 6);
         let over = text.replace("= 22", "= 101");
         assert_eq!(
@@ -998,7 +1027,7 @@ mod tests {
     fn a_checker_floor_is_not_diluted_by_another_checker() {
         let mut rs: Vec<CheckResult> = (0..200).map(|_| by("p", "noisy", Outcome::Pass)).collect();
         rs.push(by("w", "quiet 1.0", Outcome::Warn));
-        let plain = verdict(&rs, &Policy::strict(), "2026-12-06");
+        let plain = verdict(&rs, &strict_1(), "2026-12-06");
         assert!(plain.accept, "{plain}");
         let policy = requiring("min_checker_health = 90");
         let v = verdict(&rs, &policy, "2026-12-06");
@@ -1011,7 +1040,7 @@ mod tests {
             records_behind("min_checker_health", &rs, &policy, "2026-12-06"),
             [&rs[200]]
         );
-        assert!(!policy.is_looser_than_default());
+        assert!(!policy.is_looser_than(&strict_1()));
         assert!(verdict(&rs, &requiring("min_checker_health = 50"), "2026-12-06").accept);
         assert_eq!(
             Policy::parse(&format!("{STRICT_TOML}min_checker_health = 101\n")),
@@ -1037,21 +1066,21 @@ mod tests {
             assert!(verdict(&suppressed(weight), &policy, "2026-12-15").accept);
             let v = verdict(&suppressed(weight), &policy, "2026-12-16");
             assert!(v.failed().any(|r| r.rule == "suppressions"), "{v}");
-            assert!(verdict(&suppressed(weight), &Policy::strict(), "2026-12-16").accept);
+            assert!(verdict(&suppressed(weight), &strict_1(), "2026-12-16").accept);
         }
         // A level left out keeps the 90 days.
         assert!(verdict(&suppressed(39), &policy, "2027-03-01").accept);
-        assert!(!policy.is_looser_than_default());
+        assert!(!policy.is_looser_than(&strict_1()));
         assert_eq!(with("low = 91"), Err(PolicyError::SuppressionDays(91)));
     }
 
     #[test]
     fn rejudging_with_the_same_policy_gives_the_same_answer_and_hash() {
         let rs = [rec(Outcome::Pass, 50, 100), rec(Outcome::Fail, 50, 100)];
-        let a = verdict(&rs, &Policy::strict(), "2026-12-06");
-        let b = verdict(&rs, &Policy::strict(), "2026-12-06");
+        let a = verdict(&rs, &strict_1(), "2026-12-06");
+        let b = verdict(&rs, &strict_1(), "2026-12-06");
         assert_eq!(a, b);
-        assert_eq!(a.policy.hash, Policy::strict().hash);
+        assert_eq!(a.policy.hash, strict_1().hash);
     }
 
     #[test]

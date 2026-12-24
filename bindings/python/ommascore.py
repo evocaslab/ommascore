@@ -30,11 +30,35 @@ from typing import Final, TypeIs, override
 SCHEMA_ID: Final = "check-result/1"
 REPORT_SCHEMA_ID: Final = "verdict-report/1"
 DIFF_SCHEMA_ID: Final = "diff-report/1"
-DEFAULT_POLICY: Final = "strict@1"
+DEFAULT_POLICY: Final = "strict@2"
 MAX_SCORE: Final = 100
 MAX_SUPPRESSION_DAYS: Final = 90
 
 # The built-in policy files, byte for byte as in `crates/core/policies/`: the report carries their SHA-256.
+STRICT_2_TOML: Final = """\
+# strict@2: the default when no policy is named (the strictest policy is the default).
+name = "strict"
+version = 2
+
+[score]                       # how health is computed
+warn_credit = 0.5
+confidence_weighting = true
+critical_cap = { health_max = 49, min_severity = 90, min_confidence = 70 }
+# The longest a suppression holds, by severity: the more it hides, the sooner a person looks again.
+suppression_days = { critical = 7, high = 30, medium = 60, low = 90, info = 90 }
+
+[accept]                      # every rule must hold for accept
+no_fail_at = { min_severity = 40, min_confidence = 0 }    # no active fail from medium up, however sure
+min_health = 90               # the "good" band
+min_coverage = 80             # percent of the weight that was really checked
+required_members = "all-ran"  # a checker that did not run (error) rejects: fail closed
+suppressions = "unexpired"    # an expired or reasonless suppression counts as an active fail
+unknown_health = "reject"     # no counted result: no evidence, so no accept
+max_suppressed_share = 10     # suppressions cannot move more than the 10 points min_health allows
+min_checker_health = 90       # each checker by itself is in the "good" band
+min_certainty = 70            # the weighted mean confidence is "sure", as the critical cap asks
+"""
+
 STRICT_TOML: Final = """\
 # strict@1: the default when no policy is named (the strictest policy is the default).
 name = "strict"
@@ -71,7 +95,7 @@ required_members = "all-ran"
 suppressions = "unexpired"
 unknown_health = "reject"
 """
-_BUILTINS: Final = {"strict@1": STRICT_TOML, "standard@1": STANDARD_TOML}
+_BUILTINS: Final = {"strict@2": STRICT_2_TOML, "strict@1": STRICT_TOML, "standard@1": STANDARD_TOML}
 
 # What Rust's `str::trim` removes (Unicode `White_Space`). `str.strip()` would also remove U+001C to U+001F.
 _WHITE_SPACE: Final = "\t\n\v\f\r \x85\xa0\u1680" + "".join(map(chr, range(0x2000, 0x200B))) + "\u2028\u2029\u202f"
@@ -751,7 +775,7 @@ class Policy:
 
     @classmethod
     def builtin(cls, policy_id: str = DEFAULT_POLICY) -> Policy:
-        """Give a built-in policy by `name@version`: `strict@1` (the default) or `standard@1`."""
+        """Give a built-in policy by `name@version`: `strict@2` (the default), `strict@1` or `standard@1`."""
         text = _BUILTINS.get(policy_id)
         if text is None:
             msg = f"unknown policy {policy_id!r}; built in: {', '.join(_BUILTINS)}"
@@ -759,9 +783,12 @@ class Policy:
         return cls.parse(text)
 
     def is_looser_than_default(self) -> bool:
-        """Tell whether some setting can accept, or score higher, what `strict@1` would not."""
-        default = Policy.builtin()
-        return _accept_is_looser(self.accept, default.accept) or _score_is_looser(self.score, default.score)
+        """Tell whether some setting can accept, or score higher, what `strict@2` would not."""
+        return self.is_looser_than(Policy.builtin())
+
+    def is_looser_than(self, base: Policy) -> bool:
+        """Tell whether some setting can accept, or score higher, what `base` would not."""
+        return _accept_is_looser(self.accept, base.accept) or _score_is_looser(self.score, base.score)
 
 
 def _score_is_looser(mine: ScoreParams, base: ScoreParams) -> bool:
@@ -774,8 +801,16 @@ def _score_is_looser(mine: ScoreParams, base: ScoreParams) -> bool:
     )
     # Any replaced weight: raising a pass lifts health, lowering a fail hides it.
     weights = (mine.check_weights, mine.checker_weights)
+    days = ("critical", "high", "medium", "low", "info")
+    held = [(getattr(mine.suppression_days, d), getattr(base.suppression_days, d)) for d in days]
+    # A level left out holds the 90 days of the standard.
+    holds_longer = any(
+        (MAX_SUPPRESSION_DAYS if own is None else own) > (MAX_SUPPRESSION_DAYS if other is None else other)
+        for own, other in held
+    )
     return (
         cap_looser
+        or holds_longer
         or (any(weights) and weights != (base.check_weights, base.checker_weights))
         or mine.warn_credit_permille() > base.warn_credit_permille()
         or (base.confidence_weighting and not mine.confidence_weighting)
@@ -787,8 +822,18 @@ def _accept_is_looser(mine: AcceptRules, strict: AcceptRules) -> bool:
     bound_looser = base is not None and (
         bound is None or bound.min_severity > base.min_severity or bound.min_confidence > base.min_confidence
     )
+    # An optional rule the base has: off, or more forgiving, is looser.
+    share = strict.max_suppressed_share
+    looser_share = share is not None and (mine.max_suppressed_share is None or mine.max_suppressed_share > share)
+    floors = (
+        (mine.min_checker_health, strict.min_checker_health),
+        (mine.min_certainty, strict.min_certainty),
+    )
+    lower_floor = any(base is not None and (own is None or own < base) for own, base in floors)
     return (
         bound_looser
+        or looser_share
+        or lower_floor
         or mine.min_health < strict.min_health
         or mine.min_coverage < strict.min_coverage
         or (mine.required_members == RequiredMembers.ANY and strict.required_members == RequiredMembers.ALL_RAN)

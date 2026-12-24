@@ -5,6 +5,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `strict@2` is now the default policy, in the command, the GitHub Action, the Rust crate
+  (`Policy::strict`) and the Python binding. It adds `min_certainty = 70`, `min_checker_health = 90`,
+  `max_suppressed_share = 10` and shorter suppression lifetimes to `strict@1`; a set that was accepted can be rejected.
+  `strict@1` is now marked looser than default in every report.
+  **Migration:** name `strict@1` (`--policy strict@1`, `policy: strict@1` in the Action,
+  `Policy::builtin("strict@1")`) to keep the old verdict; its text and hash are unchanged.
+
 ### Added
 
 - `verdict-report/1` gains `certainty`, how sure the checkers were (the weighted mean `confidence` of the counted

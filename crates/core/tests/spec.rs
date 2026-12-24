@@ -55,21 +55,25 @@ fn the_policies_on_the_page_are_the_built_in_files() {
     let spec = read("docs/spec.md").unwrap();
     let shown = blocks(&spec, "toml");
     for (id, file, block) in [
-        ("strict@1", "crates/core/policies/strict.toml", &shown[0]),
+        ("strict@2", "crates/core/policies/strict-2.toml", &shown[0]),
+        ("strict@1", "crates/core/policies/strict.toml", &shown[1]),
         (
             "standard@1",
             "crates/core/policies/standard.toml",
-            &shown[1],
+            &shown[2],
         ),
     ] {
         assert_eq!(block, &read(file).unwrap(), "{id}");
         let hash = Policy::builtin(id).unwrap().hash;
-        assert!(
-            spec.contains(&hash),
-            "{id}: the hash {hash} is not on the page"
-        );
+        // A version 1 hash is printed on the page; strict@2's is in the golden report the page links.
+        let shown = if id == "strict@2" {
+            read("golden/report/06-strict-2.json").unwrap()
+        } else {
+            spec.clone()
+        };
+        assert!(shown.contains(&hash), "{id}: the hash {hash} is not shown");
     }
-    assert_eq!(shown.len(), 2);
+    assert_eq!(shown.len(), 3);
 }
 
 #[test]
@@ -95,7 +99,7 @@ fn every_field_and_outcome_of_the_schema_is_on_the_page() {
 #[test]
 fn the_rules_on_the_page_are_the_rules_of_a_report_in_order() {
     let spec = read("docs/spec.md").unwrap();
-    let got = report(&[], &Policy::strict(), "2026-12-06").unwrap();
+    let got = report(&[], &Policy::builtin("strict@1").unwrap(), "2026-12-06").unwrap();
     let want: Vec<String> = got.rules.iter().map(|r| r.rule.to_owned()).collect();
     assert_eq!(first_cells(&spec, "## Policies"), want);
 }

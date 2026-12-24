@@ -3,11 +3,34 @@
 // No IO, no clock, no dependencies.
 
 export const POLICIES = {
+  "strict@2": {
+    name: "strict",
+    version: 2,
+    hash: "26348a2236bd3bebd1d2ea4e6e3fa881f7fa3096c20fbd6f78e064ef453e4a8c",
+    looser: false,
+    score: {
+      warn_credit: 0.5,
+      confidence_weighting: true,
+      critical_cap: { health_max: 49, min_severity: 90, min_confidence: 70 },
+      suppression_days: { critical: 7, high: 30, medium: 60, low: 90, info: 90 },
+    },
+    accept: {
+      no_fail_at: { min_severity: 40, min_confidence: 0 },
+      min_health: 90,
+      min_coverage: 80,
+      required_members: "all-ran",
+      suppressions: "unexpired",
+      unknown_health: "reject",
+      max_suppressed_share: 10,
+      min_checker_health: 90,
+      min_certainty: 70,
+    },
+  },
   "strict@1": {
     name: "strict",
     version: 1,
     hash: "fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5",
-    looser: false,
+    looser: true,
     score: {
       warn_credit: 0.5,
       confidence_weighting: true,
@@ -314,6 +337,7 @@ function recordsBehind(rule, records, policy, today) {
       missing.checkers.some((name) => ofChecker(r, name)),
     suppressions: (r) => r.suppression !== undefined && live(r) && bad(r),
     unknown_health: () => true,
+    max_suppressed_share: (r) => !live(r),
     min_checker_health: (r) => live(r) && bad(r) && below.includes(checkerOf(r)),
     min_certainty: (r) => live(r) && counted(r) && r.confidence < accept.min_certainty,
   };
@@ -367,6 +391,14 @@ export function report(records, chosen, today) {
   );
   const known = health.health !== null;
   rule("unknown_health", known || a.unknown_health === "accept", known ? "health known" : "no counted result");
+  if (a.max_suppressed_share !== undefined) {
+    const share = health.suppressedWeightShare;
+    rule(
+      "max_suppressed_share",
+      share <= a.max_suppressed_share,
+      `${share} % of the weight is suppressed (${health.suppressedCount} record(s)) <= ${a.max_suppressed_share}`,
+    );
+  }
   if (a.min_checker_health !== undefined) {
     const min = a.min_checker_health;
     const below = checkersBelow(records, policy.score, min, today);

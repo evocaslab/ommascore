@@ -1,0 +1,21 @@
+# strict@2: the default when no policy is named (the strictest policy is the default).
+name = "strict"
+version = 2
+
+[score]                       # how health is computed
+warn_credit = 0.5
+confidence_weighting = true
+critical_cap = { health_max = 49, min_severity = 90, min_confidence = 70 }
+# The longest a suppression holds, by severity: the more it hides, the sooner a person looks again.
+suppression_days = { critical = 7, high = 30, medium = 60, low = 90, info = 90 }
+
+[accept]                      # every rule must hold for accept
+no_fail_at = { min_severity = 40, min_confidence = 0 }    # no active fail from medium up, however sure
+min_health = 90               # the "good" band
+min_coverage = 80             # percent of the weight that was really checked
+required_members = "all-ran"  # a checker that did not run (error) rejects: fail closed
+suppressions = "unexpired"    # an expired or reasonless suppression counts as an active fail
+unknown_health = "reject"     # no counted result: no evidence, so no accept
+max_suppressed_share = 10     # suppressions cannot move more than the 10 points min_health allows
+min_checker_health = 90       # each checker by itself is in the "good" band
+min_certainty = 70            # the weighted mean confidence is "sure", as the critical cap asks

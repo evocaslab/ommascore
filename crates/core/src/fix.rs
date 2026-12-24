@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn health_alone_takes_the_heaviest_records() {
-        let policy = Policy::strict();
+        let policy = Policy::builtin("strict@1").unwrap();
         let mut rs: Vec<CheckResult> = (0..100).map(|_| rec("pass", 10)).collect();
         rs.extend((0..10).map(|_| rec("warn", 10)));
         rs.extend((0..4).map(|_| rec("warn", 90)));
@@ -129,7 +129,7 @@ mod tests {
 
     #[test]
     fn every_record_of_the_fix_is_needed() {
-        let policy = Policy::strict();
+        let policy = Policy::builtin("strict@1").unwrap();
         let rs = [
             rec("pass", 50),
             rec("fail", 50),
@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn an_accept_needs_nothing_and_no_records_cannot_be_fixed() {
-        let policy = Policy::strict();
+        let policy = Policy::builtin("strict@1").unwrap();
         assert_eq!(
             minimal_fix(&[rec("pass", 50)], &policy, "2026-12-06"),
             Ok(Some(Vec::new()))

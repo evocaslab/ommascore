@@ -45,6 +45,7 @@
         <li class="level-2"><a href="#health-and-coverage">Health and coverage</a></li>
         <li class="level-3"><a href="#example">Example</a></li>
         <li class="level-2"><a href="#policies">Policies</a></li>
+        <li class="level-3"><a href="#strict2">strict@2</a></li>
         <li class="level-3"><a href="#strict1">strict@1</a></li>
         <li class="level-3"><a href="#standard1">standard@1</a></li>
         <li class="level-2"><a href="#the-report-verdict-report1">The report: verdict-report/1</a></li>
@@ -58,7 +59,7 @@
 <p>OmmaScore is an open standard for a checking score: tools write one record per check, and anyone can compute from those
 records the same health number, coverage and accept or reject verdict. This page is the whole rule set, in no
 programming language. The Rust crate in this repository is one implementation of it.</p>
-<p>Version: <code>check-result/1</code> records, <code>verdict-report/1</code> reports, policies <code>strict@1</code> and <code>standard@1</code>. Where this page
+<p>Version: <code>check-result/1</code> records, <code>verdict-report/1</code> reports, policies <code>strict@2</code>, <code>strict@1</code> and <code>standard@1</code>. Where this page
 and a <a href="https://github.com/evocaslab/ommascore/blob/main/golden/README.md">golden case</a> disagree, it is a bug: report it.</p>
 <h2 id="terms"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book"/></svg>Terms</h2>
 <ul>
@@ -130,7 +131,8 @@ ignored. The machine-readable form of this section is
 </tr>
 </tbody>
 </table></div>
-<p>An optional field may be left out or be <code>null</code>. An unknown key is refused, in the record, in <code>part</code> and in
+<p>A new field therefore needs a new schema id (<a href="https://github.com/evocaslab/ommascore/blob/main/docs/decisions/0007-record-versioning.md">decision 0007</a>).
+An optional field may be left out or be <code>null</code>. An unknown key is refused, in the record, in <code>part</code> and in
 <code>suppression</code>. A producer never writes a key twice; a reader may refuse one that is (the Rust crate does).
 <code>severity</code> is the old name of <code>weight</code>: a reader accepts it instead of <code>weight</code> (never beside it) for one minor
 release, and a writer writes <code>weight</code>.</p>
@@ -384,10 +386,8 @@ a <code>warn_credit</code> outside 0 to 1 or a threshold above 100 makes the fil
 </tbody>
 </table></div>
 <p>One more rule is optional: <code>max_suppressed_share = N</code> in <code>[accept]</code> (0 to 100; a larger number makes the file invalid).
-It is absent from <code>strict@1</code> and <code>standard@1</code>, and a policy without it has no such rule, so existing verdicts do not
-change. When set, a rule <code>max_suppressed_share</code> is added at the end of <code>rules</code>; it does not hold when
-<code>suppressed_weight_share &gt; N</code>, and its records in <code>failed</code> are those with an active suppression. Setting it makes a
-policy stricter, never looser.</p>
+It is set by <code>strict@2</code> and absent from <code>strict@1</code> and <code>standard@1</code>; a policy without it has no such rule. When set, a rule <code>max_suppressed_share</code> is added at the end of <code>rules</code>; it does not hold when
+<code>suppressed_weight_share &gt; N</code>, and its records in <code>failed</code> are those with an active suppression.</p>
 <p>Another optional rule is <code>min_checker_health = N</code> in <code>[accept]</code> (0 to 100; a larger number makes the file invalid),
 against dilution: hundreds of easy passes of one checker can lift the pooled health over <code>min_health</code> and hide the
 findings of another. Records are grouped by <code>checker</code>, compared without a trailing version (as below); the records that
@@ -427,13 +427,44 @@ version (the last space-separated word, when it starts with a digit after any <c
 under an active suppression still ran. With only <code>info</code>, <code>n-a</code>, <code>unknown</code> or <code>error</code> records, or none, it is missing.
 The <code>detail</code> of <code>required_members</code> then ends in <code>; missing required: checker X, check Y</code> (policy order, checkers
 first). The lists never make a policy looser than default.</p>
-<p>The verdict is <strong>accept</strong> when every rule holds, otherwise <strong>reject</strong>. <code>strict@1</code> is the default: an implementation
+<p>The verdict is <strong>accept</strong> when every rule holds, otherwise <strong>reject</strong>. <code>strict@2</code> is the default: an implementation
 that is told no policy uses it. A policy is <strong>looser than default</strong> when it can accept, or score higher, what
-<code>strict@1</code> would not (a rule off, lower or more forgiving, more credit for a warn, no confidence weighting, a weaker
-critical cap), and its verdict says so.</p>
+<code>strict@2</code> would not (a rule off, lower or more forgiving, more credit for a warn, no confidence weighting, a weaker
+critical cap, a suppression that holds longer, any replaced weight), and its verdict says so. <code>strict@1</code>, which was the
+default before, is therefore looser than default: it lacks the three optional rules and holds a suppression for 90 days
+at every severity. <code>required_checkers</code> and <code>required_checks</code> are never looser, as no built-in policy sets them.</p>
+<h3 id="strict2"><code>strict@2</code></h3>
+<p>The default. It is <code>strict@1</code> with three optional rules on and suppressions that end sooner for heavier findings. The
+numbers are <strong>judgments, not measurements</strong> (<a href="https://github.com/evocaslab/ommascore/blob/main/docs/decisions/0006-strict-2.md">decision 0006</a>). It cannot know which checkers
+a project must run: <strong>set <code>required_checkers</code> (or <code>required_checks</code>) in a policy file of your own</strong>, else a checker that
+is removed goes unnoticed by a single verdict. The SHA-256 of this text, with a final newline, is the <code>policy.hash</code> of
+<a href="https://github.com/evocaslab/ommascore/blob/main/golden/report/06-strict-2.json"><code>golden/report/06-strict-2.json</code></a>:</p>
+<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-8"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-8"><span class="c1"># strict@2: the default when no policy is named (the strictest policy is the default).</span>
+<span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"strict"</span>
+<span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span>
+
+<span class="k">[score]</span><span class="w">                       </span><span class="c1"># how health is computed</span>
+<span class="n">warn_credit</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mf">0.5</span>
+<span class="n">confidence_weighting</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
+<span class="n">critical_cap</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">health_max</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">49</span><span class="p">,</span><span class="w"> </span><span class="n">min_severity</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">90</span><span class="p">,</span><span class="w"> </span><span class="n">min_confidence</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">70</span><span class="w"> </span><span class="p">}</span>
+<span class="c1"># The longest a suppression holds, by severity: the more it hides, the sooner a person looks again.</span>
+<span class="n">suppression_days</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">critical</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="n">high</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">30</span><span class="p">,</span><span class="w"> </span><span class="n">medium</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">60</span><span class="p">,</span><span class="w"> </span><span class="n">low</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">90</span><span class="p">,</span><span class="w"> </span><span class="n">info</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">90</span><span class="w"> </span><span class="p">}</span>
+
+<span class="k">[accept]</span><span class="w">                      </span><span class="c1"># every rule must hold for accept</span>
+<span class="n">no_fail_at</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">min_severity</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">40</span><span class="p">,</span><span class="w"> </span><span class="n">min_confidence</span><span class="w"> </span><span class="p">=</span><span class="w"> </span><span class="mi">0</span><span class="w"> </span><span class="p">}</span><span class="w">    </span><span class="c1"># no active fail from medium up, however sure</span>
+<span class="n">min_health</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">90</span><span class="w">               </span><span class="c1"># the "good" band</span>
+<span class="n">min_coverage</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">80</span><span class="w">             </span><span class="c1"># percent of the weight that was really checked</span>
+<span class="n">required_members</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"all-ran"</span><span class="w">  </span><span class="c1"># a checker that did not run (error) rejects: fail closed</span>
+<span class="n">suppressions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"unexpired"</span><span class="w">    </span><span class="c1"># an expired or reasonless suppression counts as an active fail</span>
+<span class="n">unknown_health</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"reject"</span><span class="w">     </span><span class="c1"># no counted result: no evidence, so no accept</span>
+<span class="n">max_suppressed_share</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">10</span><span class="w">     </span><span class="c1"># suppressions cannot move more than the 10 points min_health allows</span>
+<span class="n">min_checker_health</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">90</span><span class="w">       </span><span class="c1"># each checker by itself is in the "good" band</span>
+<span class="n">min_certainty</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">70</span><span class="w">            </span><span class="c1"># the weighted mean confidence is "sure", as the critical cap asks</span></code></pre></div>
 <h3 id="strict1"><code>strict@1</code></h3>
-<p>SHA-256 <code>fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5</code> of this text, with a final newline:</p>
-<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-8"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-8"><span class="c1"># strict@1: the default when no policy is named (the strictest policy is the default).</span>
+<p>The default until <code>strict@2</code>; now opt-in and looser than default. Its text never changes, so its first line still
+calls it the default. SHA-256 <code>fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5</code> of this text, with a
+final newline:</p>
+<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-9"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-9"><span class="c1"># strict@1: the default when no policy is named (the strictest policy is the default).</span>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"strict"</span>
 <span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
 
@@ -450,9 +481,9 @@ critical cap), and its verdict says so.</p>
 <span class="n">suppressions</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"unexpired"</span><span class="w">    </span><span class="c1"># an expired or reasonless suppression counts as an active fail</span>
 <span class="n">unknown_health</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"reject"</span><span class="w">     </span><span class="c1"># no counted result: no evidence, so no accept</span></code></pre></div>
 <h3 id="standard1"><code>standard@1</code></h3>
-<p>Opt-in, looser than the default on three rules. SHA-256
+<p>Opt-in, looser than <code>strict@1</code> on three rules. SHA-256
 <code>8a88a048cb65962a6741b25ffa9738fe15095cc2d763ccda819fa49ebe2148e9</code>:</p>
-<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-9"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-9"><span class="c1"># standard@1: opt-in. A first scan of an old repo, a lab target. Looser than strict@1 on three rules.</span>
+<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-10"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-10"><span class="c1"># standard@1: opt-in. A first scan of an old repo, a lab target. Looser than strict@1 on three rules.</span>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"standard"</span>
 <span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
 
@@ -536,7 +567,7 @@ no fix.</li>
 <li>Give records back one at a time, ordered by <code>impact</code> from the smallest, and of equal impact the later record first;
 a record stays given back when the set is still accepted.</li>
 </ol>
-<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-10"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-10">impact = max(weight, 1) * c * (1000 - credit)
+<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-11"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-11">impact = max(weight, 1) * c * (1000 - credit)
 c      = confidence, or 100 for unknown and error and when confidence_weighting is false
 credit = round(1000 * warn_credit) for a warn without an active suppression, else 0</code></pre></div>
 <p>No record of the result can be left out. When <code>min_health</code> is the only rule that fails it is also the smallest such
@@ -718,6 +749,22 @@ file names its records, policy, day and numbers:</p>
 <td>a policy weight for a checker makes findings count that passes had hidden</td>
 </tr>
 <tr>
+<td><code>27-strict-2-rejects-guesses.json</code></td>
+<td><code>strict@2</code> rejects passes at confidence 1</td>
+</tr>
+<tr>
+<td><code>28-strict-2-rejects-a-diluted-checker.json</code></td>
+<td><code>strict@2</code> judges each checker by itself</td>
+</tr>
+<tr>
+<td><code>29-strict-2-rejects-mostly-suppressed.json</code></td>
+<td><code>strict@2</code> limits the suppressed share</td>
+</tr>
+<tr>
+<td><code>30-strict-2-shortens-suppressions.json</code></td>
+<td>under <code>strict@2</code> a high finding cannot stay suppressed for 40 days</td>
+</tr>
+<tr>
 <td><code>fix/01-the-blocking-fail.json</code></td>
 <td>the minimal fix of a blocking fail</td>
 </tr>
@@ -752,6 +799,10 @@ file names its records, policy, day and numbers:</p>
 <tr>
 <td><code>report/05-replaced-weights.json</code></td>
 <td>a lowered weight is listed in the report and marks the policy looser</td>
+</tr>
+<tr>
+<td><code>report/06-strict-2.json</code></td>
+<td>the default policy's rules, in order</td>
 </tr>
 <tr>
 <td><code>diff/01-old-debt-does-not-block.json</code></td>

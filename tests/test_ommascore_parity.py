@@ -15,7 +15,7 @@ from ommascore import STRICT_TOML, OmmaScoreError, Policy, diff, parse_records, 
 
 ROOT = Path(__file__).parent.parent
 TODAY = "2026-12-06"
-BUILTINS = ("strict@1", "standard@1")
+BUILTINS = ("strict@2", "strict@1", "standard@1")
 
 
 _LOADS: Callable[..., object] = json.loads

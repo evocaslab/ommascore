@@ -34,7 +34,8 @@ fn records(run: Value) -> Result<Vec<CheckResult>, String> {
 }
 
 fn accepted(records: &[CheckResult]) -> Result<bool, String> {
-    verdict(records, &Policy::strict(), "2026-12-06")
+    let policy = Policy::builtin("strict@1").map_err(|e| e.to_string())?;
+    verdict(records, &policy, "2026-12-06")
         .map(|v| v.accept)
         .map_err(|e| e.to_string())
 }

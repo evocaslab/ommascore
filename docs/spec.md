@@ -4,7 +4,7 @@ OmmaScore is an open standard for a checking score: tools write one record per c
 records the same health number, coverage and accept or reject verdict. This page is the whole rule set, in no
 programming language. The Rust crate in this repository is one implementation of it.
 
-Version: `check-result/1` records, `verdict-report/1` reports, policies `strict@1` and `standard@1`. Where this page
+Version: `check-result/1` records, `verdict-report/1` reports, policies `strict@2`, `strict@1` and `standard@1`. Where this page
 and a [golden case](../golden/README.md) disagree, it is a bug: report it.
 
 ## Terms
@@ -36,6 +36,7 @@ ignored. The machine-readable form of this section is
 | `part` | no | the piece of the subject: `kind` (`component`, `package`, `directory`, `service`, `dependency`, `file`), `id`, optional `parent` |
 | `suppression` | no | a decision to look away, see [Suppressions](#suppressions) |
 
+A new field therefore needs a new schema id ([decision 0007](decisions/0007-record-versioning.md)).
 An optional field may be left out or be `null`. An unknown key is refused, in the record, in `part` and in
 `suppression`. A producer never writes a key twice; a reader may refuse one that is (the Rust crate does).
 `severity` is the old name of `weight`: a reader accepts it instead of `weight` (never beside it) for one minor
@@ -213,10 +214,8 @@ a `warn_credit` outside 0 to 1 or a threshold above 100 makes the file invalid.
 | `unknown_health` | `reject` and health is unknown; `accept` never fails |
 
 One more rule is optional: `max_suppressed_share = N` in `[accept]` (0 to 100; a larger number makes the file invalid).
-It is absent from `strict@1` and `standard@1`, and a policy without it has no such rule, so existing verdicts do not
-change. When set, a rule `max_suppressed_share` is added at the end of `rules`; it does not hold when
-`suppressed_weight_share > N`, and its records in `failed` are those with an active suppression. Setting it makes a
-policy stricter, never looser.
+It is set by `strict@2` and absent from `strict@1` and `standard@1`; a policy without it has no such rule. When set, a rule `max_suppressed_share` is added at the end of `rules`; it does not hold when
+`suppressed_weight_share > N`, and its records in `failed` are those with an active suppression.
 
 Another optional rule is `min_checker_health = N` in `[accept]` (0 to 100; a larger number makes the file invalid),
 against dilution: hundreds of easy passes of one checker can lift the pooled health over `min_health` and hide the
@@ -265,14 +264,50 @@ under an active suppression still ran. With only `info`, `n-a`, `unknown` or `er
 The `detail` of `required_members` then ends in `; missing required: checker X, check Y` (policy order, checkers
 first). The lists never make a policy looser than default.
 
-The verdict is **accept** when every rule holds, otherwise **reject**. `strict@1` is the default: an implementation
+The verdict is **accept** when every rule holds, otherwise **reject**. `strict@2` is the default: an implementation
 that is told no policy uses it. A policy is **looser than default** when it can accept, or score higher, what
-`strict@1` would not (a rule off, lower or more forgiving, more credit for a warn, no confidence weighting, a weaker
-critical cap), and its verdict says so.
+`strict@2` would not (a rule off, lower or more forgiving, more credit for a warn, no confidence weighting, a weaker
+critical cap, a suppression that holds longer, any replaced weight), and its verdict says so. `strict@1`, which was the
+default before, is therefore looser than default: it lacks the three optional rules and holds a suppression for 90 days
+at every severity. `required_checkers` and `required_checks` are never looser, as no built-in policy sets them.
+
+### `strict@2`
+
+The default. It is `strict@1` with three optional rules on and suppressions that end sooner for heavier findings. The
+numbers are **judgments, not measurements** ([decision 0006](decisions/0006-strict-2.md)). It cannot know which checkers
+a project must run: **set `required_checkers` (or `required_checks`) in a policy file of your own**, else a checker that
+is removed goes unnoticed by a single verdict. The SHA-256 of this text, with a final newline, is the `policy.hash` of
+[`golden/report/06-strict-2.json`](../golden/report/06-strict-2.json):
+
+```toml
+# strict@2: the default when no policy is named (the strictest policy is the default).
+name = "strict"
+version = 2
+
+[score]                       # how health is computed
+warn_credit = 0.5
+confidence_weighting = true
+critical_cap = { health_max = 49, min_severity = 90, min_confidence = 70 }
+# The longest a suppression holds, by severity: the more it hides, the sooner a person looks again.
+suppression_days = { critical = 7, high = 30, medium = 60, low = 90, info = 90 }
+
+[accept]                      # every rule must hold for accept
+no_fail_at = { min_severity = 40, min_confidence = 0 }    # no active fail from medium up, however sure
+min_health = 90               # the "good" band
+min_coverage = 80             # percent of the weight that was really checked
+required_members = "all-ran"  # a checker that did not run (error) rejects: fail closed
+suppressions = "unexpired"    # an expired or reasonless suppression counts as an active fail
+unknown_health = "reject"     # no counted result: no evidence, so no accept
+max_suppressed_share = 10     # suppressions cannot move more than the 10 points min_health allows
+min_checker_health = 90       # each checker by itself is in the "good" band
+min_certainty = 70            # the weighted mean confidence is "sure", as the critical cap asks
+```
 
 ### `strict@1`
 
-SHA-256 `fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5` of this text, with a final newline:
+The default until `strict@2`; now opt-in and looser than default. Its text never changes, so its first line still
+calls it the default. SHA-256 `fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5` of this text, with a
+final newline:
 
 ```toml
 # strict@1: the default when no policy is named (the strictest policy is the default).
@@ -295,7 +330,7 @@ unknown_health = "reject"     # no counted result: no evidence, so no accept
 
 ### `standard@1`
 
-Opt-in, looser than the default on three rules. SHA-256
+Opt-in, looser than `strict@1` on three rules. SHA-256
 `8a88a048cb65962a6741b25ffa9738fe15095cc2d763ccda819fa49ebe2148e9`:
 
 ```toml
@@ -434,6 +469,10 @@ file names its records, policy, day and numbers:
 | `24-certainty-below-the-minimum.json` | the same passes rejected by `min_certainty` |
 | `25-certainty-without-confidence-weighting.json` | certainty reads `confidence` even when health does not; coverage is 100 |
 | `26-weights-make-a-finding-count.json` | a policy weight for a checker makes findings count that passes had hidden |
+| `27-strict-2-rejects-guesses.json` | `strict@2` rejects passes at confidence 1 |
+| `28-strict-2-rejects-a-diluted-checker.json` | `strict@2` judges each checker by itself |
+| `29-strict-2-rejects-mostly-suppressed.json` | `strict@2` limits the suppressed share |
+| `30-strict-2-shortens-suppressions.json` | under `strict@2` a high finding cannot stay suppressed for 40 days |
 | `fix/01-the-blocking-fail.json` | the minimal fix of a blocking fail |
 | `fix/02-the-heaviest-warnings.json` | the heaviest warnings, to reach `min_health` |
 | `fix/03-nothing-to-fix.json` | no fix when a required checker sent nothing |
@@ -443,6 +482,7 @@ file names its records, policy, day and numbers:
 | `report/03-unknown.json` | a report with unknown health |
 | `report/04-suppressed-share.json` | a suppressed fail keeps health at 100 but shows in `suppressed_weight_share` |
 | `report/05-replaced-weights.json` | a lowered weight is listed in the report and marks the policy looser |
+| `report/06-strict-2.json` | the default policy's rules, in order |
 | `diff/01-old-debt-does-not-block.json` | a known fail does not reject a diff |
 | `diff/02-new-and-fixed.json` | a warn that became a fail rejects; a fixed finding and a new warning |
 | `diff/03-checker-did-not-run.json` | a finding whose check errored is unverified, not fixed |

@@ -340,7 +340,7 @@ mod tests {
     fn exit_0_on_accept() {
         let (code, out, _) = go(&["verdict", "--today", "2026-12-06"], PASS);
         assert_eq!(code, 0, "{out}");
-        assert!(out.starts_with("verdict: accept (policy strict@1"), "{out}");
+        assert!(out.starts_with("verdict: accept (policy strict@2"), "{out}");
     }
 
     #[test]
@@ -351,7 +351,7 @@ mod tests {
         );
         assert_eq!(code, 1);
         assert!(
-            out.contains("policy strict@1") && out.contains("no_fail_at"),
+            out.contains("policy strict@2") && out.contains("no_fail_at"),
             "{out}"
         );
     }
@@ -497,7 +497,7 @@ mod tests {
             &format!("{heavy}\n{FAIL}"),
         );
         assert_eq!(code, 0, "{out}");
-        assert!(out.contains("looser than default strict@1"), "{out}");
+        assert!(out.contains("looser than default strict@2"), "{out}");
     }
 
     #[test]

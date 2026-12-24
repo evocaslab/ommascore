@@ -42,7 +42,7 @@ fn outcomes(records: &[CheckResult]) -> Vec<(&str, Outcome)> {
     reason = "a test helper: an undecidable verdict fails the test"
 )]
 fn accepted(records: &[CheckResult]) -> bool {
-    verdict(records, &Policy::strict(), "2026-12-15")
+    verdict(records, &Policy::builtin("strict@1").unwrap(), "2026-12-15")
         .unwrap()
         .accept
 }

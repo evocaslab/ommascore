@@ -40,7 +40,7 @@ function show(result) {
     : "";
   byId("coverage").textContent = known(result.coverage, " %") + (result.partial ? " (partial)" : "");
   byId("certainty").textContent = known(result.certainty, "");
-  byId("looser").textContent = result.policy.looser_than_default ? "Looser than the default strict@1." : "";
+  byId("looser").textContent = result.policy.looser_than_default ? "Looser than the default strict@2." : "";
   byId("rules").replaceChildren(
     ...result.rules.map((r) => {
       const row = document.createElement("tr");

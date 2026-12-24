@@ -3,7 +3,7 @@
 //! - [`record`]: the `check-result/1` record (`outcome`, `weight`, `confidence`, `part`, `suppression`) and its JSON
 //!   Schema ([`check_result_schema`]).
 //! - [`health`]: `aggregate()`, health 0-100 with coverage and the `critical-cap` rule.
-//! - [`mod@verdict`]: `verdict()`, accept or reject from a named, versioned policy (`strict@1`, `standard@1`).
+//! - [`mod@verdict`]: `verdict()`, accept or reject from a named, versioned policy (`strict@2`, `strict@1`, `standard@1`).
 //! - [`mod@report`]: `report()`, the same verdict as data (`verdict-report/1`) with the records behind each failed rule.
 //! - [`fix`]: `minimal_fix()`, the records to fix so that a rejected set accepts.
 //! - [`render`]: a report as an explanation, a Markdown summary, a badge value or a SARIF log.
