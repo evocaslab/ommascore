@@ -31,8 +31,9 @@ One entry per rule, kept in the code. The command line, the records and the rule
 - A test must run every `bad` example and find its rule, and every `good` example and find nothing from it.
 - The tool must offer `rules` (every id and whether it is on) and `explain <id>` (the entry).
 - A tool that prints its rules as JSON uses `rule-catalogue/1`
-  ([schema](../schema/rule-catalogue-1.schema.json)): these fields, and per rule `on`, the `reason` and the `paths` it
-  is limited to.
+  ([schema](../schema/rule-catalogue-1.schema.json)): these fields, all of them required, and per rule `on`, the
+  `reason` and `paths` it is limited to and the `skips` of the config. `outside` has the same for the checks of other
+  tools that the config names. The schema is closed: a new field is a new version.
 - A second run of the fixes must change nothing.
 - A rules page, when the repo has one, is generated from the catalogue and checked to be current.
 
@@ -46,7 +47,8 @@ One entry per rule, kept in the code. The command line, the records and the rule
 - Every one of these needs a reason. One without a reason does not apply, and raises `skip-no-reason`.
 - A skip that was evaluated and matched nothing raises `skip-unused`. A skip of a rule that did not run is not called
   unused.
-- `skip-no-reason` and `skip-unused` are rules like any other, with catalogue entries.
+- `skip-no-reason` and `skip-unused` have catalogue entries like any other rule, but nothing turns them off, limits or
+  skips them.
 
 ## Nothing hidden reads as a pass
 

@@ -4,17 +4,21 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use crate::Catalogue;
-
 /// A config or a skip that cannot be used.
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
     /// Not TOML, or an unknown key.
     #[error("{0}")]
     Read(#[from] toml::de::Error),
-    /// A rule id nobody knows, or one that cannot be skipped.
-    #[error("unknown rule id `{0}`, or a rule that cannot be skipped")]
+    /// A rule id nobody knows.
+    #[error("unknown rule id `{0}`")]
     UnknownRule(String),
+    /// One of the two rules about skips: nothing narrows them.
+    #[error("rule `{0}` is about skips, so it cannot be set, turned off or skipped")]
+    SkipRule(String),
+    /// A rule with two entries, by its id and by its short name.
+    #[error("rule `{0}` is set twice, by its id and by its short name")]
+    SetTwice(String),
     /// An option the rule does not have.
     #[error("rule `{rule}` has no option `{option}`")]
     UnknownOption {
@@ -68,24 +72,12 @@ pub struct Config {
 }
 
 impl Config {
-    /// Read the text of a config file. Whether the rule ids exist is checked by [`crate::Policy::new`].
+    /// Read the text of a config file. The rules and options it names are checked by [`crate::Policy::new`].
     ///
     /// # Errors
     ///
-    /// [`ConfigError`] for bad TOML, an unknown key or an option the catalogue does not list for its rule.
-    pub fn parse(text: &str, catalogue: &Catalogue) -> Result<Self, ConfigError> {
-        let config: Self = toml::from_str(text)?;
-        for (rule, settings) in &config.rules {
-            let known = catalogue.find(rule).map_or(&[][..], |entry| entry.options);
-            for option in settings.options.keys() {
-                if !known.contains(&option.as_str()) {
-                    return Err(ConfigError::UnknownOption {
-                        rule: rule.clone(),
-                        option: option.clone(),
-                    });
-                }
-            }
-        }
-        Ok(config)
+    /// [`ConfigError::Read`] for bad TOML or an unknown key.
+    pub fn parse(text: &str) -> Result<Self, ConfigError> {
+        Ok(toml::from_str(text)?)
     }
 }

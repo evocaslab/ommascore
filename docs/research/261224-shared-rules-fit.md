@@ -40,8 +40,13 @@ per rule, and `subject_of`.
 
 ## What a switch has to settle
 
+docker-checks goes first. tierline cannot switch while `ommascore-rules` has `publish = false`: its release runs
+`cargo publish`, and crates.io takes no crate with a dependency that is only in git.
+
 - docker-checks depends on `ommascore-core` 0.3 from crates.io; the crate needs the core of its own tag.
-- docker-checks: `explain` gains an `Options` line.
-- tierline: its skips are rule plus reason with no path, so each becomes a `[[skip]]` for `**`. It lets a run skip
-  `skip-unused`; the crate does not put its own problems through the skips.
+- docker-checks: `explain` gains an `Options` line, and `rules` shows the skips of the config. Its `skippable` keeps
+  only the part about other tools (hadolint and the like).
+- tierline: its skips are rule plus reason with no path, so each becomes a `[[skip]]` for `**`.
+- tierline accepts a skip of `skip-no-reason` and `skip-unused` today; the crate refuses both. For its users that is a
+  breaking change, so it needs a release that says so.
 - tierline: the texts of `who` in a suppression, and the output of `rules` and `explain`, change.

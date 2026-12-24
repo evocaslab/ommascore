@@ -9,19 +9,51 @@ macro_rules! say {
     };
 }
 
+/// Text from a config or a comment, safe for a terminal: control characters and those that change the direction of
+/// text or end a line are escaped.
+pub(crate) fn plain(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if c.is_control()
+            || matches!(c, '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+        {
+            out.extend(c.escape_default());
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+fn state(policy: &Policy, id: &str) -> String {
+    match (policy.off(id), policy.limits(id)) {
+        (Some(reason), _) => format!("off: {}", plain(reason)),
+        (None, Some((paths, _))) => format!("on for {}", plain(&paths.join(", "))),
+        (None, None) => "on".to_owned(),
+    }
+}
+
+fn path_skips(out: &mut String, policy: &Policy, id: &str) {
+    for (skip, reason) in policy.path_skips(id) {
+        say!(
+            out,
+            "  skipped for {}: {}",
+            plain(&skip.path),
+            plain(reason)
+        );
+    }
+}
+
 impl Catalogue {
-    /// One line per rule: id, weight, whether it is on, fix and name.
+    /// One line per rule: id, weight, whether it is on, fix and name. The skips of the config stand below their rule,
+    /// and the checks outside the catalogue that the config names come last.
     #[must_use]
     pub fn list(&self, policy: &Policy) -> String {
         let width = self.rules.iter().map(|rule| rule.id.len()).max();
         let width = width.unwrap_or_default() + 1;
         let mut out = String::new();
         for rule in self.rules {
-            let state = match (policy.off(rule.id), policy.limits(rule.id)) {
-                (Some(reason), _) => format!("off: {reason}"),
-                (None, Some((paths, _))) => format!("on for {}", paths.join(", ")),
-                (None, None) => "on".to_owned(),
-            };
+            let state = state(policy, rule.id);
             say!(
                 out,
                 "{:<width$} {:>3}  {state:<4}  fix: {:<6}  {}",
@@ -30,6 +62,12 @@ impl Catalogue {
                 rule.autofix.name(),
                 rule.name
             );
+            path_skips(&mut out, policy, rule.id);
+        }
+        for id in policy.outsiders(self) {
+            let state = state(policy, id);
+            say!(out, "{:<width$}   -  {state}", plain(id));
+            path_skips(&mut out, policy, id);
         }
         out
     }

@@ -1,12 +1,14 @@
 //! Which findings count: a config that narrows the rules, and skips that always need a reason.
 //!
-//! Rules are compared by their full id, so a tool that takes short names turns them into ids first.
+//! [`Policy::new`] turns the short names in a config and in the skips of a run into ids. Everything else (findings,
+//! comments, the arguments of the methods) names a rule by its full id.
 
 use std::collections::BTreeSet;
 use std::ops::RangeInclusive;
 
-use crate::config::{Config, ConfigError};
-use crate::glob;
+use crate::config::{Config, ConfigError, PathSkip};
+use crate::render::plain;
+use crate::{Catalogue, glob};
 
 /// The rule a skip without a reason raises.
 pub const SKIP_NO_REASON: &str = "skip-no-reason";
@@ -68,7 +70,7 @@ pub struct Problem {
     pub rule: &'static str,
     /// The line of the comment, for a comment.
     pub line: Option<usize>,
-    /// What is wrong.
+    /// What is wrong, safe to print: control characters are escaped.
     pub detail: String,
 }
 
@@ -115,26 +117,55 @@ fn given(reason: Option<&String>) -> Option<&str> {
     reason.map(|r| r.trim()).filter(|r| !r.is_empty())
 }
 
+/// The id a config or a run means by `name`, when it may be narrowed.
+fn full_id(
+    catalogue: &Catalogue,
+    name: &str,
+    outside: impl Fn(&str) -> bool,
+) -> Result<String, ConfigError> {
+    let rule = catalogue.find(name);
+    let about_skips = [SKIP_NO_REASON, SKIP_UNUSED]
+        .iter()
+        .any(|&id| name == id || (rule.is_some() && rule == catalogue.find(id)));
+    match rule {
+        _ if about_skips => Err(ConfigError::SkipRule(name.to_owned())),
+        Some(rule) => Ok(rule.id.to_owned()),
+        None if outside(name) => Ok(name.to_owned()),
+        None => Err(ConfigError::UnknownRule(name.to_owned())),
+    }
+}
+
 impl Policy {
-    /// Join a config with the skips of this run; `known` says whether a rule id exists and may be skipped.
+    /// Join a config with the skips of this run. Both may name a rule of the catalogue by its id or its short name;
+    /// `outside` says whether any other id is a check the tool knows, such as one of another tool.
     ///
     /// # Errors
     ///
-    /// [`ConfigError::UnknownRule`] for any other rule id.
+    /// Any [`ConfigError`] but [`ConfigError::Read`].
     pub fn new(
-        config: Config,
-        run: Vec<RunSkip>,
-        known: impl Fn(&str) -> bool,
+        catalogue: &Catalogue,
+        mut config: Config,
+        mut run: Vec<RunSkip>,
+        outside: impl Fn(&str) -> bool,
     ) -> Result<Self, ConfigError> {
-        let named = config
-            .rules
-            .keys()
-            .chain(config.skip.iter().map(|skip| &skip.rule))
-            .chain(run.iter().map(|skip| &skip.rule));
-        for rule in named {
-            if !known(rule) {
-                return Err(ConfigError::UnknownRule(rule.clone()));
+        for (name, settings) in std::mem::take(&mut config.rules) {
+            let id = full_id(catalogue, &name, &outside)?;
+            let options = catalogue.find(&id).map_or(&[][..], |rule| rule.options);
+            let mut keys = settings.options.keys();
+            if let Some(option) = keys.find(|key| !options.contains(&key.as_str())) {
+                return Err(ConfigError::UnknownOption {
+                    rule: id,
+                    option: option.clone(),
+                });
             }
+            if config.rules.contains_key(&id) {
+                return Err(ConfigError::SetTwice(id));
+            }
+            config.rules.insert(id, settings);
+        }
+        let skipped = config.skip.iter_mut().map(|skip| &mut skip.rule);
+        for rule in skipped.chain(run.iter_mut().map(|skip| &mut skip.rule)) {
+            *rule = full_id(catalogue, rule, &outside)?;
         }
         Ok(Self { config, run })
     }
@@ -163,6 +194,26 @@ impl Policy {
         let config = self.config.rules.get(rule)?;
         let reason = given(config.reason.as_ref())?;
         (!config.paths.is_empty()).then_some((&config.paths, reason))
+    }
+
+    /// The skips of the config for `rule` that apply, with their reasons.
+    pub(crate) fn path_skips(&self, rule: &str) -> impl Iterator<Item = (&PathSkip, &str)> {
+        let own = self
+            .config
+            .skip
+            .iter()
+            .filter(move |skip| skip.rule == rule);
+        own.filter_map(|skip| given(skip.reason.as_ref()).map(|reason| (skip, reason)))
+    }
+
+    /// The checks outside the catalogue that the config names.
+    pub(crate) fn outsiders(&self, catalogue: &Catalogue) -> BTreeSet<&str> {
+        let skipped = self.config.skip.iter().map(|skip| &skip.rule);
+        let named = self.config.rules.keys().chain(skipped);
+        named
+            .map(String::as_str)
+            .filter(|id| catalogue.find(id).is_none())
+            .collect()
     }
 
     /// The reason `rule` does not look at `path`, when the config limits it to other paths.
@@ -299,7 +350,7 @@ fn no_reason(what: &str) -> Problem {
     Problem {
         rule: SKIP_NO_REASON,
         line: None,
-        detail: format!("{what} gives no reason, so it does not apply"),
+        detail: plain(&format!("{what} gives no reason, so it does not apply")),
     }
 }
 
@@ -307,7 +358,7 @@ fn unused(what: &str) -> Problem {
     Problem {
         rule: SKIP_UNUSED,
         line: None,
-        detail: format!("{what} matches no finding; remove it"),
+        detail: plain(&format!("{what} matches no finding; remove it")),
     }
 }
 
@@ -346,7 +397,10 @@ fn comment_problems(comments: &[Comment], used: &Used, ran: impl Fn(&str) -> boo
             problems.push(Problem {
                 rule: SKIP_NO_REASON,
                 line,
-                detail: format!("the skip of {} gives no reason", comment.rules.join(", ")),
+                detail: plain(&format!(
+                    "the skip of {} gives no reason",
+                    comment.rules.join(", ")
+                )),
             });
             continue;
         }
@@ -371,7 +425,7 @@ fn comment_problems(comments: &[Comment], used: &Used, ran: impl Fn(&str) -> boo
             problems.push(Problem {
                 rule: SKIP_UNUSED,
                 line,
-                detail: format!("the skip of {} {why}", stale.join(", ")),
+                detail: plain(&format!("the skip of {} {why}", stale.join(", "))),
             });
         }
     }

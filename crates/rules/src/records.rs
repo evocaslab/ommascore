@@ -88,9 +88,13 @@ impl Records<'_> {
         }
     }
 
-    /// The records of the rules that have none in `found`, so that a rule which says nothing is never left out:
-    /// `info` with the reason when it is off or limited away from `path`, `unknown` when `not_run` gives a reason,
-    /// else `pass`. A check outside the catalogue that the config turns off gets its `info` too.
+    /// The records that say what the findings do not, so that no rule and no dropped finding is silent:
+    ///
+    /// - `info` with the reason for a rule that is off or limited away from `path`, also for a check outside the
+    ///   catalogue that the config names;
+    /// - without a `path`, `info` for every rule that is limited to paths, even when it has a record in `found`:
+    ///   what it found elsewhere was dropped;
+    /// - for the other rules without a record in `found`, `unknown` when `not_run` gives a reason, else `pass`.
     #[must_use]
     pub fn quiet(
         &self,
@@ -99,31 +103,37 @@ impl Records<'_> {
         found: &[CheckResult],
         not_run: impl Fn(&str) -> Option<String>,
     ) -> Vec<CheckResult> {
-        let own = self
-            .catalogue
-            .rules
-            .iter()
-            .filter(|rule| !found.iter().any(|record| record.check == rule.id))
-            .map(|rule| {
-                let outside = path.and_then(|path| policy.outside(rule.id, path));
-                let (outcome, evidence) = if let Some(reason) = policy.off(rule.id) {
-                    (Outcome::Info, Some(format!("off: {reason}")))
-                } else if let Some(reason) = outside {
-                    let evidence = format!("not applied to this path: {reason}");
-                    (Outcome::Info, Some(evidence))
-                } else if let Some(reason) = not_run(rule.id) {
-                    (Outcome::Unknown, Some(format!("not run: {reason}")))
-                } else {
-                    (Outcome::Pass, None)
-                };
-                self.record(rule.id, outcome, path, evidence)
-            });
-        let others = policy
-            .turned_off()
-            .filter(|(id, _)| self.catalogue.find(id).is_none())
-            .map(|(id, reason)| {
-                self.record(id, Outcome::Info, path, Some(format!("off: {reason}")))
-            });
+        let dropped = |id: &str| match (policy.off(id), path) {
+            (Some(reason), _) => Some(format!("off: {reason}")),
+            (None, Some(path)) => policy
+                .outside(id, path)
+                .map(|reason| format!("not applied to this path: {reason}")),
+            (None, None) => None,
+        };
+        let limited = |id: &str| {
+            let (paths, reason) = policy.limits(id).filter(|_| path.is_none())?;
+            Some(format!("applied only to {}: {reason}", paths.join(", ")))
+        };
+        let own = self.catalogue.rules.iter().filter_map(|rule| {
+            let has_record = found.iter().any(|record| record.check == rule.id);
+            let (outcome, evidence) = if let Some(why) = dropped(rule.id) {
+                (Outcome::Info, Some(why))
+            } else if let Some(why) = not_run(rule.id).filter(|_| !has_record) {
+                (Outcome::Unknown, Some(format!("not run: {why}")))
+            } else if let Some(why) = limited(rule.id) {
+                (Outcome::Info, Some(why))
+            } else if has_record {
+                return None;
+            } else {
+                (Outcome::Pass, None)
+            };
+            Some(self.record(rule.id, outcome, path, evidence))
+        });
+        let outsiders = policy.outsiders(self.catalogue).into_iter();
+        let others = outsiders.filter_map(|id| {
+            let why = dropped(id).or_else(|| limited(id))?;
+            Some(self.record(id, Outcome::Info, path, Some(why)))
+        });
         own.chain(others).collect()
     }
 }

@@ -174,9 +174,9 @@ pub fn fix(tree: &Tree) -> Tree {
     fixed
 }
 
-/// What a config may name: checks of another tool, and rules by either name.
-pub fn known(id: &str) -> bool {
-    id.starts_with("other/") || CATALOGUE.find(id).is_some()
+/// The checks of another tool that a config may name.
+pub fn outside(id: &str) -> bool {
+    id.starts_with("other/")
 }
 
 /// The ids of the two rules about skips are the ones the policy raises, behind the prefix.

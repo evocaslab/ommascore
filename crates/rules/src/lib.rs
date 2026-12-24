@@ -25,7 +25,9 @@ mod render;
 pub use catalogue::{Autofix, Basis, Catalogue, Example, Rule};
 pub use config::{Config, ConfigError, PathSkip, RuleConfig};
 pub use examples::example_problems;
-pub use export::{CATALOGUE_SCHEMA_ID, Export, ExportedRule};
+pub use export::{
+    CATALOGUE_SCHEMA_ID, Export, ExportedOutside, ExportedRule, ExportedSkip, RuleState,
+};
 pub use fix::Change;
 pub use policy::{
     Comment, Judged, Located, Origin, Policy, Problem, RunSkip, SKIP_NO_REASON, SKIP_UNUSED, Skip,

@@ -119,6 +119,64 @@
       ],
       "description": "An input small enough to read."
     },
+    "ExportedOutside": {
+      "additionalProperties": false,
+      "dependentRequired": {
+        "paths": [
+          "reason"
+        ]
+      },
+      "description": "A check outside the catalogue, and what the config of this run makes of it.",
+      "if": {
+        "properties": {
+          "on": {
+            "const": false
+          }
+        }
+      },
+      "properties": {
+        "id": {
+          "description": "The id the config uses.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "on": {
+          "description": "Whether the rule runs.",
+          "type": "boolean"
+        },
+        "paths": {
+          "description": "The paths it is limited to; left out when it looks at all.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "reason": {
+          "description": "Why it is off or limited to some paths.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "skips": {
+          "description": "The paths whose findings the config skips; left out when there are none.",
+          "items": {
+            "$ref": "#/$defs/ExportedSkip"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "on"
+      ],
+      "then": {
+        "required": [
+          "reason"
+        ]
+      },
+      "type": "object"
+    },
     "ExportedRule": {
       "additionalProperties": false,
       "dependentRequired": {
@@ -182,6 +240,7 @@
           "items": {
             "type": "string"
           },
+          "minItems": 1,
           "type": "array"
         },
         "reason": {
@@ -193,6 +252,14 @@
           "description": "The version of the tool that added it.",
           "minLength": 1,
           "type": "string"
+        },
+        "skips": {
+          "description": "The paths whose findings the config skips; left out when there are none.",
+          "items": {
+            "$ref": "#/$defs/ExportedSkip"
+          },
+          "minItems": 1,
+          "type": "array"
         },
         "weight": {
           "description": "0 to 100, the `weight` of the rule's records.",
@@ -233,12 +300,43 @@
         ]
       },
       "type": "object"
+    },
+    "ExportedSkip": {
+      "additionalProperties": false,
+      "description": "A skip of the config.",
+      "properties": {
+        "added": {
+          "description": "The day it was added, as the config says it.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The paths: `*` matches within one folder, `**` across folders.",
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "reason"
+      ],
+      "type": "object"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "The rules of one tool and whether each is on (`rule-catalogue/1`).",
+  "description": "The rules of one tool and what the config makes of them (`rule-catalogue/1`).",
   "properties": {
+    "outside": {
+      "description": "The checks outside the catalogue that the config names, such as those of another tool.",
+      "items": {
+        "$ref": "#/$defs/ExportedOutside"
+      },
+      "type": "array"
+    },
     "rules": {
       "description": "The rules, in report order.",
       "items": {
@@ -266,7 +364,8 @@
     "schema",
     "tool",
     "version",
-    "rules"
+    "rules",
+    "outside"
   ],
   "title": "Export",
   "type": "object"

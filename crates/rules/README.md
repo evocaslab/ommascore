@@ -46,8 +46,10 @@ static CATALOGUE: Catalogue = Catalogue {
 ```
 
 `Example::text("...")` is the other form. A real catalogue also has entries for `skip-no-reason` and `skip-unused`
-(with the tool's prefix, if it has one). `Policy` compares full ids: turn a short name into an id with
-`Catalogue::find` first.
+(with the tool's prefix, if it has one).
+
+All fields are required, also in the export, so a missing one never has to be guessed. How serious a finding is
+(`fail`, or `warn` for advice) is up to the finding, not the entry.
 
 ## The config
 
@@ -65,6 +67,11 @@ added = "2026-12-24"
 
 In a path `*` stays inside one folder and `**` crosses folders. The tool finds and reads the file; `Config::parse`
 takes its text.
+
+`Policy::new` takes the catalogue, the config, the skips of this run and a function that knows the ids outside the
+catalogue, such as those of another tool. A config and a run may use a rule's short name (`licence`); findings,
+comments and the other methods use the full id. `skip-no-reason` and `skip-unused` cannot be set, turned off or
+skipped.
 
 ## The example test
 
@@ -85,6 +92,10 @@ real checkers this replaces: [the fit](../../docs/research/261224-shared-rules-f
 ## Limits
 
 - A command-line skip has no date, so in a verdict its suppression does not hold.
-- A skip in the config is not shown by `list` or `export`; only a rule that is off or limited to paths is.
+- `Policy::judge` drops the findings of a rule that is off or limited to other paths. `Records::quiet` has the record
+  that says so; call it for every path, or once without a path.
+- `list` and `Problem::detail` escape control characters. A `Skip::reason`, a record and the export hold the text as
+  it was written: escape it before you print it.
 - `Change::write` refuses a file that changed since it was read, but a change in the instant before the rename is lost.
+  The file is a new one: another hard link keeps the old content, and under `sudo` the owner becomes root.
 - One record per finding: a tool that wants one record per rule merges them itself.

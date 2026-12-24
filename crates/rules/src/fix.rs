@@ -31,6 +31,9 @@ impl Change {
     /// Replace the file in one step: a new file beside it, synced, then renamed over it. The mode stays, and a
     /// symlink keeps pointing at the file that is replaced.
     ///
+    /// It is a new file under the old name. Another hard link to the old file keeps the old content, and the owner is
+    /// the user who runs the tool: under `sudo` a user's file becomes one of root.
+    ///
     /// # Errors
     ///
     /// When the file is read-only, no longer holds `old`, or cannot be read or replaced. It is then unchanged.

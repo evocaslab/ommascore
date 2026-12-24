@@ -9,7 +9,7 @@ mod common;
 use std::fs;
 use std::path::Path;
 
-use common::{CATALOGUE, SKIP_RULES, TEXT_RULE, TREE_RULE, fix, judge, known, load, raised};
+use common::{CATALOGUE, SKIP_RULES, TEXT_RULE, TREE_RULE, fix, judge, load, outside, raised};
 use ommascore_core::{CheckResult, Outcome, Suppression};
 use ommascore_rules::{
     Autofix, Basis, CATALOGUE_SCHEMA_ID, Catalogue, Config, ConfigError, Example, Export, Origin,
@@ -31,7 +31,7 @@ reason = "not our style"
 "#;
 
 fn policy(text: &str, run: Vec<RunSkip>) -> Result<Policy, ConfigError> {
-    Policy::new(Config::parse(text, &CATALOGUE)?, run, known)
+    Policy::new(&CATALOGUE, Config::parse(text)?, run, outside)
 }
 
 fn run_skip(rule: &str, reason: Option<&str>) -> RunSkip {
@@ -77,6 +77,7 @@ demo-trailing-space   40  on for docker/**  fix: safe    no trailing space
 demo-licence          60  off: a private repo  fix: none    licence file
 demo-skip-no-reason   50  on    fix: none    a skip needs a reason
 demo-skip-unused      50  on    fix: none    a skip that matches nothing
+other/X1               -  off: not our style
 "
     );
 }
@@ -339,7 +340,8 @@ fn the_committed_schema_is_current() {
 fn every_rule_is_on_without_a_config() {
     let policy = policy("", Vec::new()).unwrap();
     assert_eq!(policy.turned_off().count(), 0);
-    assert!(CATALOGUE.export(&policy).rules.iter().all(|rule| rule.on));
+    let rules = CATALOGUE.export(&policy).rules;
+    assert!(rules.iter().all(|rule| rule.state.on));
 }
 
 #[test]
@@ -358,7 +360,6 @@ fn unknown_keys_ids_and_options_are_errors() {
     assert!(matches!(option, Err(ConfigError::UnknownOption { .. })));
     for text in [
         "[rules.no-such]\nenabled = false",
-        "[rules.demo-skip-unused]\nenabled = false",
         "[[skip]]\nrule = \"no-such\"\npath = \"a\"",
     ] {
         assert!(
@@ -386,7 +387,8 @@ fn a_short_name_in_a_config_or_a_run_skip_is_the_rule() {
 
     let twice =
         "[rules.licence]\nenabled = true\n[rules.demo-licence]\nenabled = false\nreason = \"x\"\n";
-    assert!(policy(twice, Vec::new()).is_err(), "one rule, two settings");
+    let twice = policy(twice, Vec::new());
+    assert!(matches!(twice, Err(ConfigError::SetTwice(id)) if id == TREE_RULE));
 }
 
 #[test]
@@ -394,10 +396,11 @@ fn the_rules_about_skips_cannot_be_narrowed() {
     for id in ["skip-unused", "demo-skip-unused", "demo-skip-no-reason"] {
         let off = format!("[rules.{id}]\nenabled = false\nreason = \"x\"\n");
         let skip = format!("[[skip]]\nrule = \"{id}\"\npath = \"**\"\nreason = \"x\"\n");
-        assert!(policy(&off, Vec::new()).is_err(), "{id} off");
-        assert!(policy(&skip, Vec::new()).is_err(), "{id} skipped");
+        let refused = |result| matches!(result, Err(ConfigError::SkipRule(name)) if name == id);
+        assert!(refused(policy(&off, Vec::new())), "{id} off");
+        assert!(refused(policy(&skip, Vec::new())), "{id} skipped");
         let run = vec![run_skip(id, Some("x"))];
-        assert!(policy("", run).is_err(), "{id} skipped for a run");
+        assert!(refused(policy("", run)), "{id} skipped for a run");
     }
 }
 
