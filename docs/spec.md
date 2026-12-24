@@ -620,6 +620,8 @@ file names its records, policy, day and numbers:
 | `report/07-extends.json` | a file that extends `strict@2`: base, changes and which of them are looser |
 | `report/08-undated-suppression.json` | a skip without an `added` date does not hold, and the detail says so |
 | `report/09-record-version-2.json` | a failed rule's records keep the version 2 fields |
+| `report/10-areas.json` | health per area, the records given no area among them, and the weakest area |
+| `report/11-areas-not-run.json` | an area whose checks did not run is unknown and ranks as the weakest |
 | `diff/01-old-debt-does-not-block.json` | a known fail does not reject a diff |
 | `diff/02-new-and-fixed.json` | a warn that became a fail rejects; a fixed finding and a new warning |
 | `diff/03-checker-did-not-run.json` | a finding whose check errored is unverified, not fixed |
