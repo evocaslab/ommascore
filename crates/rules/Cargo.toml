@@ -1,0 +1,29 @@
+[package]
+name = "ommascore-rules"
+description = "The shared half of a checker: rule catalogue, policy, skips with reasons, records and fixes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["quality", "linter", "rules", "policy", "ommascore"]
+categories = ["development-tools"]
+# Used by git tag. Publishing it is a separate decision of the maintainer.
+publish = false
+
+[dependencies]
+ommascore_core.workspace = true
+schemars.workspace = true
+serde.workspace = true
+similar.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+jsonschema.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

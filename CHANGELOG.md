@@ -5,6 +5,12 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- New crate `ommascore-rules` (in this repository, not on crates.io): what a checker needs around its own rules. A rule
+  catalogue, a policy that is strict by default, skips that need a reason, `check-result/1` records, fixes as a diff or
+  an atomic write, and a test helper. The catalogue exports as `rule-catalogue/1`
+  (`schema/rule-catalogue-1.schema.json`).
+- `docs/rule-shape.md`: a catalogue entry has `autofix`, and an example may be a small file tree.
+
 ## [0.4.0] - 2026-12-24
 
 ### Record version 2
