@@ -178,8 +178,9 @@ It prints the new failures and warnings, how many old findings are fixed, and th
 exits 0 (nothing new), 1 (a new failure, or something that is no longer checked) or 2 (undecidable: no new records, two
 subjects, bad input). `--json` prints a `diff-report/1` object
 ([schema](schema/diff-report-1.schema.json)). A finding is matched by `check` and `part`, not by its evidence. A finding
-that is gone is fixed only if its check, or its checker, ran again; else it is `unverified` and rejects. A check that
-passed before and has no record at all now is in `missing_checks` and rejects too. The full rules:
+that is gone is fixed only if something states a pass, and `gone` if its check ran again without one; else it is
+`unverified` and rejects. A check that passed before and has no record now (`missing_checks`), or only says `n-a` or
+`info` without a reason (`no_longer_checked`), rejects too. The full rules:
 [specification](docs/spec.md#comparing-two-runs-diff-report1).
 
 ## Example: test-selection quality
