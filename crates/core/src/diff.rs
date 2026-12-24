@@ -1,9 +1,11 @@
 //! What changed between two runs, `diff-report/1`: the verdict "no new failures", so known debt does not block a
 //! pipeline while anything new, and anything that stopped being checked, does.
 //!
-//! A finding is identified by its `check` and `part` (kind and id), not by its evidence (line numbers move). Within one
-//! identity, findings are paired old to new, first by the same outcome and evidence, then by outcome, then any `fail`
-//! with any `warn`.
+//! A finding is identified by its `check`, `part` (kind and id) and, when it has one, `finding` id; not by its
+//! evidence or `location` (line numbers move). Two different `finding` ids are two findings; a record without one pairs
+//! with any of its check and part, so a version 1 baseline still compares. Within one identity, findings are paired old
+//! to new, first the same `finding` id, then the same outcome and evidence, then outcome, then any `fail` with any
+//! `warn`.
 //!
 //! - **new failure**: a `fail` in the new run with no `fail` or suppressed-free partner in the old one (a `warn` that
 //!   became a `fail` is one).
@@ -191,6 +193,20 @@ const fn is_unchecked(r: &CheckResult) -> bool {
     matches!(r.outcome, Outcome::Unknown | Outcome::Error)
 }
 
+/// Whether two records can be one finding: one check and part, and no two different `finding` ids.
+fn one_finding(old: &CheckResult, new: &CheckResult) -> bool {
+    key(old) == key(new)
+        && old
+            .finding
+            .as_ref()
+            .zip(new.finding.as_ref())
+            .is_none_or(|(o, n)| o == n)
+}
+
+const fn same_id(old: &CheckResult, new: &CheckResult) -> bool {
+    old.finding.is_some() && new.finding.is_some()
+}
+
 /// Whether two findings of one identity may be paired in this pass.
 type Same = fn(&CheckResult, &CheckResult) -> bool;
 
@@ -210,7 +226,7 @@ fn pair(
             .iter()
             .zip(old_taken.iter_mut())
             .enumerate()
-            .find(|(_, (o, taken))| !**taken && key(o) == key(n) && same(o, n));
+            .find(|(_, (o, taken))| !**taken && one_finding(o, n) && same(o, n));
         if let Some((i, (_, taken))) = found {
             *taken = true;
             *slot = Some(i);
@@ -414,7 +430,10 @@ pub fn diff(
     new_bad.sort_by_key(|r| policy.score.suppresses(r, today));
     let mut taken = vec![false; old_bad.len()];
     let mut partner = vec![None; new_bad.len()];
-    let passes: [Same; 3] = [
+    // `one_finding` holds in every pass, so two present ids are equal ones.
+    let passes: [Same; 5] = [
+        |o, n| same_id(o, n) && o.outcome == n.outcome,
+        same_id,
         |o, n| o.outcome == n.outcome && o.evidence == n.evidence,
         |o, n| o.outcome == n.outcome,
         |_, _| true,

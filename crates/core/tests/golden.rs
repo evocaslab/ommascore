@@ -7,8 +7,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ommascore_core::{
-    CheckResult, Health, Policy, Verdict, aggregate, check_result_schema, diff, diff_report_schema,
-    is_calendar_date, minimal_fix, report, verdict, verdict_report_schema,
+    CheckResult, Health, Policy, Verdict, aggregate, check_result_2_schema, check_result_schema,
+    diff, diff_report_schema, is_calendar_date, minimal_fix, report, verdict,
+    verdict_report_schema,
 };
 use serde::Deserialize;
 
@@ -138,15 +139,19 @@ fn every_golden_case_gives_the_expected_health_and_verdict() {
 
 #[test]
 fn the_committed_schema_and_the_record_type_agree_on_every_golden_record() {
-    let schema: serde_json::Value = serde_json::from_str(
-        &fs::read_to_string(root().join("schema/check-result-1.schema.json")).unwrap(),
-    )
-    .unwrap();
-    let validator = jsonschema::validator_for(&schema).unwrap();
+    let validators = [
+        "schema/check-result-1.schema.json",
+        "schema/check-result-2.schema.json",
+    ]
+    .map(|file| {
+        let schema: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(root().join(file)).unwrap()).unwrap();
+        jsonschema::validator_for(&schema).unwrap()
+    });
     for (file, case) in cases().unwrap() {
         for r in &case.results {
             assert_eq!(
-                validator.is_valid(r),
+                validators.iter().any(|v| v.is_valid(r)),
                 read(r).is_ok(),
                 "{file}: the schema and the type disagree on {r}"
             );
@@ -289,9 +294,43 @@ fn the_schema_rejects_what_the_record_type_rejects() {
 }
 
 #[test]
+fn a_version_2_record_is_valid_by_its_own_schema_only() {
+    use serde_json::json;
+    let v1 = jsonschema::validator_for(&check_result_schema()).unwrap();
+    let v2 = jsonschema::validator_for(&check_result_2_schema()).unwrap();
+    let full = with(
+        &json!({
+            "schema": "check-result/2", "finding": "f", "location": "a.rs:3", "fix": "do it",
+            "url": "https://example.com", "suppression": {"why": "w", "where": "flag:skip"}
+        }),
+        &[],
+    );
+    assert!(read(&full).is_ok(), "{:?}", read(&full).err());
+    assert!(v2.is_valid(&full) && !v1.is_valid(&full));
+    // Version 1 refuses each of them, in the type and in its schema: an older reader never drops one unseen.
+    for changes in [
+        json!({"finding": "f"}),
+        json!({"location": "a.rs:3"}),
+        json!({"fix": "do it"}),
+        json!({"url": "https://example.com"}),
+        json!({"suppression": {"where": "flag:skip"}}),
+        json!({"schema": "check-result/1"}),
+        json!({"schema": "check-result/3"}),
+        json!({"schema": "check-result/2", "finding": " "}),
+        json!({"schema": "check-result/2", "suppression": {"where": "flag:"}}),
+        json!({"schema": "check-result/2", "other": 1}),
+    ] {
+        let r = with(&changes, &[]);
+        assert!(read(&r).is_err(), "type: {r}");
+        assert!(!v1.is_valid(&r) && !v2.is_valid(&r), "schema: {r}");
+    }
+}
+
+#[test]
 fn the_committed_schema_is_current() {
     for (file, schema) in [
         ("schema/check-result-1.schema.json", check_result_schema()),
+        ("schema/check-result-2.schema.json", check_result_2_schema()),
         (
             "schema/verdict-report-1.schema.json",
             verdict_report_schema(),

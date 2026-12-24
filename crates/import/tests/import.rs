@@ -418,3 +418,25 @@ fn a_run_that_broke_or_looked_at_nothing_adds_no_pass_to_its_findings() {
         );
     }
 }
+
+#[test]
+fn record_2_puts_the_line_in_location_and_keeps_the_advice() {
+    let input = r#"{"results":[{"check_id":"rule","path":"a.py","start":{"line":7},"extra":{"severity":"ERROR",
+        "message":"m","fix":"use x","fingerprint":"requires login","metadata":{"source":"https://example.com/rule"}}}],
+        "errors":[],"paths":{"scanned":["a.py"]}}"#;
+    let two = ommascore_import::convert_2(Format::SemgrepJson, input, "r", false).unwrap();
+    let record = &two[0];
+    assert_eq!(record.schema.as_deref(), Some("check-result/2"));
+    assert_eq!(record.part.as_ref().map(|p| p.id.as_str()), Some("a.py"));
+    assert_eq!(record.location.as_deref(), Some("a.py:7"));
+    assert_eq!(record.fix.as_deref(), Some("use x"));
+    assert_eq!(record.url.as_deref(), Some("https://example.com/rule"));
+    assert_eq!(record.finding, None);
+    assert!(two.iter().all(|r| r.validate().is_ok()));
+    let one = ommascore_import::convert(Format::SemgrepJson, input, "r").unwrap();
+    assert_eq!(one[0].part.as_ref().map(|p| p.id.as_str()), Some("a.py:7"));
+    assert_eq!(
+        (&one[0].schema, &one[0].location, &one[0].fix),
+        (&None, &None, &None)
+    );
+}

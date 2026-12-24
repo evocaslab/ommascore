@@ -39,6 +39,7 @@
       <ul>
         <li class="level-2"><a href="#terms">Terms</a></li>
         <li class="level-2"><a href="#the-record-check-result1">The record: check-result/1</a></li>
+        <li class="level-2"><a href="#version-2-check-result2">Version 2: check-result/2</a></li>
         <li class="level-2"><a href="#producers-weight-and-confidence">Producers: weight and confidence</a></li>
         <li class="level-2"><a href="#before-judging">Before judging</a></li>
         <li class="level-2"><a href="#suppressions">Suppressions</a></li>
@@ -60,7 +61,7 @@
 <p>OmmaScore is an open standard for a checking score: tools write one record per check, and anyone can compute from those
 records the same health number, coverage and accept or reject verdict. This page is the whole rule set, in no
 programming language. The Rust crate in this repository is one implementation of it.</p>
-<p>Version: <code>check-result/1</code> records, <code>verdict-report/1</code> reports, policies <code>strict@2</code>, <code>strict@1</code> and <code>standard@1</code>. Where this page
+<p>Version: <code>check-result/1</code> and <code>check-result/2</code> records, <code>verdict-report/1</code> reports, policies <code>strict@2</code>, <code>strict@1</code> and <code>standard@1</code>. Where this page
 and a <a href="https://github.com/evocaslab/ommascore/blob/main/golden/README.md">golden case</a> disagree, it is a bug: report it.</p>
 <h2 id="terms"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book"/></svg>Terms</h2>
 <ul>
@@ -199,6 +200,56 @@ release, and a writer writes <code>weight</code>.</p>
 </table></div>
 <p>A severity label exists only for <code>fail</code> and <code>warn</code>, and is read from <code>weight</code>: 0 info, 1 to 39 low, 40 to 69 medium,
 70 to 89 high, 90 to 100 critical.</p>
+<h2 id="version-2-check-result2"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-page"/></svg>Version 2: <code>check-result/2</code></h2>
+<p>A version 2 record is a version 1 record that says <code>&quot;schema&quot;: &quot;check-result/2&quot;</code> and may hold more; its schema is
+<a href="https://github.com/evocaslab/ommascore/blob/main/schema/check-result-2.schema.json">check-result-2.schema.json</a>.</p>
+<div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Required</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>schema</code></td>
+<td>yes</td>
+<td><code>check-result/2</code>; a record without it is <code>check-result/1</code></td>
+</tr>
+<tr>
+<td><code>finding</code></td>
+<td>no</td>
+<td>which finding of the check this is: text with at least one character that is not white space, stable when lines move; part of the identity in <a href="#comparing-two-runs-diff-report1"><code>diff</code></a></td>
+</tr>
+<tr>
+<td><code>location</code></td>
+<td>no</td>
+<td>where in the part, such as <code>path:line</code>; not part of the identity, so write the part as the file</td>
+</tr>
+<tr>
+<td><code>fix</code></td>
+<td>no</td>
+<td>how to fix it</td>
+</tr>
+<tr>
+<td><code>url</code></td>
+<td>no</td>
+<td>the page of the rule or of the finding</td>
+</tr>
+</tbody>
+</table></div>
+<p>It also allows one more kind of <code>suppression.where</code>: <code>flag:&lt;name&gt;</code>, a skip given to one run by a command flag.</p>
+<ul>
+<li>A reader of version 2 accepts both versions, also mixed in one set. A record without <code>schema</code> that holds <code>finding</code>,
+<code>location</code>, <code>fix</code>, <code>url</code> or a <code>flag:</code> skip is refused, as is any other <code>schema</code>.</li>
+<li>A reader of version 1 refuses a version 2 record for its unknown key, so the set is undecidable: nothing is dropped
+unseen. Release readers before producers.</li>
+<li>A producer writes version 1 unless it needs a new field. The new fields change no number: health, coverage and the
+verdict are the same as without them.</li>
+<li>A report holds a record as it was read, its version 2 fields included, so a consumer that validates a
+<code>verdict-report/1</code> or <code>diff-report/1</code> against an older copy of the schema refuses a report of version 2 records.</li>
+</ul>
 <h2 id="producers-weight-and-confidence"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-page"/></svg>Producers: weight and confidence</h2>
 <p>This section is guidance; a reader accepts any value from 0 to 100. Both numbers are <strong>judgments</strong> of whoever writes
 the checker, not measurements. <code>confidence = 70</code> does not mean that 7 of 10 such findings are real: nothing was counted
@@ -277,7 +328,8 @@ decide writes <code>unknown</code>, not a <code>pass</code> or <code>fail</code>
 <li>the records name more than one <code>subject</code> (compared as written; suppressed and uncounted records included);</li>
 <li>the day of judging, <code>today</code>, or a record's <code>suppression.added</code> or <code>suppression.until</code>, is not a real calendar date
 written <code>YYYY-MM-DD</code>;</li>
-<li><code>suppression.where</code> is not <code>file:&lt;path&gt;</code>, <code>inline:&lt;path:line&gt;</code> or <code>baseline:&lt;file&gt;</code> with something after the colon;</li>
+<li><code>suppression.where</code> is not <code>file:&lt;path&gt;</code>, <code>inline:&lt;path:line&gt;</code> or <code>baseline:&lt;file&gt;</code> (or, in a version 2 record,
+<code>flag:&lt;name&gt;</code>) with something after the colon;</li>
 <li>the policy is unknown or invalid.</li>
 </ul>
 <p><code>today</code> is an input, so the same records and the same day always give the same answer.</p>
@@ -613,10 +665,13 @@ command appends this list to a reject; the report <code>verdict-report/1</code> 
 <p><code>diff</code> answers &quot;did this run add anything bad?&quot; about the records of an old and a new run of one subject, described by
 <a href="https://github.com/evocaslab/ommascore/blob/main/schema/diff-report-1.schema.json">diff-report-1.schema.json</a>. Two subjects, or a new run without any record, are
 undecidable.</p>
-<p>A finding is a <code>fail</code> or <code>warn</code>. Its identity is its <code>check</code> and its part (<code>kind</code> and <code>id</code>); evidence is not part of
-it, as line numbers move. Old findings under an active suppression are set aside. Each new finding takes at most one old
-finding of its identity, the unsuppressed new ones first, in three passes: same outcome and evidence, then same outcome,
-then any. New findings under an active suppression are not reported.</p>
+<p>A finding is a <code>fail</code> or <code>warn</code>. Its identity is its <code>check</code>, its part (<code>kind</code> and <code>id</code>) and, when it has one, its
+<code>finding</code> id (version 2); evidence and <code>location</code> are not part of it, as line numbers move. Two records with different
+<code>finding</code> ids are two findings, so one fixed and another added is seen; a record without an id can be any finding of its
+check and part, so a version 1 baseline still compares. Old findings under an active suppression are set aside. Each new
+finding takes at most one old finding, the unsuppressed new ones first, in these passes: the same <code>finding</code> id and
+outcome, the same id, the same outcome and evidence, the same outcome, then any. New findings under an active
+suppression are not reported.</p>
 <div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
 <thead>
 <tr>
@@ -855,6 +910,22 @@ file names its records, policy, day and numbers:</p>
 <td>an unsure warning alone does not fail the minimum certainty</td>
 </tr>
 <tr>
+<td><code>39-record-version-2.json</code></td>
+<td>a version 2 record is read, and a <code>flag:</code> skip holds</td>
+</tr>
+<tr>
+<td><code>40-version-2-field-in-version-1.json</code></td>
+<td>a version 2 field without <code>schema</code> refuses the set</td>
+</tr>
+<tr>
+<td><code>41-flag-suppression-in-version-1.json</code></td>
+<td>a <code>flag:</code> skip is version 2 only</td>
+</tr>
+<tr>
+<td><code>42-unknown-record-version.json</code></td>
+<td>an unknown record version refuses the set</td>
+</tr>
+<tr>
 <td><code>fix/01-the-blocking-fail.json</code></td>
 <td>the minimal fix of a blocking fail</td>
 </tr>
@@ -901,6 +972,10 @@ file names its records, policy, day and numbers:</p>
 <tr>
 <td><code>report/08-undated-suppression.json</code></td>
 <td>a skip without an <code>added</code> date does not hold, and the detail says so</td>
+</tr>
+<tr>
+<td><code>report/09-record-version-2.json</code></td>
+<td>a failed rule's records keep the version 2 fields</td>
 </tr>
 <tr>
 <td><code>diff/01-old-debt-does-not-block.json</code></td>
@@ -957,6 +1032,18 @@ file names its records, policy, day and numbers:</p>
 <tr>
 <td><code>diff/14-unknown-turned-info.json</code></td>
 <td>an <code>unknown</code> that now says <code>info</code> rejects</td>
+</tr>
+<tr>
+<td><code>diff/15-swapped-finding.json</code></td>
+<td>one finding fixed and another added is seen by the <code>finding</code> id</td>
+</tr>
+<tr>
+<td><code>diff/16-finding-that-moved.json</code></td>
+<td>the same <code>finding</code> id on another line is one finding</td>
+</tr>
+<tr>
+<td><code>diff/17-finding-id-new-since-the-baseline.json</code></td>
+<td>a baseline without ids pairs with a finding that has one</td>
 </tr>
 </tbody>
 </table></div>

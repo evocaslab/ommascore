@@ -1,0 +1,9 @@
+{
+  "name": "a record of a version this reader does not know refuses the set",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    {"schema": "check-result/3", "subject": "repo:x", "check": "pin-versions", "outcome": "pass", "weight": 50, "confidence": 100}
+  ],
+  "expect": {"refused": "check-result/2"}
+}

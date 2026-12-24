@@ -10,8 +10,8 @@ use std::io::{Read, Write};
 use ommascore_core::render::{badge, explain, fix_hint, markdown, sarif};
 use ommascore_core::rules::{rule_doc, rule_docs};
 use ommascore_core::{
-    CheckResult, PartHealth, by_part, by_subject, check_result_schema, diff, diff_report_schema,
-    minimal_fix, report, verdict, verdict_report_schema,
+    CheckResult, PartHealth, by_part, by_subject, check_result_2_schema, check_result_schema, diff,
+    diff_report_schema, minimal_fix, report, verdict, verdict_report_schema,
 };
 
 use crate::input::{By, Format, Options, records};
@@ -35,8 +35,8 @@ const USAGE: &str = "usage:
       compares two runs of one subject (- for one of them reads stdin): prints the new, fixed and unverified findings,
       the checks that are gone and the health change, or with --json one diff-report/1 object;
       exit 0 nothing new, 1 a new failure or something no longer checked, 2 undecidable
-  ommascore schema [record|verdict|diff]
-      prints the JSON Schema of one record (the default), of the verdict report or of the diff report
+  ommascore schema [record|record-2|verdict|diff]
+      prints the JSON Schema of one record (the default, version 1), of a version 2 record, of the verdict or diff report
   ommascore --version
       prints the version and the commit it was built from
   ommascore --help
@@ -73,6 +73,7 @@ pub fn run(
             let schema = match args[1..] {
                 [] => check_result_schema(),
                 [ref which] if which == "record" => check_result_schema(),
+                [ref which] if which == "record-2" => check_result_2_schema(),
                 [ref which] if which == "verdict" => verdict_report_schema(),
                 [ref which] if which == "diff" => diff_report_schema(),
                 _ => return say(err, USAGE, 2),

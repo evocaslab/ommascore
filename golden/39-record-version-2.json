@@ -1,0 +1,10 @@
+{
+  "name": "a check-result/2 record is read with its finding, location, fix and url, and a skip given by a flag holds",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    {"schema": "check-result/2", "subject": "repo:x", "check": "pin-versions", "outcome": "pass", "weight": 50, "confidence": 100},
+    {"schema": "check-result/2", "subject": "repo:x", "check": "pin-versions", "finding": "from-latest", "outcome": "fail", "weight": 50, "confidence": 100, "part": {"kind": "file", "id": "Dockerfile"}, "location": "Dockerfile:3", "fix": "pin the image by digest", "url": "https://example.com/rules/pin-versions", "suppression": {"who": "ann", "why": "the tag is pinned by digest elsewhere", "added": "2026-12-01", "where": "flag:skip-pin-versions"}}
+  ],
+  "expect": {"health": 100, "uncapped": 100, "coverage": 100, "capped": false, "accept": true, "failed_rules": []}
+}
