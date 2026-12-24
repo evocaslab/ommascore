@@ -17,7 +17,7 @@ the reports of `report/`.
 A case that needs settings no built-in policy has leaves out `policy` and holds `policy_text`: a whole policy file
 (TOML) as one string, judged instead. A case has exactly one of the two.
 
-`health`, `uncapped` and `coverage` are `null` when unknown. `failed_rules` lists the policy rules that did not hold, in
+A case may also expect `certainty`. `health`, `uncapped`, `coverage` and `certainty` are `null` when unknown. `failed_rules` lists the policy rules that did not hold, in
 policy order. The numbers are worked out by hand in each case's `name` or in the test that reads the case; change one
 only together with the rule it shows, never just to make a test pass.
 

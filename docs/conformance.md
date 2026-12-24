@@ -22,7 +22,8 @@ named or given policy on `today`, and print one of:
 { "refused": "the reason, in your own words" }
 ```
 
-`health`, `uncapped` and `coverage` are `null` when unknown; `failed_rules` is in policy order. A record or input that the
+Some cases also expect `certainty`; print it always, the kit compares only what a case states.
+`health`, `uncapped`, `coverage` and `certainty` are `null` when unknown; `failed_rules` is in policy order. A record or input that the
 specification says must not be judged (an invalid date, records of two subjects, an unknown outcome) is a refusal: the
 case names a text its reason must contain (a field name or the cause).
 

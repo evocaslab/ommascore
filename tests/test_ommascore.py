@@ -157,7 +157,7 @@ def test_the_embedded_policy_is_the_file_byte_for_byte(policy_id: str, file: str
 
 def test_an_unknown_policy_is_refused() -> None:
     with pytest.raises(PolicyError, match=r"built in: strict@2, strict@1, standard@1"):
-        _ = Policy.builtin("strict@2")
+        _ = Policy.builtin("strict@3")
 
 
 @pytest.mark.parametrize(

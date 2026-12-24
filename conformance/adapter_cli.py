@@ -65,6 +65,7 @@ def answer(command: str, case: Json) -> Json:
         "health": report["health"],
         "uncapped": report["health_uncapped"],
         "coverage": report["coverage"],
+        "certainty": report["certainty"],
         "capped": report["cap"] is not None,
         "accept": report["verdict"] == "accept",
         "failed_rules": [f["rule"] for f in failed if is_object(f)] if is_list(failed) else [],
