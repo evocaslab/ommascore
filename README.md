@@ -229,7 +229,7 @@ Otherwise the record counts as its outcome, and a bad one fails the `suppression
 By git tag:
 
 ```toml
-ommascore-core = { git = "https://github.com/evocaslab/ommascore", tag = "v0.3.0" }
+ommascore-core = { git = "https://github.com/evocaslab/ommascore", tag = "v0.4.0" }
 ```
 
 The command:
@@ -275,7 +275,7 @@ build provenance and judges a records file; no Rust toolchain. The job fails on 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: ./my-checker > results.jsonl
-      - uses: evocaslab/ommascore@<full commit SHA> # v0.3.0
+      - uses: evocaslab/ommascore@<full commit SHA> # v0.4.0
         with:
           records: results.jsonl
           # baseline: baseline.jsonl  # then only what is new rejects
@@ -326,10 +326,10 @@ just docs-site   # rewrite the docs site after a change to its sources, this REA
 just docs-site-diagrams  # redraw its diagram after a change in docs/architecture/score/ (needs evocaslab-atlas)
 just docs-site-check     # the site is current and axe finds no WCAG 2.2 AA fault (Node, Chrome or Chromium)
 just release-check   # on a clean main: the tag equals the `version` in Cargo.toml
-just release 0.3.0   # tag v0.3.0 locally (maintainer's step); add `push` to push main and the tag
+just release 0.4.0   # tag v0.4.0 locally (maintainer's step); add `push` to push main and the tag
 ```
 
-`just release` needs a clean `main`, that version in `Cargo.toml`, a `## [0.3.0]` section in `CHANGELOG.md` and a gate
+`just release` needs a clean `main`, that version in `Cargo.toml`, a `## [0.4.0]` section in `CHANGELOG.md` and a gate
 pass for the tree (`just q-check`). With `push` it also pushes the tag.
 
 In a new worktree, run the maintainer's `repos-prepare <worktree path>` before the first commit, where you have it:
