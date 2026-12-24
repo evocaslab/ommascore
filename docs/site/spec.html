@@ -494,6 +494,8 @@ that is told no policy uses it. A policy is <strong>looser than default</strong>
 critical cap, a suppression that holds longer, any replaced weight), and its verdict says so. <code>strict@1</code>, which was the
 default before, is therefore looser than default: it lacks the three optional rules and holds a suppression for 90 days
 at every severity. <code>required_checkers</code> and <code>required_checks</code> are never looser, as no built-in policy sets them.</p>
+<p>A verdict made with a policy that names nothing in either list says so: its line holds <code>no required checks listed</code>, so
+do its text forms, and the report has <code>required_listed: false</code>. The statement changes no rule and no verdict.</p>
 <p>Each accept rule, with why it is there, an example that passes and one that fails and how to change it, is in
 <a href="https://github.com/evocaslab/ommascore/blob/main/crates/core/rules.md">the rule entries</a>; <code>ommascore explain-rule &lt;id&gt;</code> prints one.</p>
 <h3 id="a-policy-that-extends-a-built-in-one">A policy that extends a built-in one</h3>
@@ -591,7 +593,8 @@ final newline:</p>
 <p>The verdict as data, described by <a href="https://github.com/evocaslab/ommascore/blob/main/schema/verdict-report-1.schema.json">verdict-report-1.schema.json</a>: <code>schema</code>,
 <code>verdict</code> (<code>accept</code> or <code>reject</code>), <code>subject</code> (<code>null</code> for an empty set), <code>today</code>, <code>policy</code> (<code>name</code>, <code>version</code>, <code>hash</code>,
 <code>looser_than_default</code>), <code>health</code>, <code>health_uncapped</code>, <code>coverage</code>, <code>partial</code>, <code>certainty</code>, <code>cap</code> (<code>null</code>, or the rule, the number of
-critical fails and <code>health_max</code>), <code>suppressed_count</code>, <code>suppressed_weight_share</code>, <code>rules</code> (every rule in the order of
+critical fails and <code>health_max</code>), <code>suppressed_count</code>, <code>suppressed_weight_share</code>, <code>required_listed</code> (whether the
+policy names a check or checker that must run; absent in a report of 0.4.0 or older), <code>rules</code> (every rule in the order of
 the table above, each with <code>ok</code> and a <code>detail</code> text for people) and <code>failed</code>.</p>
 <p><code>failed</code> lists the rules that did not hold, each with the records behind it, in input order:</p>
 <div class="scroll" tabindex="0" role="group" aria-label="Table"><table>

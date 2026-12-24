@@ -1,4 +1,4 @@
-//! The command line: `verdict`, `diff`, `explain-rule` and `schema`. Reads, prints and returns an exit code; the judging is in the core
+//! The command line: `verdict`, `diff`, `explain-rule`, `propose-required` and `schema`. Reads, prints and returns an exit code; the judging is in the core
 //! crate.
 //!
 //! Exit codes: 0 accept, 1 reject, 2 the tool could not decide (bad input or date, records of more than one subject,
@@ -6,6 +6,7 @@
 
 use std::fmt::Write as _;
 use std::io::{Read, Write};
+use std::path::Path;
 
 use ommascore_core::render::{badge, explain, fix_hint, markdown, sarif};
 use ommascore_core::rules::{rule_doc, rule_docs};
@@ -15,6 +16,7 @@ use ommascore_core::{
 };
 
 use crate::input::{By, Format, Options, records};
+use crate::propose::propose;
 
 const USAGE: &str = "usage:
   ommascore verdict [--json] [--by part|subject] [--policy NAME@VERSION | --policy-file FILE] [--today YYYY-MM-DD]
@@ -37,6 +39,9 @@ const USAGE: &str = "usage:
       exit 0 nothing new, 1 a new failure or something no longer checked, 2 undecidable
   ommascore schema [record|record-2|verdict|diff]
       prints the JSON Schema of one record (the default, version 1), of a version 2 record, of the verdict or diff report
+  ommascore propose-required [DIR]
+      reads the hook and CI files of DIR (default .) and prints a policy file whose required_checkers names the
+      checks they run; what it cannot recognise is listed in comments; exit 2 when it finds no such file
   ommascore --version
       prints the version and the commit it was built from
   ommascore --help
@@ -64,7 +69,7 @@ pub fn run(
     let result = match command {
         Some("--version") => return say(out, &format!("ommascore {VERSION}"), 0),
         Some("--help" | "-h" | "help") => return say(out, USAGE, 0),
-        Some("verdict" | "explain" | "explain-rule" | "diff" | "schema")
+        Some("verdict" | "explain" | "explain-rule" | "propose-required" | "diff" | "schema")
             if args[1..].iter().any(|a| a == "--help" || a == "-h") =>
         {
             return say(out, USAGE, 0);
@@ -82,6 +87,10 @@ pub fn run(
             return say(out, &text, 0);
         }
         Some("explain-rule") => match explain_rule(&args[1..]) {
+            Ok(text) => return say(out, &text, 0),
+            Err(msg) => return say(err, &format!("ommascore: {msg}"), 2),
+        },
+        Some("propose-required") => match propose_required(&args[1..]) {
             Ok(text) => return say(out, &text, 0),
             Err(msg) => return say(err, &format!("ommascore: {msg}"), 2),
         },
@@ -110,6 +119,14 @@ fn explain_rule(args: &[String]) -> Result<String, String> {
             .map(|body| format!("{id}\n\n{body}"))
             .ok_or_else(|| format!("unknown rule {id:?}; the rules are:\n{}", ids())),
         _ => Err(format!("explain-rule takes one rule id\n{USAGE}")),
+    }
+}
+
+fn propose_required(args: &[String]) -> Result<String, String> {
+    match args {
+        [] => propose(Path::new(".")),
+        [dir] if !dir.starts_with('-') => propose(Path::new(dir)),
+        _ => Err(format!("propose-required takes one folder\n{USAGE}")),
     }
 }
 

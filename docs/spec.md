@@ -304,6 +304,9 @@ critical cap, a suppression that holds longer, any replaced weight), and its ver
 default before, is therefore looser than default: it lacks the three optional rules and holds a suppression for 90 days
 at every severity. `required_checkers` and `required_checks` are never looser, as no built-in policy sets them.
 
+A verdict made with a policy that names nothing in either list says so: its line holds `no required checks listed`, so
+do its text forms, and the report has `required_listed: false`. The statement changes no rule and no verdict.
+
 Each accept rule, with why it is there, an example that passes and one that fails and how to change it, is in
 [the rule entries](../crates/core/rules.md); `ommascore explain-rule <id>` prints one.
 
@@ -422,7 +425,8 @@ unknown_health = "reject"
 The verdict as data, described by [verdict-report-1.schema.json](../schema/verdict-report-1.schema.json): `schema`,
 `verdict` (`accept` or `reject`), `subject` (`null` for an empty set), `today`, `policy` (`name`, `version`, `hash`,
 `looser_than_default`), `health`, `health_uncapped`, `coverage`, `partial`, `certainty`, `cap` (`null`, or the rule, the number of
-critical fails and `health_max`), `suppressed_count`, `suppressed_weight_share`, `rules` (every rule in the order of
+critical fails and `health_max`), `suppressed_count`, `suppressed_weight_share`, `required_listed` (whether the
+policy names a check or checker that must run; absent in a report of 0.4.0 or older), `rules` (every rule in the order of
 the table above, each with `ok` and a `detail` text for people) and `failed`.
 
 `failed` lists the rules that did not hold, each with the records behind it, in input order:
