@@ -19,7 +19,7 @@ def _run(argv: list[str], cwd: Path, env: dict[str, str] | None = None) -> subpr
 
 def _executable(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text)
+    _ = path.write_text(text)
     path.chmod(0o755)
 
 
@@ -28,7 +28,7 @@ def repo(tmp_path: Path) -> Path:
     """Return a one-commit repository without a local pass record."""
     root = tmp_path / "repo"
     (root / "scripts" / "release").mkdir(parents=True)
-    shutil.copy2(SCRIPT, root / "scripts" / "release" / "gate_passed.sh")
+    _ = shutil.copy2(SCRIPT, root / "scripts" / "release" / "gate_passed.sh")
     _executable(root / "scripts" / "quality" / "gate.sh", "#!/usr/bin/env bash\nexit 1\n")
     git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
     for argv in (["init", "-q"], ["add", "-A"], ["commit", "-q", "--no-verify", "-m", "start"]):
@@ -84,7 +84,7 @@ def test_no_run_or_no_answer_is_no_pass(repo: Path, gh: str) -> None:
 
 
 def test_uncommitted_changes_are_no_pass(repo: Path) -> None:
-    (repo / "new.txt").write_text("x")
+    _ = (repo / "new.txt").write_text("x")
     done = _check(repo, f'echo "{_head(repo)} completed success {URL}"')
     assert done.returncode == 1
     assert "uncommitted" in done.stderr
