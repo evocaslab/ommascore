@@ -165,9 +165,9 @@ apply yet. Start from the stubs `docs/runbook.md` and `docs/incidents/`.
   package's pyproject); SemVer for packages; release notes from `docs/changelog/`; publishing and promoting to
   production are the maintainer's steps; a service keeps the previous release and pre-migration backup for rollback.
 - Versioning: SemVer, one version for every crate in `[workspace.package]` of `Cargo.toml` (and in the
-  `ommascore_core` workspace dependency), tagged `vX.Y.Z`. Consumers pin the tag or the crates.io version. The crates
-  are ready for crates.io; uploading is the maintainer's step (the first by token, later ones by the `publish` job
-  of `release.yml`).
+  `ommascore_core` workspace dependency), tagged `vX.Y.Z`. Consumers pin the tag or the crates.io version. The `publish`
+  job of `release.yml` uploads the crates to crates.io; the first upload of a new crate needs a temporary secret
+  ([docs/RELEASING.md](docs/RELEASING.md)).
 - Release archives are built by the repo's own `release.yml`, not the shared release kit (`rust-cli-release` of
   `evocaslab/.github`): the kit builds one binary per call, and the GitHub Action here downloads one archive with all three.
 
@@ -180,7 +180,7 @@ from the text above, this section wins.
 - The uv/Python part (`scripts/`, `tests/`) is repo tooling only; the code is the cargo workspace in `crates/`:
   `core/` (package `ommascore-core`: pure domain, no IO, no async), `app/` (package `ommascore`: the binary),
   `sarif/` (package `ommascore-sarif`: the SARIF converter) and `rules/` (package `ommascore-rules`: what checkers
-  share, not published). Add an adapter crate per outside system
+  share). Add an adapter crate per outside system
   and an API crate when a second one is needed; never put IO into core.
 - Lints live in the root `Cargo.toml` `[workspace.lints]` and every member has `[lints] workspace = true`; no
   `#![deny]`/`#![allow]` at crate roots. Suppress with `#[expect(lint, reason = "...")]` only. Production code has no
@@ -188,8 +188,8 @@ from the text above, this section wins.
 - Versions and features are declared once in `[workspace.dependencies]`; members write `dep.workspace = true`.
   `Cargo.lock` is committed and every command uses `--locked`. `rust-toolchain.toml` pins the compiler;
   `rust-version` equals its minor.
-- The gate runs `cargo fmt --check`, clippy `-D warnings`, `cargo doc`, `cargo nextest` plus doc tests and
-  `cargo deny check` (needs the network for the advisory database). Hooks: `rust-fmt` and `rust-clippy` on commit,
+- The gate runs `cargo fmt --check`, clippy `-D warnings`, `cargo doc`, `cargo nextest` plus doc tests,
+  `cargo deny check` and `cargo publish --dry-run` of the workspace (both need the network). Hooks: `rust-fmt` and `rust-clippy` on commit,
   the rest on push.
 - Slow tests: `.config/nextest.toml` sets `slow-timeout` and shows slow tests in the final status (rule: "Slow tests"
   above); do not raise it to hide a slow test.

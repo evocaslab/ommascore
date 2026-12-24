@@ -16,7 +16,7 @@ every implementation must reproduce: the Rust crate and the [Python binding](#us
 Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`, a small CLI) and
 [`crates/sarif`](crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records) and
 [`crates/import`](crates/import/README.md) (`ommascore-import`, JUnit, clippy, semgrep and cargo-deny output to records).
-To write a checker: [`crates/rules`](crates/rules/README.md) (`ommascore-rules`, not published yet) has the rule
+To write a checker: [`crates/rules`](crates/rules/README.md) (`ommascore-rules`) has the rule
 catalogue, skips with reasons, records and fixes.
 The standard itself, independent of any code: **[specification](docs/spec.md)**.
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
@@ -323,7 +323,7 @@ A project that uses the record format, the severity bands or the verdict rules m
 ```bash
 just q-fast      # edit loop: fmt, clippy, ruff, ty on changed files
 just q-schema    # rewrite the files in schema/ after a record, report or catalogue change
-just q-check     # full gate: fmt, clippy -D warnings, doc, nextest + doc tests, cargo-deny, script checks, Vue
+just q-check     # full gate: fmt, clippy -D warnings, doc, nextest + doc tests, cargo-deny, packaging, script checks, Vue
 just q-clippy    # clippy only; q-test runs the tests, q-deny the supply-chain check (network)
 just docs-site   # rewrite the docs site after a change to its sources, this README or the specification
 just docs-site-diagrams  # redraw its diagram after a change in docs/architecture/score/ (needs evocaslab-atlas)
@@ -343,7 +343,7 @@ Workflows, all on GitHub-hosted runners with actions pinned by commit SHA: `ci` 
 and on pull requests; `dev-flow` checks the development-flow rules (`tierline check`) on the same events; `scan` runs a static scan on pushes to `main` and on pull requests (it skips with a
 notice while the hosted runner has no scanner); `nightly` runs `just q-check` on `main` every night at 01:17 UTC (`gh workflow run nightly.yml` starts it by
 hand); `release` turns a pushed `vX.Y.Z` tag into a GitHub release with the attested binaries the action downloads and, once the maintainer has set up trusted
-publishing, uploads the crates to crates.io.
+publishing, uploads the crates to crates.io ([releasing](docs/RELEASING.md), with the first upload of a new crate).
 
 Security reports: [SECURITY.md](SECURITY.md).
 
@@ -370,6 +370,7 @@ Generated from `needs.yaml` (`needs render`).
 | `cargo-nextest` (tool) | develop, test, ci | required | runs the Rust tests (just q-test) |
 | `cargo-deny` (tool) | develop, ci, release | required | advisories, licenses, bans and sources of the Rust dependencies (just q-deny) |
 | `pypi.org,files.pythonhosted.org,github.com,index.crates.io,static.crates.io` (network) | develop, test, ci, release | required | uv sync, cargo fetch, the hook repos and the cargo-deny advisory database are fetched on first use |
+| `crates.io` (network) | release | required | the release asks which crates are there, then uploads (docs/RELEASING.md) |
 <!-- needs:end -->
 
 New code goes into the crates above; add an adapter crate per outside system. Lints are in the root `Cargo.toml`.

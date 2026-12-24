@@ -39,7 +39,7 @@ flowchart LR
 | `crates/app` (`ommascore`) | the CLI: reads JSON lines, prints a verdict or diff (line or `--json`), exit 0, 1 or 2 |
 | `crates/sarif` (`ommascore-sarif`) | the converter: a SARIF 2.1.0 log in, `check-result/1` JSON lines out; does not judge |
 | `crates/import` (`ommascore-import`) | the converter for JUnit XML, clippy, semgrep and cargo-deny output: text in, `check-result/1` JSON lines out; does not judge |
-| `crates/rules` (`ommascore-rules`) | a library for checkers, not published: rule catalogue, policy, skips, records, fixes; only `Change::write` does IO |
+| `crates/rules` (`ommascore-rules`) | a library for checkers: rule catalogue, policy, skips, records, fixes; only `Change::write` does IO |
 | `crates/core/policies/*.toml` | the built-in policies, compiled into the core crate |
 | `bindings/python/ommascore.py` | the standard in pure Python (standard library only), one file to vendor; embeds the built-in policies byte for byte |
 | `bindings/vue/` | the Vue 3 package: `OmmaVerdict` shows one `verdict-report/1`; types only mirror the schema, no verdict logic |

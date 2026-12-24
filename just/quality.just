@@ -5,7 +5,7 @@
 q-fast:
     scripts/quality/gate.sh fast
 
-# Full gate before claiming done: fixers, then fmt, clippy, doc, nextest, cargo-deny and the script checks; records a pass for a clean tree
+# Full gate before claiming done: fixers, then fmt, clippy, doc, nextest, cargo-deny, packaging and the script checks; records a pass for a clean tree
 [group('quality')]
 q-check:
     scripts/quality/gate.sh full
