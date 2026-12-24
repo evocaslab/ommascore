@@ -186,9 +186,8 @@ impl Policy {
 
     /// The policy of a file that extends a built-in one.
     fn extending(text: &str, mut own: toml::Table) -> Result<Self, PolicyError> {
-        let id = match own.remove("extends") {
-            Some(toml::Value::String(id)) => id,
-            _ => return Err(PolicyError::Parse("extends is not a text".to_owned())),
+        let Some(toml::Value::String(id)) = own.remove("extends") else {
+            return Err(PolicyError::Parse("extends is not a text".to_owned()));
         };
         let base_text = builtin_text(&id)?;
         if !(own.contains_key("name") && own.contains_key("version")) {

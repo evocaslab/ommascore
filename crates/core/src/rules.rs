@@ -1,6 +1,6 @@
 //! The documentation of each accept rule, from `rules.md`: the one source of the page and of `explain-rule`.
 
-/// The page: one `## `rule`` section for each accept rule.
+/// The page: one section, headed by the rule id, for each accept rule.
 pub const RULES_DOC: &str = include_str!("../rules.md");
 
 /// Each rule's id and section, in page order.
