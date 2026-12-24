@@ -13,6 +13,7 @@
 | [decisions/](decisions/README.md) | decisions and their reasons |
 | [research/](research/261224-docker-checks-records.md) | measurements behind the method |
 | [shared rules fit](research/261224-shared-rules-fit.md) | which code of two checkers `ommascore-rules` replaces |
+| [study plan: verdict and trouble](research/261225-verdict-and-trouble-plan.md) | a registered study; its script is `scripts/research/verdict_trouble.py --help` |
 | Maintainer questions | GitHub issues with the label `maintainer-question` (`just docs-questions`) |
 | Manual actions | GitHub issues with the label `manual-action` (`just docs-actions`) |
 
