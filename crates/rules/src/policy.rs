@@ -98,6 +98,9 @@ pub struct Judged<T> {
     pub kept: Vec<T>,
     /// The accepted ones.
     pub skipped: Vec<(T, Skip)>,
+    /// The findings of a rule that the config turns off or limits to other paths, each with the reason:
+    /// `off: ...` or `not applied to this path: ...`.
+    pub dropped: Vec<(T, String)>,
     /// Comments without a reason or without a match.
     pub problems: Vec<Problem>,
 }
@@ -275,6 +278,7 @@ impl Policy {
         Judged {
             kept,
             skipped,
+            dropped: Vec::new(),
             problems: comment_problems(comments, &used, ran),
         }
     }
