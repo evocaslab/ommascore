@@ -70,7 +70,7 @@ echo '{"subject":"r","check":"tests","outcome":"fail","weight":80,"confidence":1
 ```
 
 ```text
-verdict: reject (policy strict@2; failed: no_fail_at - 1 active fail at weight >= 40 and confidence >= 0 [check tests]; min_health - health 0 >= 90; health 0; coverage 100 %)
+verdict: reject (policy strict@2; failed: no_fail_at - 1 active fail at weight >= 40 and confidence >= 0 [check tests]; min_health - health 0 >= 90; min_checker_health - 1 checker(s) below health 90: (no checker) 0; health 0; coverage 100 %)
 ```
 
 `explain` in place of `verdict` also says what would change the answer. Other commands:
