@@ -129,6 +129,21 @@ def test_golden_diff(path: Path) -> None:
     assert json.dumps(built) == json.dumps(case["report"])
 
 
+@pytest.mark.parametrize(
+    "areas",
+    [
+        '[areas.checks]\n" " = "x"',
+        '[areas.checks]\n"a" = " "',
+        '[areas.checkers]\n"t 1.0" = "x"\n"t 2.0" = "y"',
+        "[areas.other]",
+    ],
+)
+def test_an_unusable_areas_table_is_refused(areas: str) -> None:
+    text = 'name = "p"\nversion = 1\nextends = "strict@2"\n'
+    with pytest.raises(OmmaScoreError):
+        _ = Policy.parse(f"{text}{areas}\n")
+
+
 def test_a_diff_against_an_empty_new_run_is_refused() -> None:
     with pytest.raises(OmmaScoreError, match="nothing was checked"):
         _ = compare([], [], Policy.builtin("strict@1"), TODAY)

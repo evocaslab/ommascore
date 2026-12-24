@@ -8,6 +8,7 @@ use std::fmt::Write as _;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::health::AreaHealth;
 use crate::record::CheckResult;
 use crate::report::{Decision, FailedRule, Report};
 
@@ -128,6 +129,29 @@ fn record_line(r: &CheckResult) -> String {
     )
 }
 
+/// `health 80; coverage 100 %; 2 record(s)`, unknown said as such.
+fn area_numbers(a: &AreaHealth) -> String {
+    let coverage = a
+        .coverage
+        .map_or_else(|| "unknown".to_owned(), |c| format!("{c} %"));
+    let partial = if a.partial { " partial" } else { "" };
+    format!(
+        "health {}; coverage {coverage}{partial}; {} record(s)",
+        number(a.health),
+        a.records
+    )
+}
+
+/// `area security: health 80; ...`, or `no area given: ...` for the records without one.
+#[must_use]
+pub fn area_line(a: &AreaHealth) -> String {
+    let name = a
+        .area
+        .as_ref()
+        .map_or_else(|| "no area given".to_owned(), |n| format!("area {n}"));
+    format!("{name}: {}", area_numbers(a))
+}
+
 /// The first lines every text form starts with: the verdict, the policy, health and coverage.
 fn headline(r: &Report) -> String {
     let subject = r.subject.as_deref().unwrap_or("(no records)");
@@ -151,6 +175,9 @@ fn headline(r: &Report) -> String {
     }
     if r.partial {
         text.push_str("; partial (under 50 % checked)");
+    }
+    if let Some(weakest) = &r.weakest_area {
+        put!(text, "; weakest area {weakest}");
     }
     if let Some(base) = &r.policy.base {
         put!(text, "; extends {base}");
@@ -190,6 +217,9 @@ fn headline(r: &Report) -> String {
 pub fn explain(r: &Report) -> String {
     let mut text = headline(r);
     text.push('\n');
+    for a in &r.areas {
+        putln!(text, "  {}", area_line(a));
+    }
     if r.failed.is_empty() {
         text.push_str("Every rule of the policy holds:\n");
         for rule in &r.rules {
@@ -225,6 +255,14 @@ pub fn markdown(r: &Report) -> String {
         verdict_word(r),
         headline(r)
     );
+    if !r.areas.is_empty() {
+        text.push_str("| Area | Result |\n| --- | --- |\n");
+        for a in &r.areas {
+            let name = a.area.as_deref().unwrap_or("no area given");
+            putln!(text, "| {} | {} |", cell(name), area_numbers(a));
+        }
+        text.push('\n');
+    }
     text.push_str("| Rule | Holds | Detail |\n| --- | --- | --- |\n");
     for rule in &r.rules {
         putln!(

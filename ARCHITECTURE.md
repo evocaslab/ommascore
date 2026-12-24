@@ -50,7 +50,7 @@ flowchart LR
 ## Codemap
 
 - `crates/core/src/record.rs`: `CheckResult` and its parts, validation, derived polarity and severity label.
-- `crates/core/src/health.rs`: `aggregate()`, health, coverage, critical-cap, the one-subject check.
+- `crates/core/src/health.rs`: `aggregate()`, health, coverage, critical-cap, the one-subject check; per part and per area.
 - `crates/core/src/date.rs`: strict `YYYY-MM-DD` and the day count behind the suppression cap.
 - `crates/core/src/verdict.rs`: `Policy` (parse, built-ins, hash), `verdict()`, the one-line report.
 - `crates/core/src/report.rs`: `report()`, the verdict as data (`verdict-report/1`) with the records behind it.
