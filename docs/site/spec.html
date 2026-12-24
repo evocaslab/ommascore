@@ -378,7 +378,7 @@ a <code>warn_credit</code> outside 0 to 1 or a threshold above 100 makes the fil
 </tr>
 <tr>
 <td><code>suppressions</code></td>
-<td><code>unexpired</code> and a <code>fail</code> or <code>warn</code> record has a suppression that is not active; <code>ignore</code> never fails</td>
+<td><code>unexpired</code> and a <code>fail</code> or <code>warn</code> record has a suppression that is not active; <code>ignore</code> never fails. The <code>detail</code> is <code>V valid, B expired or without a reason</code>, followed when some of the <code>B</code> have a reason but no <code>added</code> by <code>; N of them without an added date, so it cannot hold</code></td>
 </tr>
 <tr>
 <td><code>unknown_health</code></td>
@@ -837,6 +837,10 @@ file names its records, policy, day and numbers:</p>
 <td>a file that extends <code>strict@2</code>: base, changes and which of them are looser</td>
 </tr>
 <tr>
+<td><code>report/08-undated-suppression.json</code></td>
+<td>a skip without an <code>added</code> date does not hold, and the detail says so</td>
+</tr>
+<tr>
 <td><code>diff/01-old-debt-does-not-block.json</code></td>
 <td>a known fail does not reject a diff</td>
 </tr>
@@ -855,6 +859,10 @@ file names its records, policy, day and numbers:</p>
 <tr>
 <td><code>diff/05-parts-and-finding-only.json</code></td>
 <td>a part that is gone is missing; a fixed finding of a findings-only tool is not</td>
+</tr>
+<tr>
+<td><code>diff/06-second-finding-of-one-rule.json</code></td>
+<td>a second finding with the same check and part is new: each old finding is taken once</td>
 </tr>
 </tbody>
 </table></div>

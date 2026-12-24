@@ -1117,6 +1117,16 @@ def _checkers_below(
     return below
 
 
+def _suppressions_detail(valid: int, behind: Sequence[Record]) -> str:
+    """Say how many suppressions did not hold; with a reason but no start, "expired" alone would not say why."""
+    detail = f"{valid} valid, {len(behind)} expired or without a reason"
+    held = [record.suppression for record in behind if record.suppression is not None]
+    undated = sum(one.added is None and bool((one.why or "").strip(_BLANK)) for one in held)
+    if undated:
+        detail += f"; {undated} of them without an added date, so it cannot hold"
+    return detail
+
+
 def _records_behind(rule: str, records: Sequence[Record], policy: Policy, today: str) -> list[Record]:
     """Give the records that count against `rule`, in input order."""
     accept = policy.accept
@@ -1191,9 +1201,10 @@ def _rules(records: Sequence[Record], policy: Policy, health: Health, today: str
     ran = (accept.required_members == RequiredMembers.ANY or errors == 0) and not missing
     add("required_members", ok=ran, detail=detail)
     valid = sum(policy.score.suppresses(record, today) for record in records)
-    bad = len(_records_behind("suppressions", records, policy, today))
+    behind = _records_behind("suppressions", records, policy, today)
+    bad = len(behind)
     held = accept.suppressions == SuppressionRule.IGNORE or bad == 0
-    add("suppressions", ok=held, detail=f"{valid} valid, {bad} expired or without a reason")
+    add("suppressions", ok=held, detail=_suppressions_detail(valid, behind))
     known = health.value is not None
     detail = "health known" if known else "no counted result"
     add("unknown_health", ok=known or accept.unknown_health == UnknownHealth.ACCEPT, detail=detail)

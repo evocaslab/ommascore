@@ -35,3 +35,17 @@ number; a field that changes a number is a new policy or report version too.
 
 - Producers keep writing version 1 until they need a new field, and readers are released before producers.
 - `fix` and `location` wait for that step.
+
+## Waiting for version 2
+
+Asked for by the first tool with a full rule catalogue. A version 1 reader refuses the whole input on any of them (an
+unknown key, or a `suppression.where` of another kind; exit 2), so none fits version 1:
+
+| Need | Version 2 field | Until then |
+| --- | --- | --- |
+| two findings of one rule in one file, one fixed and one new: `diff` sees no change (a finding **added** is seen) | an optional `finding` id, stable when lines move, part of a finding's identity | make the part finer, when the tool has a stable one |
+| the line of a finding, how to fix it, the rule's page | optional `location`, `fix`, `url` | put them in `evidence` |
+| a skip given for one run (a command flag) | a `flag:<name>` kind of `suppression.where` | name the file that holds the flag (`file:<path>`) |
+
+Comparing `evidence` to tell findings apart was not chosen: line numbers move, so an edit above a finding would report
+it as new.

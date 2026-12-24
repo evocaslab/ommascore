@@ -16,6 +16,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- The `suppressions` rule says when a skip cannot hold because it has no `added` date.
 - `ommascore explain-rule [ID]` prints one accept rule: what it checks, why, a passing and a failing example and how to
   change it, from [crates/core/rules.md](crates/core/rules.md). The crate gains `rules`.
 - A policy file may `extends = "strict@2"` (or another built-in) and hold only what it changes; the report's `policy`

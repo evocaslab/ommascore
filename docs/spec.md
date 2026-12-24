@@ -210,7 +210,7 @@ a `warn_credit` outside 0 to 1 or a threshold above 100 makes the file invalid.
 | `min_health` | health is known and below the number (unknown health is left to `unknown_health`) |
 | `min_coverage` | coverage is below the number; unknown coverage counts as 0 |
 | `required_members` | `all-ran` and some record has outcome `error`, suppressed or not (`any` ignores errors); or, under either, a required checker or check is missing |
-| `suppressions` | `unexpired` and a `fail` or `warn` record has a suppression that is not active; `ignore` never fails |
+| `suppressions` | `unexpired` and a `fail` or `warn` record has a suppression that is not active; `ignore` never fails. The `detail` is `V valid, B expired or without a reason`, followed when some of the `B` have a reason but no `added` by `; N of them without an added date, so it cannot hold` |
 | `unknown_health` | `reject` and health is unknown; `accept` never fails |
 
 One more rule is optional: `max_suppressed_share = N` in `[accept]` (0 to 100; a larger number makes the file invalid).
@@ -516,8 +516,10 @@ file names its records, policy, day and numbers:
 | `report/05-replaced-weights.json` | a lowered weight is listed in the report and marks the policy looser |
 | `report/06-strict-2.json` | the default policy's rules, in order |
 | `report/07-extends.json` | a file that extends `strict@2`: base, changes and which of them are looser |
+| `report/08-undated-suppression.json` | a skip without an `added` date does not hold, and the detail says so |
 | `diff/01-old-debt-does-not-block.json` | a known fail does not reject a diff |
 | `diff/02-new-and-fixed.json` | a warn that became a fail rejects; a fixed finding and a new warning |
 | `diff/03-checker-did-not-run.json` | a finding whose check errored is unverified, not fixed |
 | `diff/04-check-that-vanished.json` | a check that passed and has no record now rejects |
 | `diff/05-parts-and-finding-only.json` | a part that is gone is missing; a fixed finding of a findings-only tool is not |
+| `diff/06-second-finding-of-one-rule.json` | a second finding with the same check and part is new: each old finding is taken once |

@@ -861,11 +861,22 @@ pub fn verdict(
         .iter()
         .filter(|r| policy.score.suppresses(r, today))
         .count();
-    let bad = records_behind("suppressions", results, policy, today).len();
+    let behind = records_behind("suppressions", results, policy, today);
+    let bad = behind.len();
+    // With a reason but no start, a suppression never holds; "expired" alone would not say why.
+    let undated = behind
+        .iter()
+        .filter_map(|r| r.suppression.as_ref())
+        .filter(|s| s.added.is_none() && s.why.as_deref().is_some_and(|w| !w.trim().is_empty()))
+        .count();
+    let mut detail = format!("{valid} valid, {bad} expired or without a reason");
+    if undated > 0 {
+        detail = format!("{detail}; {undated} of them without an added date, so it cannot hold");
+    }
     rules.push(RuleResult {
         rule: "suppressions",
         ok: a.suppressions == SuppressionRule::Ignore || bad == 0,
-        detail: format!("{valid} valid, {bad} expired or without a reason"),
+        detail,
     });
 
     rules.push(RuleResult {

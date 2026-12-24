@@ -383,11 +383,14 @@ export function report(records, chosen, today) {
     `${errors} checker(s) did not run` + (missing.length > 0 ? `; missing required: ${missing.join(", ")}` : ""),
   );
   const valid = records.filter((r) => isSuppressed(r, today, policy.score)).length;
-  const expired = behind("suppressions").length;
+  const lapsed = behind("suppressions");
+  const expired = lapsed.length;
+  const undated = lapsed.filter((r) => !r.suppression.added && (r.suppression.why ?? "").trim() !== "").length;
   rule(
     "suppressions",
     a.suppressions === "ignore" || expired === 0,
-    `${valid} valid, ${expired} expired or without a reason`,
+    `${valid} valid, ${expired} expired or without a reason` +
+      (undated > 0 ? `; ${undated} of them without an added date, so it cannot hold` : ""),
   );
   const known = health.health !== null;
   rule("unknown_health", known || a.unknown_health === "accept", known ? "health known" : "no counted result");
