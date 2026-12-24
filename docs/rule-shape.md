@@ -4,7 +4,8 @@ How a tool that checks something (a Dockerfile, a repo, a page) names, documents
 every such tool behaves the same. The records themselves are [`check-result/1`](spec.md#the-record-check-result1);
 this page does not change them. The first tool built to it is
 [docker-checks](https://github.com/evocaslab/docker-checks), whose `crates/core/src/policy/` knows nothing about
-Dockerfiles. A tool in another language follows this page, not that code.
+Dockerfiles. A tool in another language follows this page, not that code. Which public checkers emit the records
+today is in [checkers.md](checkers.md).
 
 "Must" is what a tool has to do to say it follows this shape.
 
