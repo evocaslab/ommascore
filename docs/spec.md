@@ -225,10 +225,42 @@ cap is reported as uncapped health.
 
 The three passes give 18000, the fail adds 4000 to the total: 18000 / 22000 = 81.8, so health is 82.
 
+## Health per area
+
+One number can hide a weak area behind a strong one. A policy may say which **area** (a free name such as `security`,
+`tests` or `style`) each record belongs to, in an optional `[areas]` table:
+
+```text
+[areas.checks]             # optional; check id, matched as written
+"leaked-key" = "security"
+[areas.checkers]           # optional; checker name, compared without a trailing version
+"linter" = "style"
+```
+
+A record whose `check` is named is in that area; else one whose `checker` is named is in that one; else it is given no
+area. Nothing is inferred from a name, a `part` or an outcome: `part` says where in the subject a record is, not what
+it is about. A blank key or area, or two checker keys that name one checker, make the file invalid. The built-in
+policies have no `[areas]`. The table changes no number of the whole set, no rule and no verdict, so it never makes a
+policy looser than default, and it is not listed in the `changes` of a file that extends another
+([decision 0008](decisions/0008-areas-in-policy.md)).
+
+With a non-empty table the report has `areas`, one entry per area in the order of first appearance:
+
+- `area`: the name, or `null` for the records given no area;
+- `health`, `coverage` and `partial`: computed from the area's records as the whole set's are, with the same `[score]`
+  table (weights, suppressions and critical cap included);
+- `records`: how many records are in the area, counted or not. Every record is in exactly one entry.
+
+`weakest_area` names the area held worst. Ranked are the named areas with a known health or coverage: unknown health
+first, as unknown is never green, then the lowest health, then the lowest coverage, then the first to appear. An area
+with nothing to weigh (only `info`, `n-a` or suppressed records) and the records given no area are not ranked. With
+nothing to rank `weakest_area` is left out, and without `[areas]` both keys are. A command that prints text names the
+weakest area.
+
 ## Policies
 
-A policy is a TOML file with a name, a version, a `[score]` table (how health is computed) and an `[accept]` table
-(rules that must all hold). A policy is named `name@version`; a published version never changes. A verdict records the
+A policy is a TOML file with a name, a version, a `[score]` table (how health is computed), an `[accept]` table
+(rules that must all hold) and, optionally, [`[areas]`](#health-per-area). A policy is named `name@version`; a published version never changes. A verdict records the
 name, the version and the SHA-256 of the file text, so an old result can be judged again and compared. An unknown key,
 a `warn_credit` outside 0 to 1 or a threshold above 100 makes the file invalid.
 
@@ -443,6 +475,9 @@ A list may be empty when a rule fails for want of records. An undecidable set ha
 
 A command that implements the verdict exits 0 for accept, 1 for reject and 2 for undecidable.
 
+With a policy that has `[areas]` it also holds `areas` and, when an area can be ranked, `weakest_area`
+([Health per area](#health-per-area)).
+
 A report may also hold `parts`, only when asked for: health, coverage and `partial` of the records of each part (`kind`
 and `id`, in the order they first appear; `null` for both for the records without a part). `parent` rolls nothing up
 ([decision 0005](decisions/0005-no-part-parent-rollup.md)), and the parts do not change the verdict.
@@ -585,6 +620,8 @@ file names its records, policy, day and numbers:
 | `report/07-extends.json` | a file that extends `strict@2`: base, changes and which of them are looser |
 | `report/08-undated-suppression.json` | a skip without an `added` date does not hold, and the detail says so |
 | `report/09-record-version-2.json` | a failed rule's records keep the version 2 fields |
+| `report/10-areas.json` | health per area, the records given no area among them, and the weakest area |
+| `report/11-areas-not-run.json` | an area whose checks did not run is unknown and ranks as the weakest |
 | `diff/01-old-debt-does-not-block.json` | a known fail does not reject a diff |
 | `diff/02-new-and-fixed.json` | a warn that became a fail rejects; a fixed finding and a new warning |
 | `diff/03-checker-did-not-run.json` | a finding whose check errored is unverified, not fixed |

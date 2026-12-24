@@ -666,6 +666,29 @@ class ScoreParams:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Areas:
+    """`[areas]` of a policy: the area of each check or checker; a check entry wins. It changes no verdict."""
+
+    checks: tuple[tuple[str, str], ...] = ()
+    checkers: tuple[tuple[str, str], ...] = ()
+
+    def __bool__(self) -> bool:
+        return bool(self.checks or self.checkers)
+
+    def of(self, record: Record) -> str | None:
+        """Give the area of `record`; none when neither its check nor its checker is named. Nothing is guessed."""
+        for check, area in self.checks:
+            if check == record.check:
+                return area
+        if record.checker is not None:
+            own = _without_version(record.checker)
+            for checker, area in self.checkers:
+                if _without_version(checker) == own:
+                    return area
+        return None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class FailBound:
     """No active fail from this weight and confidence up."""
 
@@ -729,6 +752,26 @@ def _weights(value: object) -> tuple[tuple[tuple[str, int], ...], tuple[tuple[st
         msg = "[score.weights]: two keys name one checker"
         raise OmmaScoreError(msg)
     return checks, checkers
+
+
+def _area_table(value: object) -> tuple[tuple[str, str], ...]:
+    if not _is_table(value):
+        msg = "[areas] is not a table"
+        raise OmmaScoreError(msg)
+    entries = tuple((key, _text(area, "areas")) for key, area in sorted(value.items()))
+    if any(not key.strip(_BLANK) or not area.strip(_BLANK) for key, area in entries):
+        msg = "[areas]: a key or an area is blank"
+        raise OmmaScoreError(msg)
+    return entries
+
+
+def _areas(value: object) -> Areas:
+    table = _table(value, "areas", ("checks", "checkers"))
+    checks, checkers = (_area_table(table.get(key, {})) for key in ("checks", "checkers"))
+    if len({_without_version(name) for name, _ in checkers}) < len(checkers):
+        msg = "[areas]: two keys name one checker"
+        raise OmmaScoreError(msg)
+    return Areas(checks=checks, checkers=checkers)
 
 
 def _score(value: object) -> ScoreParams:
@@ -854,6 +897,7 @@ class Policy:
     accept: AcceptRules
     base: str | None = None
     changes: tuple[PolicyChange, ...] = ()
+    areas: Areas = Areas()
 
     @classmethod
     def parse(cls, text: str) -> Policy:
@@ -874,13 +918,14 @@ class Policy:
 
     @classmethod
     def _checked(cls, value: object, digest: str) -> Policy:
-        table = _table(value, "policy", ("name", "version", "score", "accept"))
+        table = _table(value, "policy", ("name", "version", "score", "accept", "areas"))
         return cls(
             name=_text(_required(table, "name"), "name"),
             version=_integer(_required(table, "version"), "version", _U32_MAX),
             hash=digest,
             score=_score(_required(table, "score")),
             accept=_accept(_required(table, "accept")),
+            areas=_areas(table.get("areas", {})),
         )
 
     @classmethod
@@ -1080,6 +1125,61 @@ def aggregate(records: Sequence[Record], params: ScoreParams, today: str) -> Hea
         suppressed_count=suppressed_count,
         suppressed_weight_share=_ratio(suppressed_weight, checked + unchecked + suppressed_weight) or 0,
     )
+
+
+# Health per area
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AreaHealth:
+    """The health of one area of a subject; `area` is none for the records given no area."""
+
+    area: str | None
+    health: int | None
+    coverage: int | None
+    partial: bool
+    records: int
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "area": self.area,
+            "health": self.health,
+            "coverage": self.coverage,
+            "partial": self.partial,
+            "records": self.records,
+        }
+
+
+def by_area(records: Sequence[Record], areas: Areas, params: ScoreParams, today: str) -> list[AreaHealth]:
+    """`aggregate` for each area, areas in the order they first appear; none when `areas` names nothing."""
+    _check_input(records, today)
+    if not areas:
+        return []
+    groups: dict[str | None, list[Record]] = {}
+    for record in records:
+        groups.setdefault(areas.of(record), []).append(record)
+    out: list[AreaHealth] = []
+    for area, own in groups.items():
+        health = aggregate(own, params, today)
+        out.append(
+            AreaHealth(
+                area=area, health=health.value, coverage=health.coverage, partial=health.partial, records=len(own)
+            )
+        )
+    return out
+
+
+def weakest_area(areas: Sequence[AreaHealth]) -> AreaHealth | None:
+    """Give the named area held worst: unknown health first, then lowest health, lowest coverage, first to appear.
+
+    An area with nothing to weigh and the records given no area are not ranked.
+    """
+    ranked = [a for a in areas if a.area is not None and (a.health is not None or a.coverage is not None)]
+
+    def rank(a: AreaHealth) -> tuple[int, int]:
+        return -1 if a.health is None else a.health, -1 if a.coverage is None else a.coverage
+
+    return min(ranked, key=rank, default=None)
 
 
 # Verdict and report
@@ -1384,6 +1484,8 @@ def report(records: Sequence[Record], policy: Policy, today: str) -> dict[str, o
     """Give the verdict as `verdict-report/1`: the data `ommascore verdict --json` prints, keys in its order."""
     judged = verdict(records, policy, today)
     health, cap = judged.health, judged.health.cap
+    areas = by_area(records, policy.areas, policy.score, today)
+    weakest = weakest_area(areas)
     return {
         "schema": REPORT_SCHEMA_ID,
         "verdict": "accept" if judged.accept else "reject",
@@ -1408,6 +1510,8 @@ def report(records: Sequence[Record], policy: Policy, today: str) -> dict[str, o
             }
             for rule in judged.failed
         ],
+        **({"areas": [a.to_dict() for a in areas]} if areas else {}),
+        **({} if weakest is None else {"weakest_area": weakest.area}),
     }
 
 

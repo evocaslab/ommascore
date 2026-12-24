@@ -66,10 +66,14 @@ def _python(text: str, today: str, policy: str | Path, *, as_json: bool) -> tupl
 
 
 def _compare(binary: str, text: str, today: str = TODAY, policy: str | Path = "strict@1") -> int:
-    """Run both on one input, as JSON and as the plain line; give the exit code."""
+    """Run both on one input, as JSON and as the plain line; give the exit code.
+
+    With `[areas]` the command adds lines under the verdict line, which the binding leaves to the caller: JSON only.
+    """
     args = ["--today", today, *(["--policy", policy] if isinstance(policy, str) else ["--policy-file", str(policy)])]
     codes: list[int] = []
-    for as_json in (True, False):
+    areas = isinstance(policy, Path) and "[areas." in policy.read_text(encoding="utf-8")
+    for as_json in (True,) if areas else (True, False):
         ours = _python(text, today, policy, as_json=as_json)
         theirs = _rust(binary, [*args, *(["--json"] if as_json else [])], text)
         assert ours == theirs, f"{today} {policy}\n{text!r}"
@@ -186,6 +190,10 @@ def _policy_text(rng: random.Random) -> str:
         if rng.random() < 0.2:
             # One key each: two names of one checker are refused, and that has its own test.
             lines.extend((f"[score.weights.{table}]", f"{json.dumps(rng.choice(names))} = {_level(rng)}"))
+    for table, names in (("checks", TEXTS), ("checkers", ("tool", "tool 1.2.0", "readme 3"))):
+        if rng.random() < 0.3:
+            area = rng.choice(("security", "style", "тести"))
+            lines.extend((f"[areas.{table}]", f"{json.dumps(rng.choice(names))} = {json.dumps(area)}"))
     lines.append("[accept]")
     if rng.random() < 0.8:
         lines.append(f"no_fail_at = {{ min_severity = {_level(rng)}, min_confidence = {_level(rng)} }}")
