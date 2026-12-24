@@ -194,7 +194,8 @@ from the text above, this section wins.
 - Slow tests: `.config/nextest.toml` sets `slow-timeout` and shows slow tests in the final status (rule: "Slow tests"
   above); do not raise it to hide a slow test.
 - Releases: `just release <version> [push]` tags after `just release-check`, which compares the tag
-  with `[workspace.package] version` in `Cargo.toml`, a recorded gate pass and a `CHANGELOG.md` section.
+  with `[workspace.package] version` in `Cargo.toml`, a gate pass and a `CHANGELOG.md` section. The pass is the local record or the green
+  `ci.yml` run of that commit on `main` (`scripts/release/gate_passed.sh`).
 - Run the gate as a background job with `just q-gate-bg` and read it with `just q-gate-result`, never a hand-rolled
   `just q-check > log; tail` chain (shared practice `prepared-commands.md`).
 
