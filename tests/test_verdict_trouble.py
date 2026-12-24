@@ -332,24 +332,25 @@ def test_select_fetch_audit_analyse(tmp_path: Path) -> None:
     assert entries[0].rules == ("R1",)
     assert entries[0].revert_days == 2.0
 
+    binding = checks.binding_of(ommascore)
     with pytest.raises(jsonio.DataError, match="finish audit first"):
-        _ = analysis.analyse(ommascore, out, resamples=5)
-    analysis.audit(ommascore, out, cache, log.append)
+        _ = analysis.analyse(binding, out, resamples=5)
+    analysis.audit(binding, out, cache, log.append)
     with pytest.raises(jsonio.DataError, match="mark each"):
-        analysis.audit(ommascore, out, cache, log.append)
+        analysis.audit(binding, out, cache, log.append)
     sheet = cache / analysis.WORKSHEET
     header, row, _ = sheet.read_text(encoding="utf-8").split("\n")
     _ = sheet.write_text(f"{header}\nproblem{row}\n", encoding="utf-8")
-    analysis.audit(ommascore, out, cache, log.append)
+    analysis.audit(binding, out, cache, log.append)
 
-    result = analysis.analyse(ommascore, out, resamples=5)
+    result = analysis.analyse(binding, out, resamples=5)
     assert result["predicts"] == "trouble"
     assert jsonio.obj(result["question_a_verdict"])["verdict"] == "inconclusive"
     assert jsonio.obj(result["question_b_health"])["red_cases"] == 1
     table = jsonio.obj(jsonio.obj(result["exit_code_by_verdict"])["cases"])
     assert table["exit 1, reject"] == 1
     with pytest.raises(jsonio.DataError, match="runs once"):
-        _ = analysis.analyse(ommascore, out, resamples=5)
+        _ = analysis.analyse(binding, out, resamples=5)
 
 
 def test_a_changed_snapshot_is_refused(tmp_path: Path) -> None:

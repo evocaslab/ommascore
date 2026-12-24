@@ -5,11 +5,12 @@ import re
 import subprocess
 import sys
 import tempfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Final, Protocol, cast
+from types import ModuleType
+from typing import Final, cast
 
 from verdictlib.jsonio import DataError
 from verdictlib.protocol import PLAN_COMMIT
@@ -163,16 +164,28 @@ def any_red_attempt(runs: Sequence[Run], statuses: Sequence[Status], merged_at: 
     return int(red_run or red_status)
 
 
-class Binding(Protocol):
+type _Verdict = Callable[[Sequence[ommascore.Record], ommascore.Policy, str], ommascore.Verdict]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Binding:
     """What the study uses of `bindings/python/ommascore.py`."""
 
-    Record: type[ommascore.Record]
-    Outcome: type[ommascore.Outcome]
-    Policy: type[ommascore.Policy]
+    record: type[ommascore.Record]
+    outcome: type[ommascore.Outcome]
+    policy: type[ommascore.Policy]
+    verdict: _Verdict
 
-    def verdict(
-        self, records: Sequence[ommascore.Record], policy: ommascore.Policy, today: str
-    ) -> ommascore.Verdict: ...
+
+def binding_of(module: ModuleType) -> Binding:
+    """Take the four names from the binding, whether today's file or the one of an older commit."""
+    names = module.__dict__
+    return Binding(
+        record=cast("type[ommascore.Record]", names["Record"]),  # the module is ommascore.py
+        outcome=cast("type[ommascore.Outcome]", names["Outcome"]),  # the module is ommascore.py
+        policy=cast("type[ommascore.Policy]", names["Policy"]),  # the module is ommascore.py
+        verdict=cast("_Verdict", names["verdict"]),  # the module is ommascore.py
+    )
 
 
 def binding_at_plan_commit() -> Binding:
@@ -196,19 +209,18 @@ def binding_at_plan_commit() -> Binding:
         module = importlib.util.module_from_spec(spec)
         sys.modules[name] = module
         spec.loader.exec_module(module)
-    # The same file at an older commit: it has the surface of the one typed here.
-    return cast("Binding", cast("object", module))
+    return binding_of(module)
 
 
 def records(
     binding: Binding, subject: str, states: Sequence[State], *, uniform: int | None = None
 ) -> list[ommascore.Record]:
     return [
-        binding.Record(
+        binding.record(
             subject=subject,
             check=state.check.strip() or "(unnamed)",
             checker=state.checker,
-            outcome=binding.Outcome(state.outcome),
+            outcome=binding.outcome(state.outcome),
             weight=weight_for(state.workflow, state.check) if uniform is None else uniform,
             confidence=100,
         )

@@ -52,7 +52,7 @@ class Judged:
 
 
 def judge(binding: checks.Binding, entries: Sequence[Entry]) -> list[Judged]:
-    strict, strict1, standard = (binding.Policy.builtin(name) for name in ("strict@2", "strict@1", "standard@1"))
+    strict, strict1, standard = (binding.policy.builtin(name) for name in ("strict@2", "strict@1", "standard@1"))
     out: list[Judged] = []
     for entry in entries:
         states = checks.states_at_merge(entry.runs, entry.statuses, entry.merged_at)
