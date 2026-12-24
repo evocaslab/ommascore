@@ -178,8 +178,9 @@ This repo is a Rust workspace service (variant `rust-workspace` of the template;
 from the text above, this section wins.
 
 - The uv/Python part (`scripts/`, `tests/`) is repo tooling only; the code is the cargo workspace in `crates/`:
-  `core/` (package `ommascore-core`: pure domain, no IO, no async), `app/` (package `ommascore`: the binary) and
-  `sarif/` (package `ommascore-sarif`: the SARIF converter). Add an adapter crate per outside system
+  `core/` (package `ommascore-core`: pure domain, no IO, no async), `app/` (package `ommascore`: the binary),
+  `sarif/` (package `ommascore-sarif`: the SARIF converter) and `rules/` (package `ommascore-rules`: what checkers
+  share, not published). Add an adapter crate per outside system
   and an API crate when a second one is needed; never put IO into core.
 - Lints live in the root `Cargo.toml` `[workspace.lints]` and every member has `[lints] workspace = true`; no
   `#![deny]`/`#![allow]` at crate roots. Suppress with `#[expect(lint, reason = "...")]` only. Production code has no

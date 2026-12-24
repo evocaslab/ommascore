@@ -16,6 +16,8 @@ every implementation must reproduce: the Rust crate and the [Python binding](#us
 Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`, a small CLI) and
 [`crates/sarif`](crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records) and
 [`crates/import`](crates/import/README.md) (`ommascore-import`, JUnit, clippy, semgrep and cargo-deny output to records).
+To write a checker: [`crates/rules`](crates/rules/README.md) (`ommascore-rules`, not published yet) has the rule
+catalogue, skips with reasons, records and fixes.
 The standard itself, independent of any code: **[specification](docs/spec.md)**.
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
 Why it is so: [why OmmaScore](docs/why-ommascore.md), [decision records](docs/decisions/).
@@ -320,7 +322,7 @@ A project that uses the record format, the severity bands or the verdict rules m
 
 ```bash
 just q-fast      # edit loop: fmt, clippy, ruff, ty on changed files
-just q-schema    # rewrite the files in schema/ after a record or report change
+just q-schema    # rewrite the files in schema/ after a record, report or catalogue change
 just q-check     # full gate: fmt, clippy -D warnings, doc, nextest + doc tests, cargo-deny, script checks, Vue
 just q-clippy    # clippy only; q-test runs the tests, q-deny the supply-chain check (network)
 just docs-site   # rewrite the docs site after a change to its sources, this README or the specification

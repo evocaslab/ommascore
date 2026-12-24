@@ -3,9 +3,9 @@
 How a tool that checks something (a Dockerfile, a repo, a page) names, documents, skips and reports its rules, so that
 every such tool behaves the same. The records themselves are [`check-result/1`](spec.md#the-record-check-result1);
 this page does not change them. The first tool built to it is
-[docker-checks](https://github.com/evocaslab/docker-checks), whose `crates/core/src/policy/` knows nothing about
-Dockerfiles. A tool in another language follows this page, not that code. Which public checkers emit the records
-today is in [checkers.md](checkers.md).
+[docker-checks](https://github.com/evocaslab/docker-checks). A Rust tool takes the shared half from
+[`ommascore-rules`](../crates/rules/README.md); a tool in another language follows this page. Which public checkers
+emit the records today is in [checkers.md](checkers.md).
 
 "Must" is what a tool has to do to say it follows this shape.
 
@@ -19,9 +19,10 @@ One entry per rule, kept in the code. The command line, the records and the rule
 | `name` | A few words. |
 | `what` | What it finds. |
 | `why` | Why that matters. |
-| `bad` | An example that raises the rule. |
+| `bad` | An example that raises the rule: a text, or a small file tree with the arguments of the check. |
 | `good` | An example that does not. |
 | `fix` | What to do about a finding. |
+| `autofix` | `safe` (applied on request), `unsafe` (only shown) or `none`. |
 | `weight` | 0 to 100, the record's `weight`. |
 | `basis` | `sourced` (a link), `measured` (what was measured) or `judgment`. |
 | `since` | The version that added it. |
@@ -29,6 +30,10 @@ One entry per rule, kept in the code. The command line, the records and the rule
 
 - A test must run every `bad` example and find its rule, and every `good` example and find nothing from it.
 - The tool must offer `rules` (every id and whether it is on) and `explain <id>` (the entry).
+- A tool that prints its rules as JSON uses `rule-catalogue/1`
+  ([schema](../schema/rule-catalogue-1.schema.json)): these fields, and per rule `on`, the `reason` and the `paths` it
+  is limited to.
+- A second run of the fixes must change nothing.
 - A rules page, when the repo has one, is generated from the catalogue and checked to be current.
 
 ## Strict by default, narrowed with a reason

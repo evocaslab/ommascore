@@ -1,0 +1,273 @@
+{
+  "$defs": {
+    "Autofix": {
+      "description": "Whether the tool can fix a finding of a rule.",
+      "oneOf": [
+        {
+          "const": "safe",
+          "description": "The result behaves the same: applied on request.",
+          "type": "string"
+        },
+        {
+          "const": "unsafe",
+          "description": "The result may behave differently: only shown.",
+          "type": "string"
+        },
+        {
+          "const": "none",
+          "description": "No automatic fix.",
+          "type": "string"
+        }
+      ]
+    },
+    "Basis": {
+      "description": "What a rule rests on.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A published source: its link.",
+          "properties": {
+            "detail": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "sourced",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "detail"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A measurement: what was measured.",
+          "properties": {
+            "detail": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "measured",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "detail"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A choice of the authors.",
+          "properties": {
+            "kind": {
+              "const": "judgment",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Example": {
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "description": "One text, for a tool that checks single files.",
+          "properties": {
+            "text": {
+              "description": "The text.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A small file tree, for a tool that checks a folder or a repository.",
+          "properties": {
+            "args": {
+              "description": "The arguments of the check command.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "files": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "The text of each file by its path.",
+              "type": "object"
+            }
+          },
+          "required": [
+            "files",
+            "args"
+          ],
+          "type": "object"
+        }
+      ],
+      "description": "An input small enough to read."
+    },
+    "ExportedRule": {
+      "additionalProperties": false,
+      "dependentRequired": {
+        "paths": [
+          "reason"
+        ]
+      },
+      "description": "One rule: its catalogue entry, and what the config of this run makes of it.",
+      "if": {
+        "properties": {
+          "on": {
+            "const": false
+          }
+        }
+      },
+      "properties": {
+        "autofix": {
+          "$ref": "#/$defs/Autofix",
+          "description": "Whether the tool can do it."
+        },
+        "bad": {
+          "$ref": "#/$defs/Example",
+          "description": "An example that raises the rule."
+        },
+        "basis": {
+          "$ref": "#/$defs/Basis",
+          "description": "What the rule rests on."
+        },
+        "fix": {
+          "description": "What to do about a finding.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "good": {
+          "$ref": "#/$defs/Example",
+          "description": "An example that does not."
+        },
+        "id": {
+          "description": "Stable, kebab-case, never reused; the `check` of the rule's records.",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+          "type": "string"
+        },
+        "name": {
+          "description": "A few words.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "on": {
+          "description": "Whether the rule runs.",
+          "type": "boolean"
+        },
+        "options": {
+          "description": "The keys a config may set for it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "paths": {
+          "description": "The paths it is limited to; left out when it looks at all.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "reason": {
+          "description": "Why it is off or limited to some paths.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "since": {
+          "description": "The version of the tool that added it.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "weight": {
+          "description": "0 to 100, the `weight` of the rule's records.",
+          "format": "uint8",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "what": {
+          "description": "What it finds.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "why": {
+          "description": "Why that matters.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "what",
+        "why",
+        "bad",
+        "good",
+        "fix",
+        "autofix",
+        "weight",
+        "basis",
+        "since",
+        "options",
+        "on"
+      ],
+      "then": {
+        "required": [
+          "reason"
+        ]
+      },
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "The rules of one tool and whether each is on (`rule-catalogue/1`).",
+  "properties": {
+    "rules": {
+      "description": "The rules, in report order.",
+      "items": {
+        "$ref": "#/$defs/ExportedRule"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": "rule-catalogue/1",
+      "description": "Always `rule-catalogue/1`.",
+      "type": "string"
+    },
+    "tool": {
+      "description": "The name of the tool.",
+      "minLength": 1,
+      "type": "string"
+    },
+    "version": {
+      "description": "Its version.",
+      "minLength": 1,
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "tool",
+    "version",
+    "rules"
+  ],
+  "title": "Export",
+  "type": "object"
+}

@@ -22,6 +22,10 @@ serde_json = "1"
 schemars = "1"
 toml = "1"
 sha2 = "0.11"
+# Unified diffs with added and removed lines (ommascore-rules); no dependencies of its own.
+similar = "3.3"
+# The new file beside the old one in an atomic write (ommascore-rules).
+tempfile = "3.27"
 jsonschema = { version = "0.66", default-features = false }
 
 [profile.release]
