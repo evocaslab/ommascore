@@ -55,33 +55,41 @@ Why OmmaScore, its trade-offs, and comparison with other scoring systems: [docs/
 
 ## Quick start
 
+Linux or macOS, no Rust needed. The script downloads the latest release into `~/.local/bin`, checks its SHA-256 and,
+where an authenticated `gh` is present, its build provenance ([install options](#install)):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/evocaslab/ommascore/main/scripts/install.sh | bash
+```
+
 A record says how one check of one subject went. A passing one:
 
 ```bash
-echo '{"subject":"r","check":"tests","outcome":"pass","weight":80,"confidence":100}' | cargo run -q -p ommascore -- verdict
+echo '{"subject":"r","check":"tests","outcome":"pass","weight":80,"confidence":100}' | ommascore verdict
 ```
 
 ```text
-verdict: accept (policy strict@2; health 100; coverage 100 %)
+verdict: accept (policy strict@2; health 100; coverage 100 %; no required checks listed)
 ```
 
 The same check failing (exit code 1):
 
 ```bash
-echo '{"subject":"r","check":"tests","outcome":"fail","weight":80,"confidence":100}' | cargo run -q -p ommascore -- verdict
+echo '{"subject":"r","check":"tests","outcome":"fail","weight":80,"confidence":100}' | ommascore verdict
 ```
 
 ```text
-verdict: reject (policy strict@2; failed: no_fail_at - 1 active fail at weight >= 40 and confidence >= 0 [check tests]; min_health - health 0 >= 90; min_checker_health - 1 checker(s) below health 90: (no checker) 0; health 0; coverage 100 %)
+verdict: reject (policy strict@2; failed: no_fail_at - 1 active fail at weight >= 40 and confidence >= 0 [check tests]; min_health - health 0 >= 90; min_checker_health - 1 checker(s) below health 90: (no checker) 0; health 0; coverage 100 %; no required checks listed)
 ```
 
-`explain` in place of `verdict` also says what would change the answer. Other commands:
+`no required checks listed` says that the policy names nothing that must run, so a scanner that was dropped would
+go unnoticed ([name them](#name-what-must-run); releases up to 0.4.0 do not print it yet). `explain` in place of `verdict` also says what would change the answer. Other commands:
 
 ```bash
-cargo run -q -p ommascore -- explain-rule min_certainty  # one accept rule: why, examples, how to change it
-cargo run -q -p ommascore -- schema     # JSON Schema of one record
-cargo run -q -p ommascore -- schema verdict  # JSON Schema of the report `verdict --json` prints (or: schema diff)
-cargo run -q -p ommascore -- --version  # ommascore X.Y.Z (commit[-dirty])
+ommascore explain-rule min_certainty  # one accept rule: why, examples, how to change it
+ommascore schema     # JSON Schema of one record
+ommascore schema verdict  # JSON Schema of the report `verdict --json` prints (or: schema diff)
+ommascore --version  # ommascore X.Y.Z (commit[-dirty])
 ```
 
 `verdict` prints one line and exits 0 (accept), 1 (reject) or 2 (undecidable). It takes at most one input file.
@@ -90,7 +98,17 @@ pooled; `--by subject` judges each subject on its own. `--today`, `suppression.a
 `YYYY-MM-DD` dates, else the exit code is 2. A policy file with any looser `[accept]` or `[score]` setting than
 `strict@2` (the default) is marked "looser than default".
 
-A scanner that was dropped sends no record, so a policy file can name what must be there, in `[accept]`:
+## Name what must run
+
+A scanner that was dropped sends no record, so a policy file can name what must be there, in `[accept]`. This reads the
+hook and CI files of a repository (pre-commit, lefthook, husky, GitHub, GitLab and CircleCI) and prints such a file, with
+what it could not recognise as comments:
+
+```bash
+ommascore propose-required . > ommascore.toml   # then check each name and: verdict --policy-file ommascore.toml
+```
+
+The names must equal the `checker` field of your records, so check them before use. By hand:
 
 ```toml
 required_checkers = ["ruff", "gitleaks"]  # compared without a trailing version
@@ -226,6 +244,21 @@ health and the verdict only while the suppression holds:
 
 Otherwise the record counts as its outcome, and a bad one fails the `suppressions` rule of `strict@1`.
 
+## Install
+
+`scripts/install.sh` installs `ommascore`, `ommascore-sarif` and `ommascore-import` on Linux (x86_64, arm64) and macOS
+(Apple Silicon; Intel from 0.5.0). Windows: take the archive from the
+[releases page](https://github.com/evocaslab/ommascore/releases). Pin a version with
+`... | bash -s -- v0.4.0`, and set `OMMASCORE_INSTALL_DIR` for another folder. Each archive has a signed build provenance
+attestation; the script checks it with `gh` when that is signed in, and says so when it checked the SHA-256 only. By
+hand:
+
+```bash
+gh attestation verify ommascore-v0.4.0-x86_64-unknown-linux-musl.tar.gz --repo evocaslab/ommascore
+```
+
+With Rust instead: `cargo install --locked ommascore`.
+
 ## Use as a dependency
 
 By git tag:
@@ -270,7 +303,7 @@ coverage and rules of one `verdict-report/1` (WCAG 2.2 AA). It is not published 
 
 ## In CI
 
-The [action](action.yml) downloads the release binary (Linux x64 and arm64, macOS arm64, Windows x64), checks its
+The [action](action.yml) downloads the release binary (Linux x64 and arm64, macOS, Windows x64), checks its
 build provenance and judges a records file; no Rust toolchain. The job fails on reject and on undecidable:
 
 ```yaml
@@ -343,7 +376,8 @@ Workflows, all on GitHub-hosted runners with actions pinned by commit SHA: `ci` 
 and on pull requests; `dev-flow` checks the development-flow rules (`tierline check`) on the same events; `scan` runs a static scan on pushes to `main` and on pull requests (it skips with a
 notice while the hosted runner has no scanner); `nightly` runs `just q-check` on `main` every night at 01:17 UTC (`gh workflow run nightly.yml` starts it by
 hand); `release` turns a pushed `vX.Y.Z` tag into a GitHub release with the attested binaries the action downloads and, once the maintainer has set up trusted
-publishing, uploads the crates to crates.io ([releasing](docs/RELEASING.md), with the first upload of a new crate).
+publishing, uploads the crates to crates.io ([releasing](docs/RELEASING.md), with the first upload of a new crate);
+`release-build` is its build, one archive per platform, and runs alone as a dry run on a pull request that touches it.
 
 Security reports: [SECURITY.md](SECURITY.md).
 

@@ -12,6 +12,7 @@ case "${RUNNER_OS}-${RUNNER_ARCH}" in
 Linux-X64) target=x86_64-unknown-linux-musl ;;
 Linux-ARM64) target=aarch64-unknown-linux-musl ;;
 macOS-ARM64) target=aarch64-apple-darwin ;;
+macOS-X64) target=x86_64-apple-darwin ;;
 Windows-X64) target=x86_64-pc-windows-msvc ;;
 *)
     echo "ommascore: no release binary for ${RUNNER_OS} ${RUNNER_ARCH}" >&2

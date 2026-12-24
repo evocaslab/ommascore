@@ -1,8 +1,8 @@
 # Releasing
 
 A release is a `vX.Y.Z` tag on `main`, made by the maintainer with `just release <version> push` (what it checks:
-[README](../README.md)). `.github/workflows/release.yml` then makes the GitHub release, uploads the attested binaries and
-runs the job `publish`, which uploads the crates to crates.io by trusted publishing. No token is stored,
+[README](../README.md)). `.github/workflows/release.yml` then makes the GitHub release, uploads the attested binaries (built by
+`release-build.yml`; a platform that fails holds back no other) and runs the job `publish`, which uploads the crates to crates.io by trusted publishing. No token is stored,
 except for the first upload of a new crate (below).
 
 `publish` treats each crate by what crates.io has:

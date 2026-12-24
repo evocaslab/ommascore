@@ -1104,6 +1104,11 @@ class Verdict:
     health: Health
 
     @property
+    def required_listed(self) -> bool:
+        """Whether the policy lists anything that must run; without it a check that never ran leaves no trace."""
+        return bool(self.policy.accept.required_checkers or self.policy.accept.required_checks)
+
+    @property
     def failed(self) -> tuple[RuleResult, ...]:
         return tuple(rule for rule in self.rules if not rule.ok)
 
@@ -1123,8 +1128,12 @@ class Verdict:
         if cap is not None:
             line += f" (capped by rule {cap.rule}: {cap.fails} critical fail)"
         if health.coverage is None:
-            return line + "; coverage unknown)"
-        return line + f"; coverage {health.coverage} %{' partial' if health.partial else ''})"
+            line += "; coverage unknown"
+        else:
+            line += f"; coverage {health.coverage} %{' partial' if health.partial else ''}"
+        if not self.required_listed:
+            line += "; no required checks listed"
+        return line + ")"
 
 
 def _without_version(checker: str) -> str:
@@ -1398,6 +1407,7 @@ def report(records: Sequence[Record], policy: Policy, today: str) -> dict[str, o
         "cap": None if cap is None else {"rule": cap.rule, "fails": cap.fails, "health_max": cap.health_max},
         "suppressed_count": health.suppressed_count,
         "suppressed_weight_share": health.suppressed_weight_share,
+        "required_listed": judged.required_listed,
         **({"replaced_weights": replaced} if (replaced := policy.score.replaced_weights(records)) else {}),
         "rules": [{"rule": r.rule, "ok": r.ok, "detail": r.detail} for r in judged.rules],
         "failed": [

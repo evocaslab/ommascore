@@ -37,61 +37,46 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes
 
-  # The archives `action.yml` downloads (scripts/action/install.sh), each with a build provenance attestation.
+  build:
+    uses: ./.github/workflows/release-build.yml
+    with:
+      version: ${{ github.ref_name }}
+    permissions:
+      contents: read
+
+  # The archives `action.yml` and `scripts/install.sh` download, each with a signed build provenance attestation. Each
+  # platform uploads on its own: one that did not build fails here alone and holds back no other.
   binaries:
-    needs: release
+    needs: [release, build]
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { runner: ubuntu-24.04, target: x86_64-unknown-linux-musl }
-          - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
-          - { runner: macos-15, target: aarch64-apple-darwin }
-          - { runner: windows-2025, target: x86_64-pc-windows-msvc }
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+        target:
+          - x86_64-unknown-linux-musl
+          - aarch64-unknown-linux-musl
+          - aarch64-apple-darwin
+          - x86_64-apple-darwin
+          - x86_64-pc-windows-msvc
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: write # upload the archive to the release
       id-token: write # sign the attestation
       attestations: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          persist-credentials: false
-      - name: Build
-        shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
-        run: |
-          rustup target add "$TARGET"
-          cargo build --release --locked --target "$TARGET" -p ommascore -p ommascore-sarif -p ommascore-import
-      - name: Pack
-        id: pack
-        shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          mkdir dist
-          for name in ommascore ommascore-sarif ommascore-import; do
-            exe="target/$TARGET/release/$name"
-            [[ -f "$exe.exe" ]] && exe="$exe.exe"
-            cp "$exe" dist/
-          done
-          cp LICENSE-APACHE LICENSE-MIT dist/
-          archive="ommascore-$TAG-$TARGET.tar.gz"
-          tar -czf "$archive" -C dist .
-          echo "archive=$archive" >>"$GITHUB_OUTPUT"
+          name: binaries-${{ matrix.target }}
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: ${{ steps.pack.outputs.archive }}
+          subject-path: ommascore-${{ github.ref_name }}-${{ matrix.target }}.tar.gz
       - name: Upload to the release
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          ARCHIVE: ${{ steps.pack.outputs.archive }}
-        run: gh release upload "$TAG" "$ARCHIVE" --repo "$GITHUB_REPOSITORY"
+          TARGET: ${{ matrix.target }}
+        run: gh release upload "$TAG" "ommascore-$TAG-$TARGET.tar.gz" --repo "$GITHUB_REPOSITORY"
 
   # Builds the crates as crates.io gets them. Build scripts of dependencies run here, so this job has no environment
   # and no `id-token`: nothing in it can upload.

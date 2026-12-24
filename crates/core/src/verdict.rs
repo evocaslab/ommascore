@@ -279,6 +279,12 @@ impl Policy {
         Self::builtin(DEFAULT_POLICY).expect("strict@2 is built in and valid")
     }
 
+    /// Whether `[accept]` names any check or checker that must run.
+    #[must_use]
+    pub const fn lists_required(&self) -> bool {
+        !self.accept.required_checkers.is_empty() || !self.accept.required_checks.is_empty()
+    }
+
     /// `name@version`.
     #[must_use]
     pub fn id(&self) -> String {
@@ -563,6 +569,8 @@ pub struct Verdict {
     pub rules: Vec<RuleResult>,
     /// The health the rules read.
     pub health: Health,
+    /// Whether the policy lists anything that must run. Without a list, a check that never ran leaves no trace here.
+    pub required_listed: bool,
 }
 
 impl Verdict {
@@ -611,13 +619,20 @@ impl fmt::Display for Verdict {
         match self.health.coverage {
             Some(c) => write!(
                 f,
-                "; coverage {c} %{})",
+                "; coverage {c} %{}",
                 if self.health.partial { " partial" } else { "" }
-            ),
-            None => write!(f, "; coverage unknown)"),
+            )?,
+            None => write!(f, "; coverage unknown")?,
         }
+        if !self.required_listed {
+            write!(f, "; {NO_REQUIRED_LIST}")?;
+        }
+        write!(f, ")")
     }
 }
+
+/// What every text form says when the policy lists nothing that must run.
+pub(crate) const NO_REQUIRED_LIST: &str = "no required checks listed";
 
 /// Whether `r` is a record of the checker a policy names; both sides are compared without a trailing version.
 fn of_checker(r: &CheckResult, checker: &str) -> bool {
@@ -947,6 +962,7 @@ pub fn verdict(
     rules.extend(optional_rules(results, policy, &health, today));
 
     Ok(Verdict {
+        required_listed: policy.lists_required(),
         accept: rules.iter().all(|r| r.ok),
         policy: policy.reference(),
         rules,

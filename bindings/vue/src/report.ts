@@ -103,6 +103,8 @@ export interface Report {
   policy: PolicyRef;
   health: number | null;
   health_uncapped: number | null;
+  /** Absent in a report of 0.4.0 or older. */
+  required_listed?: boolean;
   coverage: number | null;
   partial: boolean;
   // Absent in a report of 0.3.0, like the two `suppressed_` fields.

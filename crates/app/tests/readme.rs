@@ -5,7 +5,8 @@ use std::io::Write as _;
 use std::process::{Command, Stdio};
 
 const README: &str = include_str!("../../../README.md");
-const CARGO: &str = "cargo run -q -p ommascore -- ";
+/// How the Quick start calls the installed command.
+const COMMAND: &str = "ommascore ";
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -82,7 +83,7 @@ fn every_other_command_of_the_quick_start_works() -> Result<(), Failure> {
         .iter()
         .filter(|(language, _)| *language == "bash")
         .flat_map(|(_, text)| text.lines())
-        .filter_map(|line| line.strip_prefix(CARGO))
+        .filter_map(|line| line.strip_prefix(COMMAND))
     {
         let args: Vec<&str> = line
             .split('#')
