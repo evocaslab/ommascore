@@ -460,6 +460,34 @@ fn a_skip_of_a_rule_that_did_not_run_is_not_called_unused() {
     assert_eq!(policy.problems(&usage).1, []);
 }
 
+#[test]
+fn a_dropped_finding_comes_back_with_its_reason() {
+    let policy = policy(CONFIG, Vec::new()).unwrap();
+    let dropped = |tree| {
+        let judged = judge(&tree, &policy, &mut Usage::default());
+        assert_eq!(judged.kept, []);
+        assert_eq!(judged.skipped, []);
+        let lines = judged.dropped.into_iter();
+        lines
+            .map(|(finding, why)| (finding.rule, finding.line, why))
+            .collect::<Vec<_>>()
+    };
+    let elsewhere = "not applied to this path: only ours".to_owned();
+    assert_eq!(
+        dropped(load(&Example::text("FROM a\nUSER 1 \n"))),
+        [(TEXT_RULE, Some(2), elsewhere)]
+    );
+    let off = "off: a private repo".to_owned();
+    assert_eq!(
+        dropped(load(&Example::files(&[("README.md", "# a\n")]))),
+        [(TREE_RULE, None, off)]
+    );
+    // Without a config nothing is dropped.
+    let tree = load(&Example::text("FROM a \n"));
+    let judged = judge(&tree, &Policy::default(), &mut Usage::default());
+    assert_eq!((judged.kept.len(), judged.dropped.len()), (1, 0));
+}
+
 // The records.
 
 fn one_line(record: &CheckResult) -> (&str, Outcome, u8, u8, Option<&str>) {
@@ -540,6 +568,25 @@ fn a_rule_that_says_nothing_gets_a_record_that_says_why() {
         all.iter()
             .all(|r| r.outcome == Outcome::Pass && r.part.is_none())
     );
+}
+
+#[test]
+fn a_finding_in_another_path_does_not_silence_this_one() {
+    let records = Records {
+        catalogue: &CATALOGUE,
+        subject: "repo",
+        config: None,
+    };
+    let policy = Policy::default();
+    let found = [records.record(TEXT_RULE, Outcome::Fail, Some("docker/a"), None)];
+    let outcome = |path| {
+        let quiet = records.quiet(&policy, path, &found, |_| None);
+        let own = quiet.into_iter().find(|record| record.check == TEXT_RULE);
+        own.map(|record| record.outcome)
+    };
+    assert_eq!(outcome(Some("docker/b")), Some(Outcome::Pass));
+    assert_eq!(outcome(Some("docker/a")), None);
+    assert_eq!(outcome(None), None);
 }
 
 #[test]

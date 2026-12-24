@@ -98,6 +98,9 @@ pub struct Judged<T> {
     pub kept: Vec<T>,
     /// The accepted ones.
     pub skipped: Vec<(T, Skip)>,
+    /// The findings of a rule that the config turns off or limits to other paths, each with the reason:
+    /// `off: ...` or `not applied to this path: ...`.
+    pub dropped: Vec<(T, String)>,
     /// Comments without a reason or without a match.
     pub problems: Vec<Problem>,
 }
@@ -223,6 +226,15 @@ impl Policy {
         (!paths.iter().any(|pattern| glob::matches(pattern, path))).then_some(reason)
     }
 
+    /// Why the findings of `rule` do not count: it is off, or limited to other paths than `path`.
+    pub(crate) fn dropped(&self, rule: &str, path: Option<&str>) -> Option<String> {
+        if let Some(reason) = self.off(rule) {
+            return Some(format!("off: {reason}"));
+        }
+        let reason = self.outside(rule, path?)?;
+        Some(format!("not applied to this path: {reason}"))
+    }
+
     /// The values of one option of `rule`.
     #[must_use]
     pub fn option(&self, rule: &str, key: &str) -> &[String] {
@@ -233,8 +245,8 @@ impl Policy {
             .map_or(&[], Vec::as_slice)
     }
 
-    /// Sort the findings of the subject `path` into those that count and those that are accepted. Findings of a rule
-    /// that is off or limited to other paths are dropped; [`crate::Records::quiet`] reports that rule.
+    /// Sort the findings of the subject `path` into those that count, those that are accepted and those dropped
+    /// because their rule is off or limited to other paths. [`crate::Records::quiet`] has the record of such a rule.
     ///
     /// `ran` says whether a rule was evaluated here, so that a skip of a rule that could not run is not called unused.
     pub fn judge<T: Located>(
@@ -258,9 +270,11 @@ impl Policy {
         let mut used = Used::new();
         let mut kept = Vec::new();
         let mut skipped = Vec::new();
+        let mut dropped = Vec::new();
         for finding in found {
             let rule = finding.rule();
-            if self.off(rule).is_some() || self.outside(rule, path).is_some() {
+            if let Some(why) = self.dropped(rule, Some(path)) {
+                dropped.push((finding, why));
                 continue;
             }
             // All three are asked, so that each skip that matches is marked as used.
@@ -275,6 +289,7 @@ impl Policy {
         Judged {
             kept,
             skipped,
+            dropped,
             problems: comment_problems(comments, &used, ran),
         }
     }
