@@ -55,6 +55,35 @@ release, and a writer writes `weight`.
 A severity label exists only for `fail` and `warn`, and is read from `weight`: 0 info, 1 to 39 low, 40 to 69 medium,
 70 to 89 high, 90 to 100 critical.
 
+## Producers: weight and confidence
+
+This section is guidance; a reader accepts any value from 0 to 100. Both numbers are **judgments** of whoever writes
+the checker, not measurements. `confidence = 70` does not mean that 7 of 10 such findings are real: nothing was counted
+unless the checker's author counted it. Give the same kind of finding the same numbers, and write down why.
+
+`weight` answers "how much does it matter if this check fails?". A passing check carries the weight its failure would
+have, so passes and fails of one check count the same.
+
+| `weight` | Band | Anchor |
+| --- | --- | --- |
+| 0 | info | worth knowing, decides nothing |
+| 1 to 39 | low | style or convention; nobody is hurt if it ships |
+| 40 to 69 | medium | a defect or a gap that costs time or quality and should be fixed |
+| 70 to 89 | high | likely to break a build, a release or users; fix before shipping |
+| 90 to 100 | critical | a leaked secret, an exploitable hole, lost data; one is enough to stop |
+
+`confidence` answers "how sure is this outcome, pass or fail?".
+
+| `confidence` | Anchor |
+| --- | --- |
+| 90 to 100 | the fact was observed: a test ran and failed, a file is missing, a compiler refused |
+| 70 to 89 | a precise rule that is rarely wrong; `strict` counts it as sure enough to cap health |
+| 40 to 69 | a heuristic with known false results; a person should look |
+| 0 to 39 | a guess or a hint |
+
+Check both directions: a pass from a heuristic that can miss things is not confidence 100. A checker that could not
+decide writes `unknown`, not a `pass` or `fail` with low confidence.
+
 ## Before judging
 
 The whole set is refused (undecidable) when any of these holds:

@@ -4,6 +4,7 @@ Works on B-261224-ommascore-method-gaps.
 
 ## What changed
 
+- The specification says which `weight` and `confidence` a producer should give, per band, and that both are judgments.
 - `verdict-report/1` gains `certainty`, the weighted mean confidence of the counted records, and a policy may set
   `[accept] min_certainty`. No built-in policy of version 1 has the rule.
 - `diff-report/1` gains `missing_checks`: a check that passed in the old run and has no record in the new one rejects.
