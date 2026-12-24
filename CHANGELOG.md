@@ -5,6 +5,16 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/install.sh` installs the release binaries on Linux and macOS without Rust.
+- Release binaries for Intel Macs (`x86_64-apple-darwin`).
+- `ommascore propose-required [DIR]` reads the hook and CI files of a repository and prints a policy file with the
+  `required_checkers` they imply, listing what it could not recognise.
+- A verdict made with a policy that names no required check or checker says so: `no required checks listed` in the line
+  and the text forms, `required_listed` in `verdict-report/1`. No verdict changes. Public API: `Verdict` and `Report`
+  gain `required_listed`.
+
 ## [0.4.0] - 2026-12-24
 
 ### Record version 2

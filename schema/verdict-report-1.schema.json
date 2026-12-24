@@ -717,6 +717,10 @@
       },
       "type": "array"
     },
+    "required_listed": {
+      "description": "Whether the policy lists anything that must run (`required_checkers` or `required_checks`). False means a check\nthat never ran leaves no trace in this verdict.",
+      "type": "boolean"
+    },
     "rules": {
       "description": "Every rule of the policy, in policy order.",
       "items": {
