@@ -166,11 +166,12 @@ fn indent(line: &str) -> usize {
 /// `key: value` of a line, with the column of the key; a leading `- ` belongs to the indent.
 fn key_value(line: &str) -> Option<(usize, &str, &str)> {
     let mut rest = line.trim_start();
-    let mut column = indent(line);
-    if let Some(item) = rest.strip_prefix("- ") {
+    let column = if let Some(item) = rest.strip_prefix("- ") {
         rest = item.trim_start();
-        column = line.len() - rest.len();
-    }
+        line.len() - rest.len()
+    } else {
+        indent(line)
+    };
     let (key, value) = rest.split_once(':')?;
     (value.is_empty() || value.starts_with(' ')).then(|| (column, key, value.trim()))
 }
@@ -200,9 +201,9 @@ fn block(lines: &[&str], column: usize, list: bool) -> (Vec<String>, usize) {
         let continues = text.ends_with('\\');
         let text = text.trim_end_matches('\\').trim_end();
         match out.last_mut().filter(|_| joined) {
-            Some(last) => {
-                last.push(' ');
-                last.push_str(text);
+            Some(previous) => {
+                previous.push(' ');
+                previous.push_str(text);
             }
             None => out.push(text.to_owned()),
         }
