@@ -382,6 +382,40 @@ function recordsBehind(rule, records, policy, today) {
   return records.filter(filters[rule]);
 }
 
+/** The area of a record by `[areas]`: its check's, else its checker's (without a version), else null. */
+function areaOf(record, areas) {
+  if (areas?.checks && Object.hasOwn(areas.checks, record.check)) return areas.checks[record.check];
+  if (record.checker !== undefined) {
+    const name = withoutVersion(record.checker);
+    const found = Object.entries(areas?.checkers ?? {}).find(([key]) => withoutVersion(key) === name);
+    if (found) return found[1];
+  }
+  return null;
+}
+
+/** Health of each area, in order of first appearance; none when `[areas]` names nothing. */
+function byArea(records, areas, params, today) {
+  if (![areas?.checks, areas?.checkers].some((table) => Object.keys(table ?? {}).length > 0)) return [];
+  const groups = new Map();
+  for (const r of records) {
+    const area = areaOf(r, areas);
+    if (!groups.has(area)) groups.set(area, []);
+    groups.get(area).push(r);
+  }
+  return [...groups].map(([area, own]) => {
+    const { health, coverage, partial } = aggregate(own, params, today);
+    return { area, health, coverage, partial, records: own.length };
+  });
+}
+
+/** The named area held worst: unknown health first, then lowest health, lowest coverage, first to appear. */
+function weakestArea(areas) {
+  const ranked = areas.filter((a) => a.area !== null && (a.health !== null || a.coverage !== null));
+  const worse = (a, b) =>
+    (a.health ?? -1) - (b.health ?? -1) || (a.coverage ?? -1) - (b.coverage ?? -1);
+  return ranked.reduce((worst, a) => (worst === null || worse(a, worst) < 0 ? a : worst), null);
+}
+
 /** The verdict-report/1 object; `chosen` is a built-in name or a policy object. Throws when the set is undecidable. */
 export function report(records, chosen, today) {
   const policy = typeof chosen === "string" ? (POLICIES[chosen] ?? fail(`unknown policy ${chosen}`)) : chosen;
@@ -461,6 +495,8 @@ export function report(records, chosen, today) {
       );
     }
   }
+  const areas = byArea(records, policy.areas, policy.score, today);
+  const weakest = weakestArea(areas);
   const replaced = replacedWeights(records, policy.score);
   const weights = policy.score.weights;
   const reweighed = [weights?.checks, weights?.checkers].some((table) => Object.keys(table ?? {}).length > 0);
@@ -483,5 +519,7 @@ export function report(records, chosen, today) {
     failed: rules
       .filter((r) => !r.ok)
       .map((r) => ({ rule: r.rule, detail: r.detail, records: behind(r.rule) })),
+    ...(areas.length > 0 ? { areas } : {}),
+    ...(weakest === null ? {} : { weakest_area: weakest.area }),
   };
 }

@@ -168,6 +168,29 @@ prints the verdict line, then the health and coverage of each part; with `--json
 one for the whole subject. `verdict --by subject` takes a file with several subjects and judges each one (one line, or
 with `--json` one report per line); it exits 1 when any of them is rejected.
 
+## Health per area
+
+One total can hide a weak area. A policy file may name the area of a check or a checker; the output then lists health
+and coverage per area and names the weakest ([rules](docs/spec.md#health-per-area)):
+
+```toml
+name = "project"
+version = 1
+extends = "strict@2"
+
+[areas.checkers]
+"ruff" = "style"
+"pytest" = "tests"
+"gitleaks" = "security"
+```
+
+```bash
+cargo run -q -p ommascore -- verdict --policy-file project.toml results.jsonl
+```
+
+Records the table does not name are counted under "no area given". With `--json` the report has `areas` and
+`weakest_area`. The areas change no verdict.
+
 ## What changed since the last run
 
 Known debt should not block a pipeline, and anything new should. Keep the records of a good run as the baseline:

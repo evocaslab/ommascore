@@ -4,7 +4,9 @@
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::health::{CapApplied, MixedSubjects, PartHealth, ReplacedWeight};
+use crate::health::{
+    AreaHealth, CapApplied, MixedSubjects, PartHealth, ReplacedWeight, by_area, weakest_area,
+};
 use crate::record::CheckResult;
 use crate::verdict::{Policy, PolicyRef, RuleResult, records_behind, verdict};
 
@@ -76,6 +78,12 @@ pub struct Report {
     pub rules: Vec<RuleResult>,
     /// The rules that did not hold, with their records; empty on accept.
     pub failed: Vec<FailedRule>,
+    /// Health of each area, the records given no area among them; present only when the policy has `[areas]`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub areas: Vec<AreaHealth>,
+    /// The named area held worst; present only when some named area has something to weigh.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weakest_area: Option<String>,
     /// Health of each part; present only when asked for (`--by part`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parts: Option<Vec<PartHealth>>,
@@ -113,6 +121,8 @@ pub fn report(
                 .collect(),
         })
         .collect();
+    let areas = by_area(results, &policy.areas, &policy.score, today)?;
+    let weakest = weakest_area(&areas).and_then(|a| a.area.clone());
     Ok(Report {
         schema: REPORT_SCHEMA_ID,
         verdict: if v.accept {
@@ -134,6 +144,8 @@ pub fn report(
         replaced_weights: policy.score.replaced_weights(results),
         rules: v.rules,
         failed,
+        areas,
+        weakest_area: weakest,
         parts: None,
     })
 }

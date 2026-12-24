@@ -31,7 +31,9 @@ compatibility: Needs the ommascore command, 0.1.0 or newer, on PATH.
 
 7. To judge only what changed, run `ommascore diff old.jsonl new.jsonl` (version 0.3.0 or newer): exit 0 nothing new,
    1 a new failure or something no longer checked, 2 it could not decide. `verdict --by part` adds the health of each
-   `part`; `verdict --by subject` judges each subject of a mixed file.
+   `part`; `verdict --by subject` judges each subject of a mixed file. A policy file with `[areas.checks]` or
+   `[areas.checkers]` (check or checker = area name) makes `verdict` list health per area and name the weakest; report
+   those lines too. Do not invent areas the person did not ask for.
 8. To read a verdict as text, run `ommascore explain results.jsonl` (why, the records behind it, what would change it,
    and on a reject the minimal fix: the records to make pass).
    `verdict --format markdown` makes a pull request summary, `--format sarif` a SARIF 2.1.0 log of the failures

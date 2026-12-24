@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 
 use crate::by_name::{self, Named};
 use crate::diff::without_version;
-use crate::health::{Health, MixedSubjects, ScoreParams, Weights, aggregate};
+use crate::health::{Areas, Health, MixedSubjects, ScoreParams, Weights, aggregate};
 use crate::record::{CheckResult, MAX_SUPPRESSION_DAYS, Outcome, Polarity};
 
 const STRICT_TOML: &str = include_str!("../policies/strict.toml");
@@ -132,6 +132,9 @@ pub enum PolicyError {
     /// A `[score.weights]` key that names nothing or the same checker twice.
     #[error("[score.weights]: {0}")]
     Weights(String),
+    /// An `[areas]` entry with a blank key or area, or two keys that name one checker.
+    #[error("[areas]: {0}")]
+    Areas(String),
     /// A file with `extends` must name itself.
     #[error("policy file is invalid: a policy that extends another needs its own name and version")]
     Unnamed,
@@ -147,6 +150,8 @@ struct PolicyFile {
     version: u32,
     score: ScoreParams,
     accept: AcceptRules,
+    #[serde(default)]
+    areas: Areas,
 }
 
 /// A named, versioned policy.
@@ -166,6 +171,8 @@ pub struct Policy {
     pub score: ScoreParams,
     /// The rules that must all hold.
     pub accept: AcceptRules,
+    /// The area of each check or checker, for the health per area; empty in the built-in policies.
+    pub areas: Areas,
 }
 
 impl Policy {
@@ -225,6 +232,7 @@ impl Policy {
             return Err(PolicyError::Threshold("min_certainty"));
         }
         check_weights(&f.score.weights)?;
+        check_areas(&f.areas)?;
         if let Some(days) = f
             .score
             .suppression_days
@@ -255,6 +263,7 @@ impl Policy {
             changes: Vec::new(),
             score: f.score,
             accept: f.accept,
+            areas: f.areas,
         })
     }
 
@@ -491,13 +500,26 @@ fn check_weights(weights: &Weights) -> Result<(), PolicyError> {
             return Err(PolicyError::Threshold("weights"));
         }
     }
+    one_key_per_checker(weights.checkers.keys()).map_err(PolicyError::Weights)
+}
+
+/// Refuse a blank key or area name and two keys that name one checker.
+fn check_areas(areas: &Areas) -> Result<(), PolicyError> {
+    for (key, area) in areas.checks.iter().chain(&areas.checkers) {
+        if key.trim().is_empty() || area.trim().is_empty() {
+            return Err(PolicyError::Areas("a key or an area is blank".to_owned()));
+        }
+    }
+    one_key_per_checker(areas.checkers.keys()).map_err(PolicyError::Areas)
+}
+
+/// Two keys that differ only in a version would name one checker.
+fn one_key_per_checker<'a>(keys: impl Iterator<Item = &'a String>) -> Result<(), String> {
     let mut names: Vec<&str> = Vec::new();
-    for key in weights.checkers.keys() {
+    for key in keys {
         let name = without_version(key);
         if names.contains(&name) {
-            return Err(PolicyError::Weights(format!(
-                "two keys name the checker {name:?}"
-            )));
+            return Err(format!("two keys name the checker {name:?}"));
         }
         names.push(name);
     }
@@ -957,6 +979,21 @@ pub fn verdict(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_blank_area_or_one_checker_named_twice_is_refused_and_areas_are_never_looser() {
+        let with = |areas: &str| Policy::parse(&format!("{STRICT_2_TOML}\n{areas}"));
+        for bad in [
+            "[areas.checks]\n\" \" = \"x\"",
+            "[areas.checks]\n\"a\" = \" \"",
+            "[areas.checkers]\n\"t 1.0\" = \"x\"\n\"t 2.0\" = \"y\"",
+        ] {
+            assert!(matches!(with(bad), Err(PolicyError::Areas(_))), "{bad}");
+        }
+        assert!(matches!(with("[areas.other]"), Err(PolicyError::Parse(_))));
+        let named = with("[areas.checks]\n\"a\" = \"x\"").unwrap();
+        assert!(!named.is_looser_than_default());
+    }
 
     fn rec(outcome: Outcome, weight: u8, confidence: u8) -> CheckResult {
         CheckResult {
