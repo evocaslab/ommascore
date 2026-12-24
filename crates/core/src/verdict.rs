@@ -414,7 +414,7 @@ fn leaves(table: &toml::Table) -> Vec<(Vec<String>, toml::Value)> {
                 out.extend(leaves(inner).into_iter().map(|(mut path, v)| {
                     path.insert(0, key.clone());
                     (path, v)
-                }))
+                }));
             }
             other => out.push((vec![key.clone()], other.clone())),
         }
@@ -1049,7 +1049,7 @@ mod tests {
     fn a_policy_that_extends_is_refused_when_it_cannot_be_read() {
         let typo = extending("[accept]\nmin_helth = 80\n").unwrap_err();
         assert!(typo.to_string().contains("min_helth"), "{typo}");
-        assert!(extending("[nothing]\n").is_err());
+        extending("[nothing]\n").unwrap_err();
         assert_eq!(
             extending("[accept]\nmin_health = 101\n"),
             Err(PolicyError::Threshold("min_health"))
