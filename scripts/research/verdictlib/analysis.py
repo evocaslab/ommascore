@@ -3,7 +3,7 @@
 import math
 import random
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
@@ -309,13 +309,13 @@ def secondary(judged: Sequence[Judged], merged: Mapping[str, int]) -> dict[str, 
         "main": (judged, main),
         "uniform weight 60": (
             judged,
-            replace(main, reject=lambda j: j.reject_uniform, health=lambda j: j.health_uniform),
+            Variant(reject=lambda j: j.reject_uniform, health=lambda j: j.health_uniform),
         ),
-        "strict@1": (judged, replace(main, reject=lambda j: j.reject_strict1)),
-        "standard@1": (judged, replace(main, reject=lambda j: j.reject_standard1)),
-        "cancelled is red": (judged, replace(main, exit_red=lambda j: j.exit_red_cancel)),
-        "second label": (judged, replace(main, outcome=lambda j: int(j.case or j.mention))),
-        "any red attempt": (judged, replace(main, exit_red=lambda j: j.exit_red_attempt)),
+        "strict@1": (judged, Variant(reject=lambda j: j.reject_strict1)),
+        "standard@1": (judged, Variant(reject=lambda j: j.reject_standard1)),
+        "cancelled is red": (judged, Variant(exit_red=lambda j: j.exit_red_cancel)),
+        "second label": (judged, Variant(outcome=lambda j: int(j.case or j.mention))),
+        "any red attempt": (judged, Variant(exit_red=lambda j: j.exit_red_attempt)),
         "reverts within 7 days": ([j for j in judged if j.group in early], main),
         "without the five largest repos": ([j for j in judged if j.repo not in largest], main),
         "without PRs that had no checks": (_with_controls([j for j in judged if j.records]), main),

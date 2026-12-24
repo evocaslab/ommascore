@@ -220,6 +220,26 @@ Check data cost about 0.8 GraphQL points per PR in the probe, so about 5,300 poi
 controls: at least two hourly budgets. About 7 % of the probed PRs came back with empty check suites; fetch those again
 one by one through REST, and report any still missing. No code from the sampled repos is run.
 
+## Clarifications, added before any data was fetched
+
+Choices the script (`scripts/research/`) makes where the text above is silent or ambiguous. None saw a result.
+
+- **Counts before the join.** The red-case and red-pair thresholds of question B need the case labels, so they cannot
+  be checked on checks alone. `audit` writes label-free counts; `analyse` checks those two thresholds before it
+  estimates anything.
+- **Sample.** The control day order is a sort by `sha256("ommascore-1:<case>:<date>")`, the case's own day included,
+  cases in hash order. A dropped set releases its controls. A deleted author is not a bot. A PR whose checks cannot be
+  read is dropped, not counted as "no check"; its set goes too when it was the case or fewer than two controls remain.
+- **Labels.** A revert of a revert links nothing. A link to the reverting PR itself, or to a change that landed before
+  its target, is ignored. `R3` takes the last `(#N)` of a title, as its regex says.
+- **Checks.** A run with no `startedAt` counts only if it completed before the merge. A check with no workflow has an
+  empty workflow in the weight match, and its app is the checker. Commit status history comes from REST.
+- **Decision table.** The rows of B can overlap: wrong way is read first, then predicts, then adds nothing. Red PRs
+  whose health is unknown are left out of B and counted.
+- **Secondary results** are point estimates without intervals. "Five largest repos" is by merged-PR count; the 7-day
+  variant keeps the sets whose case was reverted within 7 days.
+- **Binding.** Records are judged by the binding of commit `5343496`, not by today's.
+
 ## Proposals about policies
 
 Results of this study may support a written proposal, never a change to a published policy. It can speak about

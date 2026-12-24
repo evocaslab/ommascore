@@ -301,8 +301,8 @@ class FakeGithub:
             }
             suites = {"pageInfo": {"hasNextPage": False}, "nodes": [suite]}
             return {"repository": {"object": {"status": None, "checkSuites": suites}}}
-        parts = re.findall(r"(a\d+): pullRequest\(number: (\d+)\)", query)
-        return {"repository": {alias: _node(int(number), MERGED) for alias, number in parts}}
+        parts = re.finditer(r"(a\d+): pullRequest\(number: (\d+)\)", query)
+        return {"repository": {m.expand(r"\1"): _node(int(m.expand(r"\2")), MERGED) for m in parts}}
 
     def _search(self, query: str) -> list[dict[str, object]]:
         if "revert in:title" in query:

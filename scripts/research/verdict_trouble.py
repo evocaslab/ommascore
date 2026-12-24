@@ -18,7 +18,6 @@ it resets, it resumes).
 """
 
 import json
-import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Final
@@ -95,4 +94,4 @@ def analyse(out: Out = SNAPSHOT) -> None:
 
 
 if __name__ == "__main__":
-    sys.exit(app())
+    app()

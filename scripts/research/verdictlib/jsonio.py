@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Final, TypeIs
 
 # `json.loads` is typed as giving anything; as `object` every value has to be checked before use.
-_LOADS: Final[Callable[[str], object]] = json.loads
+_LOADS: Final[Callable[..., object]] = json.loads
 
 
 class DataError(ValueError):
