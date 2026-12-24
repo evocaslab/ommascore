@@ -135,6 +135,7 @@ jobs:
         if: steps.plan.outputs.upload != ''
         id: auth
       # Trusted publishing only: these crates refuse an API token (their crates.io setting).
+      # cargo's --no-verify skips a second build of what the step above built, so no build script sees a token.
       - name: Upload the crates that exist
         if: steps.plan.outputs.upload != ''
         shell: bash
