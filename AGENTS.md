@@ -166,7 +166,7 @@ apply yet. Start from the stubs `docs/runbook.md` and `docs/incidents/`.
   production are the maintainer's steps; a service keeps the previous release and pre-migration backup for rollback.
 - Versioning: SemVer, one version for every crate in `[workspace.package]` of `Cargo.toml` (and in the
   `ommascore_core` workspace dependency), tagged `vX.Y.Z`. Consumers pin the tag or the crates.io version. The `publish`
-  job of `release.yml` uploads the crates to crates.io; the first upload of a new crate is the maintainer's step
+  job of `release.yml` uploads the crates to crates.io; the first upload of a new crate needs a temporary secret
   ([docs/RELEASING.md](docs/RELEASING.md)).
 - Release archives are built by the repo's own `release.yml`, not the shared release kit (`rust-cli-release` of
   `evocaslab/.github`): the kit builds one binary per call, and the GitHub Action here downloads one archive with all three.

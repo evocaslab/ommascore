@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Decide which crates a release uploads to crates.io (docs/RELEASING.md).
 # Usage: scripts/release/crates-plan.sh <version> <crate>...
-#   A crate with this version there is skipped, so a re-run works. A crate that exists is uploaded. A crate that does
-#   not exist yet needs its first upload by the maintainer: it is named in a warning with the commands, not a failure.
-#   Any other answer of the registry fails: "cannot tell" is never "does not exist".
-# Writes to $GITHUB_OUTPUT (else stdout): upload=<crates to upload>, uploaded=<crates that have this version>.
+#   A crate with this version there is skipped, so a re-run works. A crate that exists is uploaded by trusted
+#   publishing. A crate that does not exist yet needs the temporary token of its first upload: HAS_TOKEN=true says the
+#   job has it (never the token itself). With a new crate and no token nothing is uploaded and the exit code is 1.
+#   Any answer of the registry but yes or no fails too: "cannot tell" is never "does not exist".
+# Writes to $GITHUB_OUTPUT (else stdout): upload=<existing crates to upload>, new=<crates to create>,
+#   uploaded=<crates that have this version>.
 set -euo pipefail
 
 if [[ "${1:-}" == -h || "${1:-}" == --help || $# -lt 2 ]]; then
-    sed -n '3,7s/^# \{0,1\}//p' "${0}" >&2
+    sed -n '3,9s/^# \{0,1\}//p' "${0}" >&2
     exit 2
 fi
 version="${1}"
@@ -56,23 +58,24 @@ for crate in "$@"; do
     fi
 done
 
-if [[ ${#new[@]} -gt 0 ]]; then
+if [[ ${#new[@]} -gt 0 && "${HAS_TOKEN:-}" != true ]]; then
     names="${new[*]}"
-    echo "::warning title=First upload needed::Not on crates.io yet, so not uploaded: ${names}. See docs/RELEASING.md."
+    echo "::error title=First upload needs a token::Not on crates.io yet: ${names}. Nothing was uploaded."
     {
-        echo "### First upload needed: ${names}"
+        echo "### Nothing was uploaded: ${names} not on crates.io yet"
         echo
-        echo "Trusted publishing cannot create a crate. After this job, from a clean checkout of the tag"
-        echo "(token and trusted publisher: docs/RELEASING.md):"
+        echo "Trusted publishing cannot create a crate. Store the temporary token (docs/RELEASING.md, 'First upload"
+        echo "of a new crate'), then use 'Re-run failed jobs':"
         echo
         echo '```bash'
-        echo "git switch --detach v${version}"
-        echo "CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow cargo publish --locked ${new[*]/#/-p }"
+        echo "gh secret set CARGO_REGISTRY_TOKEN --env crates-io -R evocaslab/ommascore"
         echo '```'
     } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+    exit 1
 fi
 
 {
     echo "upload=${upload[*]:-}"
+    echo "new=${new[*]:-}"
     echo "uploaded=${uploaded[*]:-}"
 } >>"${GITHUB_OUTPUT:-/dev/stdout}"
