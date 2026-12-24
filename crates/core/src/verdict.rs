@@ -1306,21 +1306,28 @@ mod tests {
     fn a_checker_floor_is_not_diluted_by_another_checker() {
         let mut rs: Vec<CheckResult> = (0..200).map(|_| by("p", "noisy", Outcome::Pass)).collect();
         rs.push(by("w", "quiet 1.0", Outcome::Warn));
+        let policy = requiring("min_checker_health = 90");
+        assert!(
+            verdict(&rs, &policy, "2026-12-06").accept,
+            "a warning alone"
+        );
+        let mut low = by("f", "quiet 1.0", Outcome::Fail);
+        low.weight = 30;
+        rs.push(low);
         let plain = verdict(&rs, &strict_1(), "2026-12-06");
         assert!(plain.accept, "{plain}");
-        let policy = requiring("min_checker_health = 90");
         let v = verdict(&rs, &policy, "2026-12-06");
         assert!(!v.accept);
         assert_eq!(
             v.rules.last().map(|r| r.detail.as_str()),
-            Some("1 checker(s) below health 90: quiet 50")
+            Some("1 checker(s) below health 90: quiet 31")
         );
         assert_eq!(
             records_behind("min_checker_health", &rs, &policy, "2026-12-06"),
-            [&rs[200]]
+            [&rs[200], &rs[201]]
         );
         assert!(!policy.is_looser_than(&strict_1()));
-        assert!(verdict(&rs, &requiring("min_checker_health = 50"), "2026-12-06").accept);
+        assert!(verdict(&rs, &requiring("min_checker_health = 31"), "2026-12-06").accept);
         assert_eq!(
             Policy::parse(&format!("{STRICT_TOML}min_checker_health = 101\n")),
             Err(PolicyError::Threshold("min_checker_health"))
