@@ -286,7 +286,7 @@ fn record_2_keeps_a_finding_itself_when_lines_move() {
     assert_eq!(old.finding.as_deref(), Some("abc:1"));
     assert_eq!(new.location.as_deref(), Some("src/a.rs:40"));
     assert_eq!(new.url.as_deref(), Some("https://example.com/r"));
-    assert!(old.validate().is_ok());
+    old.validate().unwrap();
     let one = convert(&log(3), &options(false)).unwrap().remove(0);
     assert_eq!((one.schema, one.finding, one.location), (None, None, None));
     assert_eq!(one.part.map(|p| p.id).as_deref(), Some("src/a.rs:3"));
