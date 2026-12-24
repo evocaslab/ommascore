@@ -95,6 +95,8 @@ impl Records<'_> {
     /// - without a `path`, `info` for every rule that is limited to paths, even when it has a record in `found`:
     ///   what it found elsewhere was dropped;
     /// - for the other rules without a record in `found`, `unknown` when `not_run` gives a reason, else `pass`.
+    ///
+    /// With a `path`, only the records in `found` about that file count.
     #[must_use]
     pub fn quiet(
         &self,
@@ -103,20 +105,21 @@ impl Records<'_> {
         found: &[CheckResult],
         not_run: impl Fn(&str) -> Option<String>,
     ) -> Vec<CheckResult> {
-        let dropped = |id: &str| match (policy.off(id), path) {
-            (Some(reason), _) => Some(format!("off: {reason}")),
-            (None, Some(path)) => policy
-                .outside(id, path)
-                .map(|reason| format!("not applied to this path: {reason}")),
-            (None, None) => None,
+        let here = |record: &CheckResult| {
+            path.is_none_or(|path| {
+                let part = record.part.as_ref();
+                part.is_some_and(|part| part.kind == PartKind::File && part.id == path)
+            })
         };
         let limited = |id: &str| {
             let (paths, reason) = policy.limits(id).filter(|_| path.is_none())?;
             Some(format!("applied only to {}: {reason}", paths.join(", ")))
         };
         let own = self.catalogue.rules.iter().filter_map(|rule| {
-            let has_record = found.iter().any(|record| record.check == rule.id);
-            let (outcome, evidence) = if let Some(why) = dropped(rule.id) {
+            let has_record = found
+                .iter()
+                .any(|record| record.check == rule.id && here(record));
+            let (outcome, evidence) = if let Some(why) = policy.dropped(rule.id, path) {
                 (Outcome::Info, Some(why))
             } else if let Some(why) = not_run(rule.id).filter(|_| !has_record) {
                 (Outcome::Unknown, Some(format!("not run: {why}")))
@@ -131,7 +134,7 @@ impl Records<'_> {
         });
         let outsiders = policy.outsiders(self.catalogue).into_iter();
         let others = outsiders.filter_map(|id| {
-            let why = dropped(id).or_else(|| limited(id))?;
+            let why = policy.dropped(id, path).or_else(|| limited(id))?;
             Some(self.record(id, Outcome::Info, path, Some(why)))
         });
         own.chain(others).collect()

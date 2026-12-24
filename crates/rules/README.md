@@ -92,8 +92,9 @@ real checkers this replaces: [the fit](../../docs/research/261224-shared-rules-f
 ## Limits
 
 - A command-line skip has no date, so in a verdict its suppression does not hold.
-- `Policy::judge` drops the findings of a rule that is off or limited to other paths. `Records::quiet` has the record
-  that says so; call it for every path, or once without a path.
+- A finding of a rule that is off or limited to other paths does not count: `Policy::judge` returns it in `dropped`
+  with the reason, for the tool to print. `Records::quiet` has the record that says so; call it for every path, or once
+  without a path.
 - `list` and `Problem::detail` escape control characters. A `Skip::reason`, a record and the export hold the text as
   it was written: escape it before you print it.
 - `Change::write` refuses a file that changed since it was read, but a change in the instant before the rename is lost.
