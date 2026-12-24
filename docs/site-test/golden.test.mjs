@@ -92,7 +92,7 @@ test("every report case, the whole report", () => {
 test("every example on the page can be judged", () => {
   assert.ok(EXAMPLES.length >= 4);
   for (const example of EXAMPLES) {
-    const got = report(example.records.map(readRecord), "strict@1", "2026-12-06");
+    const got = report(example.records.map(readRecord), "strict@2", "2026-12-06");
     assert.equal(got.verdict, example.strict, example.label);
   }
 });
@@ -107,7 +107,7 @@ test("the numbers written in the page's text are true", () => {
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")
     .replaceAll("&amp;", "&");
-  const got = report(readLines(block), "strict@1", "2026-12-06");
+  const got = report(readLines(block), "strict@2", "2026-12-06");
   assert.equal(got.health, 76);
   assert.equal(got.verdict, "reject");
   assert.ok(html.includes(`give health ${got.health} and`));
