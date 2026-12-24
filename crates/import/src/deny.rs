@@ -12,6 +12,7 @@ pub fn convert(
     input: &str,
     subject: &str,
     clean_pass: bool,
+    version_2: bool,
 ) -> Result<Vec<CheckResult>, ImportError> {
     let lines = json_lines(input)?;
     if !lines.iter().any(|l| l["type"].is_string()) {
@@ -24,6 +25,7 @@ pub fn convert(
         subject,
         checker: "cargo-deny",
         clean_pass,
+        version_2,
     };
     let mut out: Vec<CheckResult> = lines
         .iter()
@@ -75,5 +77,8 @@ fn diagnostic(maker: &Maker<'_>, fields: &Value) -> Option<CheckResult> {
             parent: None,
         }
     });
+    // Two advisories of one crate are two findings of one check.
+    record.finding = maker.detail(str_of(&fields["advisory"], "id"));
+    record.url = maker.detail(str_of(&fields["advisory"], "url"));
     Some(record)
 }

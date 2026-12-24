@@ -4,14 +4,17 @@
 use ommascore_core::{CheckResult, Outcome};
 use serde_json::Value;
 
-use crate::common::{ImportError, Maker, file_part, json_lines, str_of};
+use crate::common::{ImportError, Maker, json_lines, str_of};
 
 const FORMAT: &str = "cargo --message-format=json output";
+/// How the `help` that points at a lint's page starts.
+const PAGE: &str = "for further information visit ";
 
 pub fn convert(
     input: &str,
     subject: &str,
     clean_pass: bool,
+    version_2: bool,
 ) -> Result<Vec<CheckResult>, ImportError> {
     let lines = json_lines(input)?;
     if !lines.iter().any(|l| l["reason"].is_string()) {
@@ -24,6 +27,7 @@ pub fn convert(
         subject,
         checker: "clippy",
         clean_pass,
+        version_2,
     };
     let mut out: Vec<CheckResult> = lines
         .iter()
@@ -77,11 +81,25 @@ fn finding(maker: &Maker<'_>, message: &Value) -> Option<CheckResult> {
         _ => return None,
     };
     let mut record = maker.record(check, outcome, weight, 90, text);
-    record.part = message["spans"]
+    let primary = message["spans"]
         .as_array()
         .into_iter()
         .flatten()
-        .find(|s| s["is_primary"] == Value::Bool(true))
-        .and_then(|s| Some(file_part(str_of(s, "file_name")?, s["line_start"].as_u64())));
+        .find(|s| s["is_primary"] == Value::Bool(true));
+    if let Some((span, file)) = primary.and_then(|s| Some((s, str_of(s, "file_name")?))) {
+        maker.place(&mut record, file, span["line_start"].as_u64());
+    }
+    // Clippy adds the lint's page and its advice as `help` children.
+    let help = |url: bool| {
+        message["children"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|c| c["level"].as_str() == Some("help"))
+            .filter_map(|c| c["message"].as_str())
+            .find(|m| m.starts_with(PAGE) == url)
+    };
+    record.url = maker.detail(help(true).and_then(|m| m.strip_prefix(PAGE)));
+    record.fix = maker.detail(help(false));
     Some(record)
 }

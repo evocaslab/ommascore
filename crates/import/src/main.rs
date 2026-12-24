@@ -6,14 +6,15 @@
 use std::io::{Read, Write, stderr, stdin, stdout};
 use std::process::ExitCode;
 
-use ommascore_import::{Format, convert_with};
+use ommascore_import::{Format, convert_2, convert_with};
 
 const USAGE: &str = "usage:
-  ommascore-import --format FORMAT --subject NAME [--clean-pass] [FILE|-]
+  ommascore-import --format FORMAT --subject NAME [--clean-pass] [--record 1|2] [FILE|-]
       reads the output of one tool run (FILE, or stdin) and prints one check-result/1 record per line;
       FORMAT: junit, clippy-json, semgrep-json, cargo-deny
       --clean-pass: a finished run is one `<tool>.run` pass, alone instead of one unknown or next to its findings (never for an
       unfinished run, a tool error, a semgrep run that scanned no file, or a JUnit report with no test)
+      --record 2: write check-result/2 (location, finding, fix, url), for a reader that knows it; default 1
       exit 0 converted, 2 not converted (nothing on stdout)
   ommascore-import --version
   ommascore-import --help";
@@ -67,10 +68,18 @@ fn records(
 ) -> Result<Vec<String>, String> {
     let (mut subject, mut format, mut input) = (None, None, None);
     let mut clean_pass = false;
+    let mut version_2 = false;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--clean-pass" => clean_pass = true,
+            "--record" => {
+                version_2 = match it.next().map(String::as_str) {
+                    Some("1") => false,
+                    Some("2") => true,
+                    other => return Err(format!("--record is 1 or 2, not {other:?}\n{USAGE}")),
+                }
+            }
             "--subject" => subject = it.next().cloned(),
             "--format" => format = it.next().cloned(),
             other if other.starts_with("--") => {
@@ -101,7 +110,8 @@ fn records(
         }
         Some(path) => read_file(path).map_err(|e| format!("{path}: {e}"))?,
     };
-    convert_with(format, &text, &subject, clean_pass)
+    let converter = if version_2 { convert_2 } else { convert_with };
+    converter(format, &text, &subject, clean_pass)
         .map_err(|e| e.to_string())?
         .iter()
         .map(|r| serde_json::to_string(r).map_err(|e| format!("record: {e}")))
@@ -171,6 +181,19 @@ mod tests {
         let (code, out, _) = go(&with, run);
         assert_eq!(code, 0);
         assert!(out.contains(r#""outcome":"pass""#), "{out}");
+    }
+
+    #[test]
+    fn record_2_is_asked_for_by_name() {
+        let args = ["--format", "junit", "--subject", "r"];
+        let (_, out, _) = go(&args, XML);
+        assert!(!out.contains("check-result/2"), "{out}");
+        let with = [args[0], args[1], args[2], args[3], "--record", "2"];
+        let (code, out, _) = go(&with, XML);
+        assert_eq!(code, 0);
+        assert!(out.contains(r#""schema":"check-result/2""#), "{out}");
+        let (code, out, _) = go(&[args[0], args[1], args[2], args[3], "--record", "3"], XML);
+        assert_eq!((code, out.as_str()), (2, ""));
     }
 
     #[test]

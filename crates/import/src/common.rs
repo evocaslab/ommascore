@@ -1,6 +1,6 @@
 //! What the four adapters share: the error, the record builder and a few readers.
 
-use ommascore_core::{CheckResult, Outcome, Part, PartKind};
+use ommascore_core::{CheckResult, Outcome, Part, PartKind, SCHEMA_ID_2};
 use serde_json::Value;
 
 /// The longest evidence line, in characters.
@@ -42,9 +42,28 @@ pub struct Maker<'a> {
     pub checker: &'a str,
     /// A finished run that found nothing is a `pass` instead of an `unknown` (the caller asked for it).
     pub clean_pass: bool,
+    /// Write `check-result/2`: the line goes to `location`, so the part is the file and stays when lines move.
+    pub version_2: bool,
 }
 
 impl Maker<'_> {
+    /// Say which file and line a record is about.
+    pub fn place(&self, record: &mut CheckResult, path: &str, line: Option<u64>) {
+        if self.version_2 {
+            record.part = Some(file_part(path, None));
+            record.location = line.map(|line| file_part(path, Some(line)).id);
+        } else {
+            record.part = Some(file_part(path, line));
+        }
+    }
+
+    /// The text of a version 2 field: one line, none when blank or in version 1.
+    pub fn detail(&self, text: Option<&str>) -> Option<String> {
+        text.filter(|_| self.version_2)
+            .map(one_line)
+            .filter(|t| !t.is_empty())
+    }
+
     /// The record of a finished run that found nothing: `unknown` (silence), or `pass` when `clean_pass` is set.
     /// The caller has checked that the run finished and looked at something.
     pub fn nothing_found(&self, prefix: &str, unknown_check: &str, why: &str) -> CheckResult {
@@ -75,6 +94,11 @@ impl Maker<'_> {
         evidence: &str,
     ) -> CheckResult {
         CheckResult {
+            schema: self.version_2.then(|| SCHEMA_ID_2.to_owned()),
+            finding: None,
+            location: None,
+            fix: None,
+            url: None,
             subject: self.subject.to_owned(),
             check: check.to_owned(),
             checker: Some(self.checker.to_owned()),

@@ -1,4 +1,4 @@
-"""OmmaScore in pure Python: `check-result/1` records, health, policies, verdict and `verdict-report/1`.
+"""OmmaScore in pure Python: `check-result/1` and `/2` records, health, policies, verdict and `verdict-report/1`.
 
 One file, standard library only, Python 3.14+. Copy it (vendor it) into the checker that needs it.
 Source: https://github.com/evocaslab/ommascore (`bindings/python/ommascore.py`); the Rust crate `ommascore-core` is the
@@ -28,6 +28,8 @@ from enum import StrEnum
 from typing import Final, TypeIs, override
 
 SCHEMA_ID: Final = "check-result/1"
+# The schema id a version 2 record carries in its `schema` field.
+SCHEMA_ID_2: Final = "check-result/2"
 REPORT_SCHEMA_ID: Final = "verdict-report/1"
 DIFF_SCHEMA_ID: Final = "diff-report/1"
 # The end of the check id under which a findings-only tool says that its run finished.
@@ -105,6 +107,8 @@ _BLANK: Final = _WHITE_SPACE + "\u205f\u3000"
 _SURROGATE: Final = re.compile(r"[\ud800-\udfff]")
 _DATE: Final = re.compile(r"([0-9]{4})-([0-9]{2})-([0-9]{2})")
 _WHERE_PREFIXES: Final = ("file:", "inline:", "baseline:")
+# The kind only version 2 has: a skip given to one run by a command flag.
+_FLAG_PREFIX: Final = "flag:"
 _PARTIAL_BELOW: Final = 50
 _U32_MAX: Final = 2**32 - 1
 _FEBRUARY: Final = 2
@@ -335,7 +339,7 @@ class Suppression:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Record:
-    """One result of one check on one subject (`check-result/1`).
+    """One result of one check on one subject (`check-result/1` or `check-result/2`).
 
     Read one with `parse_record`; write one with `to_json_line`, which validates it first.
     """
@@ -349,6 +353,12 @@ class Record:
     evidence: str | None = None
     part: Part | None = None
     suppression: Suppression | None = None
+    # `check-result/2`: `schema` names the version, and the four fields below need it.
+    schema: str | None = None
+    finding: str | None = None
+    location: str | None = None
+    fix: str | None = None
+    url: str | None = None
 
     @property
     def severity(self) -> str | None:
@@ -374,6 +384,11 @@ class Record:
                 ("evidence", self.evidence),
                 ("part", None if self.part is None else self.part.to_dict()),
                 ("suppression", None if self.suppression is None else self.suppression.to_dict()),
+                ("schema", self.schema),
+                ("finding", self.finding),
+                ("location", self.location),
+                ("fix", self.fix),
+                ("url", self.url),
             )
         )
 
@@ -405,11 +420,15 @@ def _date_field(table: dict[str, object], key: str) -> str | None:
     return value
 
 
-def _suppression(value: object) -> Suppression:
+def _suppression(value: object, *, version_2: bool) -> Suppression:
     table = _table(value, "suppression", ("who", "why", "added", "until", "where", "state"))
     where = _optional_text(table, "where", "suppression.where")
-    if where is not None and not any(where.startswith(p) and len(where) > len(p) for p in _WHERE_PREFIXES):
-        msg = f"suppression.where {where!r} is not file:<path>, inline:<path:line> or baseline:<file>"
+    prefixes = (*_WHERE_PREFIXES, _FLAG_PREFIX) if version_2 else _WHERE_PREFIXES
+    if where is not None and not any(where.startswith(p) and len(where) > len(p) for p in prefixes):
+        kinds = "inline:<path:line> or baseline:<file>"
+        if version_2:
+            kinds = "inline:<path:line>, baseline:<file> or flag:<name>"
+        msg = f"suppression.where {where!r} is not file:<path>, {kinds}"
         raise OmmaScoreError(msg)
     state = table.get("state")
     return Suppression(
@@ -422,7 +441,12 @@ def _suppression(value: object) -> Suppression:
     )
 
 
+# The fields only a version 2 record may hold.
+_VERSION_2_KEYS: Final = ("finding", "location", "fix", "url")
+
 _RECORD_KEYS: Final = (
+    "schema",
+    *_VERSION_2_KEYS,
     "subject",
     "check",
     "checker",
@@ -452,12 +476,32 @@ def _weight(table: dict[str, object]) -> int:
     return _integer(table["severity"] if "severity" in table else _required(table, "weight"), "weight")
 
 
+def _version(table: dict[str, object]) -> str | None:
+    """Read `schema`; a record without it is version 1 and may hold no version 2 field."""
+    schema = _optional_text(table, "schema", "schema")
+    if schema is None:
+        held = next((key for key in _VERSION_2_KEYS if table.get(key) is not None), None)
+        if held is not None:
+            msg = f'{held} is a check-result/2 field and the record has no "schema": "check-result/2"'
+            raise OmmaScoreError(msg)
+    elif schema != SCHEMA_ID_2:
+        msg = f"schema {schema!r} is not check-result/2 (a record without schema is check-result/1)"
+        raise OmmaScoreError(msg)
+    return schema
+
+
 def _record(value: object) -> Record:
     try:
         table = _table(value, "record", _RECORD_KEYS)
         part = table.get("part")
         suppression = table.get("suppression")
+        schema = _version(table)
         return Record(
+            schema=schema,
+            finding=None if table.get("finding") is None else _named(table, "finding"),
+            location=_optional_text(table, "location", "location"),
+            fix=_optional_text(table, "fix", "fix"),
+            url=_optional_text(table, "url", "url"),
             subject=_named(table, "subject"),
             check=_named(table, "check"),
             checker=_optional_text(table, "checker", "checker"),
@@ -466,7 +510,7 @@ def _record(value: object) -> Record:
             confidence=_integer(_required(table, "confidence"), "confidence"),
             evidence=_optional_text(table, "evidence", "evidence"),
             part=None if part is None else _part(part),
-            suppression=None if suppression is None else _suppression(suppression),
+            suppression=None if suppression is None else _suppression(suppression, version_2=schema is not None),
         )
     except OmmaScoreError as error:
         raise RecordError(str(error)) from error
@@ -1381,11 +1425,22 @@ def _key(record: Record) -> _Key:
     return record.check, None if record.part is None else (record.part.kind, record.part.id)
 
 
+def _one_finding(was: Record, now: Record) -> bool:
+    """Say whether two records can be one finding: one check and part, and no two different `finding` ids."""
+    return _key(was) == _key(now) and (was.finding is None or now.finding is None or was.finding == now.finding)
+
+
+def _same_id(was: Record, now: Record) -> bool:
+    return was.finding is not None and now.finding is not None
+
+
 def _pair(old: Sequence[Record], new: Sequence[Record]) -> list[int | None]:
-    """Give each new finding the index of its old partner: same evidence first, then same outcome, then any."""
+    """Give each new finding the index of its old partner: same id first, then evidence, then outcome, then any."""
     taken: set[int] = set()
     partner: list[int | None] = [None] * len(new)
     passes: tuple[Callable[[Record, Record], bool], ...] = (
+        lambda o, n: _same_id(o, n) and o.outcome == n.outcome,
+        _same_id,
         lambda o, n: o.outcome == n.outcome and o.evidence == n.evidence,
         lambda o, n: o.outcome == n.outcome,
         lambda _o, _n: True,
@@ -1395,7 +1450,7 @@ def _pair(old: Sequence[Record], new: Sequence[Record]) -> list[int | None]:
             if partner[slot] is not None:
                 continue
             for index, was in enumerate(old):
-                if index not in taken and _key(was) == _key(record) and same(was, record):
+                if index not in taken and _one_finding(was, record) and same(was, record):
                     taken.add(index)
                     partner[slot] = index
                     break

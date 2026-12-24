@@ -108,7 +108,8 @@ read the result. It runs no scripts and needs the <code>ommascore</code> command
 <div class="code"><div class="code-bar"><span>Shell</span><ui-copy data-target="#code-13"><button type="button" aria-label="Copy the Shell code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-13">npx<span class="w"> </span>skills<span class="w"> </span>add<span class="w"> </span>evocaslab/ommascore</code></pre></div>
 <p>Or copy the folder <code>skills/ommascore/</code> into your agent's skills folder (Claude Code: <code>.claude/skills/</code>).</p>
 <p>The machine-readable contract is the record schema (<a href="https://github.com/evocaslab/ommascore/blob/main/schema/check-result-1.schema.json">schema/check-result-1.schema.json</a>,
-also <code>ommascore schema</code>), the <a href="https://github.com/evocaslab/ommascore/blob/main/schema/verdict-report-1.schema.json">report schema</a> of <code>verdict --json</code>, and the exit
+also <code>ommascore schema</code>; version 2, with <code>finding</code>, <code>location</code>, <code>fix</code> and
+<code>url</code>: <a href="https://github.com/evocaslab/ommascore/blob/main/schema/check-result-2.schema.json">schema/check-result-2.schema.json</a>), the <a href="https://github.com/evocaslab/ommascore/blob/main/schema/verdict-report-1.schema.json">report schema</a> of <code>verdict --json</code>, and the exit
 codes of <code>verdict</code>: 0 accept, 1 reject, 2 undecidable.</p>
     </main>
     </div>

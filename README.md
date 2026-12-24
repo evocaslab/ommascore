@@ -151,7 +151,7 @@ A third party checks an implementation against the golden cases with `conformanc
 
 ```bash
 cargo build -p ommascore
-conformance/run.py --adapter "conformance/adapter_cli.py target/debug/ommascore"   # conformance: 38/38 golden cases pass
+conformance/run.py --adapter "conformance/adapter_cli.py target/debug/ommascore"   # conformance: 42/42 golden cases pass
 ```
 
 ## Per part and per subject
@@ -297,7 +297,8 @@ npx skills add evocaslab/ommascore
 Or copy the folder `skills/ommascore/` into your agent's skills folder (Claude Code: `.claude/skills/`).
 
 The machine-readable contract is the record schema ([schema/check-result-1.schema.json](schema/check-result-1.schema.json),
-also `ommascore schema`), the [report schema](schema/verdict-report-1.schema.json) of `verdict --json`, and the exit
+also `ommascore schema`; version 2, with `finding`, `location`, `fix` and
+`url`: [schema/check-result-2.schema.json](schema/check-result-2.schema.json)), the [report schema](schema/verdict-report-1.schema.json) of `verdict --json`, and the exit
 codes of `verdict`: 0 accept, 1 reject, 2 undecidable.
 
 ## Badge

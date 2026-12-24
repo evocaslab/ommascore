@@ -32,7 +32,7 @@
     },
     "CheckResult": {
       "additionalProperties": false,
-      "description": "One result of one check on one subject (`check-result/1`).",
+      "description": "One result of one check on one subject (`check-result/1` or `check-result/2`).",
       "oneOf": [
         {
           "required": [
@@ -72,6 +72,28 @@
             "null"
           ]
         },
+        "finding": {
+          "description": "Which finding of the check this is (version 2): an id that stays when lines move, part of its identity in `diff`.",
+          "pattern": "[^\\t\\n\\u000B\\f\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fix": {
+          "description": "How to fix it (version 2).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "location": {
+          "description": "Where in the part (version 2), such as `path:line`; not part of the identity.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "outcome": {
           "$ref": "#/$defs/Outcome",
           "description": "What happened."
@@ -86,6 +108,14 @@
             }
           ],
           "description": "The piece of the subject it is about."
+        },
+        "schema": {
+          "description": "The record version: `check-result/2`, or absent for `check-result/1`.",
+          "pattern": "^check-result/2$",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "severity": {
           "description": "The old name of `weight`, read for one minor release.",
@@ -109,6 +139,13 @@
             }
           ],
           "description": "A suppression, when the record was looked away from on purpose."
+        },
+        "url": {
+          "description": "The page of the rule or of the finding (version 2).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "weight": {
           "description": "How much the check counts in health, 0-100 (the harm if it fails; a pass of weight 80 earns what a fail costs).\nRead from `severity` too, for one minor release.",
@@ -350,7 +387,7 @@
         },
         "where": {
           "description": "The `where` key: `file:<path>`, `inline:<path:line>` or `baseline:<file>`.",
-          "pattern": "^(file|inline|baseline):[\\s\\S]",
+          "pattern": "^(file|inline|baseline|flag):[\\s\\S]",
           "type": [
             "string",
             "null"

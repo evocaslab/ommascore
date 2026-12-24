@@ -7,6 +7,14 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [0.4.0] - 2026-12-24
 
+### Record version 2
+
+- `check-result/2`: a record that says `"schema": "check-result/2"` may hold `finding`, `location`, `fix`, `url` and a
+  `flag:<name>` skip. Version 1 records are read as before; an older reader refuses a version 2 record. `diff` tells two
+  findings of one rule in one file apart by `finding`. `ommascore schema record-2` prints the schema.
+- `ommascore-import` and `ommascore-sarif` write it with `--record 2`; the default stays version 1.
+- Public API: `CheckResult` gains five fields, `RecordError` three variants, `ommascore_sarif::Options` `version_2`.
+
 ### Changed
 
 - **Breaking:** `strict@2` is now the default policy, in the command, the GitHub Action, the Rust crate

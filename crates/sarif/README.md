@@ -13,7 +13,13 @@ Until the crates are published, from a clone: `cargo run -q -p ommascore-sarif -
 `-`) the log is read from stdin. Exit codes: 0 converted; 2 not converted (not JSON, not SARIF 2.1.0, no runs, bad
 usage), with nothing on stdout, so `ommascore verdict` then rejects an empty input. The converter does not judge.
 
-As a library: `ommascore_sarif::convert(log, &Options { subject, listed_rules_pass })`.
+As a library: `ommascore_sarif::convert(log, &Options { subject, listed_rules_pass, version_2 })`.
+
+`--record 2` (library: `Options::version_2`) writes [`check-result/2`](../../docs/spec.md#version-2-check-result2)
+records: the line goes to `location` and the part is the file; `finding` is the result's `fingerprints` or
+`partialFingerprints.primaryLocationLineHash`, `fix` the first `fixes[].description` and `url` the rule's `helpUri`.
+Use it only when every reader of the records knows version 2 (an older one refuses the whole input), and write the
+baseline again when you switch.
 
 ## Silence is never a pass
 
