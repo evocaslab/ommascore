@@ -500,11 +500,23 @@ then any. New findings under an active suppression are not reported.</p>
 <td>an <code>unknown</code> or <code>error</code> the old run did not have (same check, part and outcome)</td>
 <td>yes</td>
 </tr>
+<tr>
+<td><code>missing_checks</code></td>
+<td>an old <code>pass</code> or <code>good</code> whose check has no record at all in the new run</td>
+<td>yes</td>
+</tr>
 </tbody>
 </table></div>
 <p>A check ran again when the new run has a <code>pass</code>, <code>good</code>, <code>warn</code>, <code>fail</code>, <code>info</code> or <code>n-a</code> record of it, or of the same
 <code>checker</code> (compared without a trailing version), and no <code>unknown</code> or <code>error</code> of it for the same part or for no part.
-<code>health</code> and <code>coverage</code> give the <code>old</code> and <code>new</code> numbers, computed with the policy's <code>[score]</code> table; the accept rules
+<strong>Missing checks.</strong> A checker that is removed, or that stops asking one question, sends nothing, and nothing is not a
+pass. An old <code>pass</code> or <code>good</code> without an active suppression is missing when the new run has no record of its <code>check</code>, of
+any outcome, that speaks about its part: a record with the same part or with no part, and for an old record without a
+part any record of the check. Each check and part is listed once, and one already in <code>unverified</code> is not listed again.
+Old findings are not listed here, as <code>fixed</code> and <code>unverified</code> already judge them; so a tool that reports only findings
+can drop a fixed one. A renamed check or part is one removed and one added: nothing guesses a rename, so <code>diff</code> rejects
+until a person replaces the old run. So does removing a component or file that had passing records.</p>
+<p><code>health</code> and <code>coverage</code> give the <code>old</code> and <code>new</code> numbers, computed with the policy's <code>[score]</code> table; the accept rules
 of the policy are not applied. A command exits 0 for accept, 1 for reject and 2 for undecidable.</p>
 <h2 id="conformance"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-check"/></svg>Conformance</h2>
 <p>An implementation conforms when it gives the expected answer for every file in <a href="https://github.com/evocaslab/ommascore/blob/main/golden/README.md">golden/</a>. Each
@@ -660,6 +672,14 @@ file names its records, policy, day and numbers:</p>
 <tr>
 <td><code>diff/03-checker-did-not-run.json</code></td>
 <td>a finding whose check errored is unverified, not fixed</td>
+</tr>
+<tr>
+<td><code>diff/04-check-that-vanished.json</code></td>
+<td>a check that passed and has no record now rejects</td>
+</tr>
+<tr>
+<td><code>diff/05-parts-and-finding-only.json</code></td>
+<td>a part that is gone is missing; a fixed finding of a findings-only tool is not</td>
 </tr>
 </tbody>
 </table></div>

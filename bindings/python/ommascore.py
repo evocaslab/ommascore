@@ -29,6 +29,7 @@ from typing import Final, TypeIs, override
 
 SCHEMA_ID: Final = "check-result/1"
 REPORT_SCHEMA_ID: Final = "verdict-report/1"
+DIFF_SCHEMA_ID: Final = "diff-report/1"
 DEFAULT_POLICY: Final = "strict@1"
 MAX_SCORE: Final = 100
 MAX_SUPPRESSION_DAYS: Final = 90
@@ -1128,4 +1129,139 @@ def report(records: Sequence[Record], policy: Policy, today: str) -> dict[str, o
             }
             for rule in judged.failed
         ],
+    }
+
+
+# Comparing two runs
+
+type _Key = tuple[str, tuple[PartKind, str] | None]
+
+
+class NoRecordsError(OmmaScoreError):
+    """The new run of a diff is empty: nothing says that anything was checked."""
+
+
+def _key(record: Record) -> _Key:
+    """Give what makes two findings of two runs the same one."""
+    return record.check, None if record.part is None else (record.part.kind, record.part.id)
+
+
+def _pair(old: Sequence[Record], new: Sequence[Record]) -> list[int | None]:
+    """Give each new finding the index of its old partner: same evidence first, then same outcome, then any."""
+    taken: set[int] = set()
+    partner: list[int | None] = [None] * len(new)
+    passes: tuple[Callable[[Record, Record], bool], ...] = (
+        lambda o, n: o.outcome == n.outcome and o.evidence == n.evidence,
+        lambda o, n: o.outcome == n.outcome,
+        lambda _o, _n: True,
+    )
+    for same in passes:
+        for slot, record in enumerate(new):
+            if partner[slot] is not None:
+                continue
+            for index, was in enumerate(old):
+                if index not in taken and _key(was) == _key(record) and same(was, record):
+                    taken.add(index)
+                    partner[slot] = index
+                    break
+    return partner
+
+
+def _not_run_again(finding: Record, new: Sequence[Record]) -> bool:
+    """Say whether the check behind `finding` did not really run in `new`."""
+    check, part = _key(finding)
+    failed_to_run = any(
+        r.outcome in _UNCHECKED and r.check == check and (r.part is None or _key(r)[1] == part) for r in new
+    )
+    checker = _checker_of(finding)
+    ran = any(
+        r.outcome not in _UNCHECKED and (r.check == check or (checker is not None and _checker_of(r) == checker))
+        for r in new
+    )
+    return failed_to_run or not ran
+
+
+def _newly_unchecked(old: Sequence[Record], new: Sequence[Record], params: ScoreParams, today: str) -> list[Record]:
+    """Give the new `unknown` and `error` records beyond those the old run had for the same identity and outcome."""
+    left = [(_key(r), r.outcome) for r in old]
+    fresh: list[Record] = []
+    for record in new:
+        if record.outcome not in _UNCHECKED or params.suppresses(record, today):
+            continue
+        same = (_key(record), record.outcome)
+        if same in left:
+            left.remove(same)
+        else:
+            fresh.append(record)
+    return fresh
+
+
+def _missing_checks(
+    old: Sequence[Record], new: Sequence[Record], reported: Sequence[Record], params: ScoreParams, today: str
+) -> list[Record]:
+    """Give the passes of `old` whose check has no record in `new` about their part."""
+    seen = {_key(r) for r in reported}
+    missing: list[Record] = []
+    for was in old:
+        if was.outcome not in _GOOD or params.suppresses(was, today) or _key(was) in seen:
+            continue
+        if not any(r.check == was.check and (was.part is None or r.part is None or _key(r) == _key(was)) for r in new):
+            seen.add(_key(was))
+            missing.append(was)
+    return missing
+
+
+def diff(old: Sequence[Record], new: Sequence[Record], policy: Policy, today: str) -> dict[str, object]:
+    """Compare two runs of one subject, as `diff-report/1`: the data `ommascore diff --json` prints."""
+    if not new:
+        msg = "the new run has no records: nothing was checked"
+        raise NoRecordsError(msg)
+    params = policy.score
+    health_old = aggregate(old, params, today)
+    health_new = aggregate(new, params, today)
+    firsts = [*old[:1], *new[:1]]
+    _check_input(firsts, today)
+
+    # An old finding under an active suppression was not counted then, so it cannot excuse a new one.
+    old_bad = [r for r in old if r.outcome in _BAD and not params.suppresses(r, today)]
+    # Unsuppressed records choose their partner first: a suppressed twin must not take it from them.
+    new_bad = sorted((r for r in new if r.outcome in _BAD), key=lambda r: params.suppresses(r, today))
+    partner = _pair(old_bad, new_bad)
+
+    failures: list[Record] = []
+    warnings: list[Record] = []
+    for record, index in zip(new_bad, partner, strict=True):
+        if params.suppresses(record, today):
+            continue
+        was = None if index is None else old_bad[index].outcome
+        if record.outcome == Outcome.FAIL and was in {None, Outcome.WARN}:
+            failures.append(record)
+        elif record.outcome == Outcome.WARN and was is None:
+            warnings.append(record)
+    taken = {index for index in partner if index is not None}
+    gone = [r for index, r in enumerate(old_bad) if index not in taken]
+    unverified = [r for r in gone if _not_run_again(r, new)]
+    fixed = [r for r in gone if not _not_run_again(r, new)]
+    unchecked = _newly_unchecked(old, new, params, today)
+    missing = _missing_checks(old, new, unverified, params, today)
+
+    return {
+        "schema": DIFF_SCHEMA_ID,
+        "verdict": "reject" if failures or unverified or unchecked or missing else "accept",
+        "subject": firsts[0].subject if firsts else None,
+        "today": today,
+        "policy": {
+            "name": policy.name,
+            "version": policy.version,
+            "hash": policy.hash,
+            "looser_than_default": policy.is_looser_than_default(),
+        },
+        "health": {"old": health_old.value, "new": health_new.value},
+        "coverage": {"old": health_old.coverage, "new": health_new.coverage},
+        "new_failures": [r.to_dict() for r in failures],
+        "new_warnings": [r.to_dict() for r in warnings],
+        "fixed": [r.to_dict() for r in fixed],
+        "unverified": [r.to_dict() for r in unverified],
+        "unchecked": [r.to_dict() for r in unchecked],
+        "missing_checks": [r.to_dict() for r in missing],
     }

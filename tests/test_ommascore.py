@@ -29,11 +29,13 @@ from ommascore import (
     report,
     verdict,
 )
+from ommascore import diff as compare
 
 ROOT = Path(__file__).parent.parent
 GOLDEN = sorted((ROOT / "golden").glob("*.json"))
 GOLDEN_REPORTS = sorted((ROOT / "golden" / "report").glob("*.json"))
 GOLDEN_FIXES = sorted((ROOT / "golden" / "fix").glob("*.json"))
+GOLDEN_DIFFS = sorted((ROOT / "golden" / "diff").glob("*.json"))
 TODAY = "2026-12-06"
 BASE = '"subject":"r","check":"c","outcome":"fail","weight":50,"confidence":100'
 
@@ -61,8 +63,8 @@ def _text(case: dict[str, object], key: str) -> str:
     return value
 
 
-def _records(case: dict[str, object]) -> list[Record]:
-    results = case["results"]
+def _records(case: dict[str, object], key: str = "results") -> list[Record]:
+    results = case[key]
     assert _is_list(results)
     return [parse_record(json.dumps(result)) for result in results]
 
@@ -71,6 +73,7 @@ def test_the_golden_sets_are_all_there() -> None:
     assert len(GOLDEN) >= 15
     assert len(GOLDEN_REPORTS) >= 3
     assert len(GOLDEN_FIXES) >= 4
+    assert len(GOLDEN_DIFFS) >= 5
 
 
 @pytest.mark.parametrize("path", GOLDEN, ids=[path.stem for path in GOLDEN])
@@ -110,6 +113,19 @@ def test_golden_report(path: Path) -> None:
     built = report(_records(case), Policy.builtin(_text(case, "policy")), _text(case, "today"))
     # As text, so that the order of the keys counts too.
     assert json.dumps(built) == json.dumps(case["report"])
+
+
+@pytest.mark.parametrize("path", GOLDEN_DIFFS, ids=[path.stem for path in GOLDEN_DIFFS])
+def test_golden_diff(path: Path) -> None:
+    case = _case(path)
+    old, new = (_records(case, run) for run in ("old", "new"))
+    built = compare(old, new, Policy.builtin(_text(case, "policy")), _text(case, "today"))
+    assert json.dumps(built) == json.dumps(case["report"])
+
+
+def test_a_diff_against_an_empty_new_run_is_refused() -> None:
+    with pytest.raises(OmmaScoreError, match="nothing was checked"):
+        _ = compare([], [], Policy.builtin("strict@1"), TODAY)
 
 
 @pytest.mark.parametrize("path", GOLDEN_FIXES, ids=[path.stem for path in GOLDEN_FIXES])

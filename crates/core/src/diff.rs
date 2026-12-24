@@ -13,8 +13,10 @@
 //! - **unverified**: any other old finding with no partner, or one whose check has an `unknown` or `error` (with no
 //!   part, or with the same part). It is not counted as fixed.
 //! - **unchecked**: an `unknown` or `error` record in the new run that the old run did not have.
+//! - **missing check**: an old `pass` or `good` whose check has no record at all in the new run, for its part.
 //!
-//! The diff rejects on a new failure, an unverified finding or a new unchecked record: unknown is never green.
+//! The diff rejects on a new failure, an unverified finding, a new unchecked record or a missing check: unknown is
+//! never green.
 
 use std::fmt;
 
@@ -66,6 +68,9 @@ pub struct Diff {
     pub unverified: Vec<CheckResult>,
     /// New `unknown` and `error` records that the old run did not have, in the new run's order.
     pub unchecked: Vec<CheckResult>,
+    /// Old passing records of checks that have no record at all in the new run, one per check and part, in the old
+    /// run's order. A finding that is gone is in `fixed` or `unverified` instead.
+    pub missing_checks: Vec<CheckResult>,
 }
 
 impl Diff {
@@ -91,7 +96,7 @@ impl fmt::Display for Diff {
         let number = |v: Option<u8>| v.map_or_else(|| "unknown".to_owned(), |v| v.to_string());
         write!(
             f,
-            "diff: {}; new failures {}; new warnings {}; fixed {}; unverified {}; newly unchecked {}; health {} -> {}",
+            "diff: {}; new failures {}; new warnings {}; fixed {}; unverified {}; newly unchecked {}; missing checks {}; health {} -> {}",
             match self.verdict {
                 Decision::Accept => "accept",
                 Decision::Reject => "reject",
@@ -101,6 +106,7 @@ impl fmt::Display for Diff {
             self.fixed.len(),
             self.unverified.len(),
             self.unchecked.len(),
+            self.missing_checks.len(),
             number(self.health.old),
             number(self.health.new),
         )?;
@@ -118,6 +124,7 @@ impl fmt::Display for Diff {
             ("new warning", &self.new_warnings),
             ("unverified", &self.unverified),
             ("unchecked", &self.unchecked),
+            ("missing", &self.missing_checks),
         ] {
             for r in records {
                 write!(f, "\n  {label}: {}", r.check)?;
@@ -242,6 +249,33 @@ fn newly_unchecked(
         .collect()
 }
 
+/// The passes of `old` whose check says nothing in `new` about their part: no record of the check for the same part
+/// and none without a part; for a pass without a part, no record of the check at all. Identities in `reported` are left
+/// out.
+fn missing_checks(
+    old: &[CheckResult],
+    new: &[CheckResult],
+    reported: &[CheckResult],
+    score: &ScoreParams,
+    today: &str,
+) -> Vec<CheckResult> {
+    let mut seen: Vec<_> = reported.iter().map(key).collect();
+    let mut missing = Vec::new();
+    for o in old {
+        if o.outcome.polarity() != Polarity::Good || score.suppresses(o, today) {
+            continue;
+        }
+        let covered = new.iter().any(|n| {
+            n.check == o.check && (o.part.is_none() || n.part.is_none() || key(n).1 == key(o).1)
+        });
+        if !covered && !seen.contains(&key(o)) {
+            seen.push(key(o));
+            missing.push(o.clone());
+        }
+    }
+    missing
+}
+
 /// Compare the records of an old and a new run of one subject. `today` (`YYYY-MM-DD`) decides which suppressions hold
 /// in both.
 ///
@@ -307,7 +341,12 @@ pub fn diff(
         .partition(|o| not_run_again(o, new));
     let unchecked = newly_unchecked(old, new, &policy.score, today);
 
-    let reject = !(new_failures.is_empty() && unverified.is_empty() && unchecked.is_empty());
+    let missing_checks = missing_checks(old, new, &unverified, &policy.score, today);
+
+    let reject = !(new_failures.is_empty()
+        && unverified.is_empty()
+        && unchecked.is_empty()
+        && missing_checks.is_empty());
     Ok(Diff {
         schema: DIFF_SCHEMA_ID,
         verdict: if reject {
@@ -331,5 +370,6 @@ pub fn diff(
         fixed,
         unverified,
         unchecked,
+        missing_checks,
     })
 }

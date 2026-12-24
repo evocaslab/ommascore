@@ -340,9 +340,18 @@ then any. New findings under an active suppression are not reported.
 | `fixed` | an old finding with no partner whose check ran again | no |
 | `unverified` | any other old finding with no partner | yes |
 | `unchecked` | an `unknown` or `error` the old run did not have (same check, part and outcome) | yes |
+| `missing_checks` | an old `pass` or `good` whose check has no record at all in the new run | yes |
 
 A check ran again when the new run has a `pass`, `good`, `warn`, `fail`, `info` or `n-a` record of it, or of the same
 `checker` (compared without a trailing version), and no `unknown` or `error` of it for the same part or for no part.
+**Missing checks.** A checker that is removed, or that stops asking one question, sends nothing, and nothing is not a
+pass. An old `pass` or `good` without an active suppression is missing when the new run has no record of its `check`, of
+any outcome, that speaks about its part: a record with the same part or with no part, and for an old record without a
+part any record of the check. Each check and part is listed once, and one already in `unverified` is not listed again.
+Old findings are not listed here, as `fixed` and `unverified` already judge them; so a tool that reports only findings
+can drop a fixed one. A renamed check or part is one removed and one added: nothing guesses a rename, so `diff` rejects
+until a person replaces the old run. So does removing a component or file that had passing records.
+
 `health` and `coverage` give the `old` and `new` numbers, computed with the policy's `[score]` table; the accept rules
 of the policy are not applied. A command exits 0 for accept, 1 for reject and 2 for undecidable.
 
@@ -389,3 +398,5 @@ file names its records, policy, day and numbers:
 | `diff/01-old-debt-does-not-block.json` | a known fail does not reject a diff |
 | `diff/02-new-and-fixed.json` | a warn that became a fail rejects; a fixed finding and a new warning |
 | `diff/03-checker-did-not-run.json` | a finding whose check errored is unverified, not fixed |
+| `diff/04-check-that-vanished.json` | a check that passed and has no record now rejects |
+| `diff/05-parts-and-finding-only.json` | a part that is gone is missing; a fixed finding of a findings-only tool is not |

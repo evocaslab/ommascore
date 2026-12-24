@@ -11,7 +11,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from ommascore import STRICT_TOML, OmmaScoreError, Policy, parse_records, report, verdict
+from ommascore import STRICT_TOML, OmmaScoreError, Policy, diff, parse_records, report, verdict
 
 ROOT = Path(__file__).parent.parent
 TODAY = "2026-12-06"
@@ -221,6 +221,29 @@ def test_generated_record_sets_with_generated_policy_files(binary: str, tmp_path
         _ = policy.write_bytes(_policy_text(rng).encode())
         codes.append(_compare(binary, _input(rng), rng.choice(TODAYS), policy))
     assert {0, 1, 2} <= set(codes)
+
+
+def test_generated_diffs(binary: str, tmp_path: Path) -> None:
+    rng = random.Random(20261224)  # noqa: S311 - seeded test data, not cryptography
+    old, new = tmp_path / "old.jsonl", tmp_path / "new.jsonl"
+    codes: list[int] = []
+    for _ in range(150):
+        texts = _input(rng), _input(rng)
+        for path, text in zip((old, new), texts, strict=True):
+            _ = path.write_bytes(text.encode())
+        today, policy = rng.choice(TODAYS), rng.choice(BUILTINS)
+        args = ["diff", "--json", "--today", today, "--policy", policy, str(old), str(new)]
+        run = subprocess.run([binary, *args], capture_output=True, check=False)  # noqa: S603 - built by this session
+        try:
+            data = diff(parse_records(texts[0]), parse_records(texts[1]), Policy.builtin(policy), today)
+        except OmmaScoreError:
+            expected = 2, ""
+        else:
+            code = 0 if data["verdict"] == "accept" else 1
+            expected = code, json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
+        assert (run.returncode, run.stdout.decode()) == expected, f"{today} {policy}\n{texts!r}"
+        codes.append(expected[0])
+    assert {1, 2} <= set(codes)
 
 
 PLAIN = '"subject":"r","check":"c","outcome":"pass","weight":50,"confidence":1'

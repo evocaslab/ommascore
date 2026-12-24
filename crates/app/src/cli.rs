@@ -28,8 +28,8 @@ const USAGE: &str = "usage:
   ommascore explain [verdict options] [FILE|-]
       the same as verdict --format explain
   ommascore diff [--json] [--policy NAME@VERSION | --policy-file FILE] [--today YYYY-MM-DD] OLD NEW
-      compares two runs of one subject (- for one of them reads stdin): prints the new, fixed and unverified findings
-      and the health change, or with --json one diff-report/1 object;
+      compares two runs of one subject (- for one of them reads stdin): prints the new, fixed and unverified findings,
+      the checks that are gone and the health change, or with --json one diff-report/1 object;
       exit 0 nothing new, 1 a new failure or something no longer checked, 2 undecidable
   ommascore schema [record|verdict|diff]
       prints the JSON Schema of one record (the default), of the verdict report or of the diff report
