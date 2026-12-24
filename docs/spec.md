@@ -271,6 +271,35 @@ critical cap, a suppression that holds longer, any replaced weight), and its ver
 default before, is therefore looser than default: it lacks the three optional rules and holds a suppression for 90 days
 at every severity. `required_checkers` and `required_checks` are never looser, as no built-in policy sets them.
 
+### A policy that extends a built-in one
+
+A policy file may change single values of a built-in policy instead of copying it:
+
+```text
+name = "project"
+version = 1
+extends = "strict@2"
+
+[accept]
+min_certainty = 50
+required_checkers = ["ruff", "gitleaks"]
+
+[score]
+suppression_days = { high = 14 }
+```
+
+- `extends` names a built-in policy, never a file. The file needs its own `name` and `version`; everything else is
+  optional and takes the base's value. Unknown keys and values out of range are refused as in any policy.
+- Tables are merged key by key, at any depth (`suppression_days = { high = 14 }` keeps the other levels); any other
+  value, a list included, replaces the base's. A key cannot be removed: an optional rule of the base is turned off in
+  practice with `max_suppressed_share = 100`, `min_checker_health = 0` or `min_certainty = 0`.
+- The `hash` is the SHA-256 of the base's text followed by the file's, so it covers both. The base's version never
+  changes; a changed file is a changed hash.
+- The report's `policy` gains `base` and `changes`: each key of `[score]` and `[accept]` whose value differs from the
+  base, in key order, with `key` (`accept.min_certainty`), `from` (`null` when the base does not set it), `to` and
+  `looser`, which says whether that change **by itself** is looser than the base. Both are left out when empty.
+- `looser_than_default` is unchanged: the merged policy is compared with `strict@2`.
+
 ### `strict@2`
 
 The default. It is `strict@1` with three optional rules on and suppressions that end sooner for heavier findings. The
@@ -483,6 +512,7 @@ file names its records, policy, day and numbers:
 | `report/04-suppressed-share.json` | a suppressed fail keeps health at 100 but shows in `suppressed_weight_share` |
 | `report/05-replaced-weights.json` | a lowered weight is listed in the report and marks the policy looser |
 | `report/06-strict-2.json` | the default policy's rules, in order |
+| `report/07-extends.json` | a file that extends `strict@2`: base, changes and which of them are looser |
 | `diff/01-old-debt-does-not-block.json` | a known fail does not reject a diff |
 | `diff/02-new-and-fixed.json` | a warn that became a fail rejects; a fixed finding and a new warning |
 | `diff/03-checker-did-not-run.json` | a finding whose check errored is unverified, not fixed |

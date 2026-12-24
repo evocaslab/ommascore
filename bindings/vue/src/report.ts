@@ -43,6 +43,17 @@ export interface PolicyRef {
   version: number;
   hash: string;
   looser_than_default: boolean;
+  /** The built-in policy the file extends; absent when it extends none. */
+  base?: string | null;
+  /** What the file changes in its base; absent when nothing. */
+  changes?: PolicyChange[];
+}
+
+export interface PolicyChange {
+  key: string;
+  from: unknown;
+  to: unknown;
+  looser: boolean;
 }
 
 export interface CapApplied {

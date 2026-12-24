@@ -1,0 +1,10 @@
+{
+  "name": "a policy file extends strict@2: the report names the base and each change",
+  "policy_text": "name = \"project\"\nversion = 1\nextends = \"strict@2\"\n\n[accept]\nmin_certainty = 1\nmax_suppressed_share = 10\nrequired_checks = [\"a\"]\n\n[score]\nsuppression_days = { high = 14 }\n",
+  "today": "2026-12-06",
+  "results": [
+    {"subject": "repo:x", "check": "a", "outcome": "pass", "weight": 80, "confidence": 1},
+    {"subject": "repo:x", "check": "b", "outcome": "pass", "weight": 80, "confidence": 1}
+  ],
+  "report": {"schema": "verdict-report/1", "verdict": "accept", "subject": "repo:x", "today": "2026-12-06", "policy": {"name": "project", "version": 1, "hash": "7dbfa258b399c12a5a7a9393d487b3196e3448447a20a0c64b5a2bf955585758", "looser_than_default": true, "base": "strict@2", "changes": [{"key": "accept.min_certainty", "from": 70, "to": 1, "looser": true}, {"key": "accept.required_checks", "from": null, "to": ["a"], "looser": false}, {"key": "score.suppression_days.high", "from": 30, "to": 14, "looser": false}]}, "health": 100, "health_uncapped": 100, "coverage": 100, "partial": false, "certainty": 1, "cap": null, "suppressed_count": 0, "suppressed_weight_share": 0, "rules": [{"rule": "no_fail_at", "ok": true, "detail": "0 active fail at weight >= 40 and confidence >= 0"}, {"rule": "min_health", "ok": true, "detail": "health 100 >= 90"}, {"rule": "min_coverage", "ok": true, "detail": "coverage 100 % >= 80"}, {"rule": "required_members", "ok": true, "detail": "0 checker(s) did not run"}, {"rule": "suppressions", "ok": true, "detail": "0 valid, 0 expired or without a reason"}, {"rule": "unknown_health", "ok": true, "detail": "health known"}, {"rule": "max_suppressed_share", "ok": true, "detail": "0 % of the weight is suppressed (0 record(s)) <= 10"}, {"rule": "min_checker_health", "ok": true, "detail": "0 checker(s) below health 90"}, {"rule": "min_certainty", "ok": true, "detail": "certainty 1 >= 1"}], "failed": []}
+}

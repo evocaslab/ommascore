@@ -37,7 +37,7 @@ pub use record::{
     SuppressionState,
 };
 pub use report::{Decision, FailedRule, REPORT_SCHEMA_ID, Report, report};
-pub use verdict::{Policy, Verdict, verdict};
+pub use verdict::{Policy, PolicyChange, Verdict, verdict};
 
 /// The JSON Schema of one `check-result/1` record, as committed in `schema/check-result-1.schema.json`.
 #[must_use]

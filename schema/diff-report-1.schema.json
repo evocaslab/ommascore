@@ -247,11 +247,51 @@
         }
       ]
     },
+    "PolicyChange": {
+      "description": "One value a policy file changes in the built-in policy it extends.",
+      "properties": {
+        "from": {
+          "description": "The base's value; `null` when the base does not set the key."
+        },
+        "key": {
+          "description": "The key, as `accept.min_health`.",
+          "type": "string"
+        },
+        "looser": {
+          "description": "This change by itself is looser than the base.",
+          "type": "boolean"
+        },
+        "to": {
+          "description": "The value the file sets."
+        }
+      },
+      "required": [
+        "key",
+        "from",
+        "to",
+        "looser"
+      ],
+      "type": "object"
+    },
     "PolicyRef": {
       "description": "Which policy judged: name, version and file hash.",
       "properties": {
+        "base": {
+          "description": "The built-in policy the file extends; left out when it extends none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "changes": {
+          "description": "What the file changes in its base; left out when nothing.",
+          "items": {
+            "$ref": "#/$defs/PolicyChange"
+          },
+          "type": "array"
+        },
         "hash": {
-          "description": "SHA-256 of the policy file text.",
+          "description": "SHA-256 of the policy file text; with a base, of the base's text followed by the file's.",
           "type": "string"
         },
         "looser_than_default": {

@@ -745,33 +745,118 @@ def _accept(value: object) -> AcceptRules:
     )
 
 
+def _merge(base: dict[str, object], own: object) -> dict[str, object]:
+    """Put every key of `own` over `base`; tables are merged key by key, anything else replaces."""
+    merged = dict(base)
+    if _is_table(own):
+        for key, value in own.items():
+            below = merged.get(key)
+            merged[key] = _merge(below, value) if _is_table(below) and _is_table(value) else value
+    return merged
+
+
+def _leaves(table: dict[str, object]) -> list[tuple[list[str], object]]:
+    """Give the keys that are not tables, as paths, in key order."""
+    out: list[tuple[list[str], object]] = []
+    for key in sorted(table):
+        value = table[key]
+        if _is_table(value):
+            out.extend(([key, *path], leaf) for path, leaf in _leaves(value))
+        else:
+            out.append(([key], value))
+    return out
+
+
+@dataclass(frozen=True)
+class PolicyChange:
+    """One value a policy file changes in the built-in policy it extends."""
+
+    key: str
+    before: object
+    after: object
+    looser: bool
+
+
+def _policy_ref(policy: Policy) -> dict[str, object]:
+    out: dict[str, object] = {
+        "name": policy.name,
+        "version": policy.version,
+        "hash": policy.hash,
+        "looser_than_default": policy.is_looser_than_default(),
+    }
+    if policy.base is not None:
+        out["base"] = policy.base
+    if policy.changes:
+        out["changes"] = [{"key": c.key, "from": c.before, "to": c.after, "looser": c.looser} for c in policy.changes]
+    return out
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Policy:
-    """A named, versioned policy; `hash` is the SHA-256 of the file text."""
+    """A named, versioned policy; `hash` is the SHA-256 of the file text (after its base's, with `extends`)."""
 
     name: str
     version: int
     hash: str
     score: ScoreParams
     accept: AcceptRules
+    base: str | None = None
+    changes: tuple[PolicyChange, ...] = ()
 
     @classmethod
     def parse(cls, text: str) -> Policy:
-        """Read a policy file's text. Read the file as bytes and decode them, so line ends and the hash stay."""
+        """Read a policy file's text. Read the file as bytes and decode them, so line ends and the hash stay.
+
+        A file with `extends = "name@version"` holds only its own name and version and the keys it changes in that
+        built-in policy.
+        """
         try:
             # The Rust reader skips a byte order mark, `tomllib` does not; the hash covers it in both.
             value: object = tomllib.loads(text.removeprefix("\ufeff"))
-            table = _table(value, "policy", ("name", "version", "score", "accept"))
-            return cls(
-                name=_text(_required(table, "name"), "name"),
-                version=_integer(_required(table, "version"), "version", _U32_MAX),
-                hash=hashlib.sha256(text.encode()).hexdigest(),
-                score=_score(_required(table, "score")),
-                accept=_accept(_required(table, "accept")),
-            )
+            if _is_table(value) and "extends" in value:
+                return cls._extending(text, dict(value))
+            return cls._checked(value, hashlib.sha256(text.encode()).hexdigest())
         except (ValueError, RecursionError) as error:
             msg = f"policy file is invalid: {error}"
             raise PolicyError(msg) from error
+
+    @classmethod
+    def _checked(cls, value: object, digest: str) -> Policy:
+        table = _table(value, "policy", ("name", "version", "score", "accept"))
+        return cls(
+            name=_text(_required(table, "name"), "name"),
+            version=_integer(_required(table, "version"), "version", _U32_MAX),
+            hash=digest,
+            score=_score(_required(table, "score")),
+            accept=_accept(_required(table, "accept")),
+        )
+
+    @classmethod
+    def _extending(cls, text: str, own: dict[str, object]) -> Policy:
+        base_id = _text(own.pop("extends"), "extends")
+        base = cls.builtin(base_id)
+        base_text = _BUILTINS[base_id]
+        if "name" not in own or "version" not in own:
+            msg = "a policy that extends another needs its own name and version"
+            raise OmmaScoreError(msg)
+        table: dict[str, object] = tomllib.loads(base_text)
+        digest = hashlib.sha256((base_text + text).encode()).hexdigest()
+        policy = cls._checked(_merge(table, own), digest)
+        changes: list[PolicyChange] = []
+        for path, value in _leaves(own):
+            if path[0] not in ("score", "accept"):
+                continue
+            single = value
+            for key in reversed(path):
+                single = {key: single}
+            only = cls._checked(_merge(table, single), "")
+            if (only.score, only.accept) == (base.score, base.accept):
+                continue
+            before: object = table
+            for key in path:
+                before = before.get(key) if _is_table(before) else None
+            changes.append(PolicyChange(".".join(path), before, value, only.is_looser_than(base)))
+        return replace(policy, base=base_id, changes=tuple(changes))
 
     @classmethod
     def builtin(cls, policy_id: str = DEFAULT_POLICY) -> Policy:
@@ -1209,12 +1294,7 @@ def report(records: Sequence[Record], policy: Policy, today: str) -> dict[str, o
         "verdict": "accept" if judged.accept else "reject",
         "subject": records[0].subject if records else None,
         "today": today,
-        "policy": {
-            "name": policy.name,
-            "version": policy.version,
-            "hash": policy.hash,
-            "looser_than_default": policy.is_looser_than_default(),
-        },
+        "policy": _policy_ref(policy),
         "health": health.value,
         "health_uncapped": health.uncapped,
         "coverage": health.coverage,
@@ -1354,12 +1434,7 @@ def diff(old: Sequence[Record], new: Sequence[Record], policy: Policy, today: st
         "verdict": "reject" if failures or unverified or unchecked or missing else "accept",
         "subject": firsts[0].subject if firsts else None,
         "today": today,
-        "policy": {
-            "name": policy.name,
-            "version": policy.version,
-            "hash": policy.hash,
-            "looser_than_default": policy.is_looser_than_default(),
-        },
+        "policy": _policy_ref(policy),
         "health": {"old": health_old.value, "new": health_new.value},
         "coverage": {"old": health_old.coverage, "new": health_new.coverage},
         "new_failures": [r.to_dict() for r in failures],

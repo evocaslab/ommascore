@@ -83,6 +83,8 @@ test("every report case, the whole report", () => {
   assert.ok(files.length >= 3);
   for (const file of files) {
     const c = JSON.parse(read(`golden/report/${file}`));
+    // The page offers the built-in policies only: it does not merge a file that `extends` one. Rust and Python do.
+    if (/^extends = /m.test(c.policy_text ?? "")) continue;
     assert.deepEqual(judge(c), c.report, file);
   }
 });

@@ -132,6 +132,9 @@ pub enum PolicyError {
     /// A `[score.weights]` key that names nothing or the same checker twice.
     #[error("[score.weights]: {0}")]
     Weights(String),
+    /// A file with `extends` must name itself.
+    #[error("policy file is invalid: a policy that extends another needs its own name and version")]
+    Unnamed,
     /// `name@version` names no built-in policy.
     #[error("unknown policy {0:?}; built in: strict@2, strict@1, standard@1")]
     Unknown(String),
@@ -153,8 +156,12 @@ pub struct Policy {
     pub name: String,
     /// The policy version (`1`).
     pub version: u32,
-    /// SHA-256 of the file text, lowercase hex.
+    /// SHA-256 of the file text, lowercase hex; with `extends`, of the base's text followed by the file's.
     pub hash: String,
+    /// The built-in policy this one `extends`, if any.
+    pub base: Option<String>,
+    /// What the file changes in its base, in key order; empty without a base.
+    pub changes: Vec<PolicyChange>,
     /// How health is computed.
     pub score: ScoreParams,
     /// The rules that must all hold.
@@ -162,12 +169,43 @@ pub struct Policy {
 }
 
 impl Policy {
-    /// Parse a policy file's text.
+    /// Parse a policy file's text. A file with `extends = "name@version"` holds only its own name and version and
+    /// the keys it changes in that built-in policy.
     ///
     /// # Errors
-    /// [`PolicyError`] for invalid TOML, a `warn_credit` outside 0..=1 or a threshold above 100.
+    /// [`PolicyError`] for invalid TOML, an unknown base, a `warn_credit` outside 0..=1 or a threshold above 100.
     pub fn parse(text: &str) -> Result<Self, PolicyError> {
-        let f: PolicyFile = toml::from_str(text).map_err(|e| PolicyError::Parse(e.to_string()))?;
+        let own: toml::Table = toml::from_str(text).map_err(|e| invalid(&e))?;
+        if own.contains_key("extends") {
+            return Self::extending(text, own);
+        }
+        // Read from the text, not the table: the error then names the line.
+        let file: PolicyFile = toml::from_str(text).map_err(|e| invalid(&e))?;
+        Self::checked(file, sha256_hex(&[text]))
+    }
+
+    /// The policy of a file that extends a built-in one.
+    fn extending(text: &str, mut own: toml::Table) -> Result<Self, PolicyError> {
+        let id = match own.remove("extends") {
+            Some(toml::Value::String(id)) => id,
+            _ => return Err(PolicyError::Parse("extends is not a text".to_owned())),
+        };
+        let base_text = builtin_text(&id)?;
+        if !(own.contains_key("name") && own.contains_key("version")) {
+            return Err(PolicyError::Unnamed);
+        }
+        let table: toml::Table = toml::from_str(base_text).map_err(|e| invalid(&e))?;
+        let mut merged = table.clone();
+        merge(&mut merged, &own);
+        let file = read_table(merged)?;
+        let mut policy = Self::checked(file, sha256_hex(&[base_text, text]))?;
+        policy.changes = changes(&table, &own, &Self::parse(base_text)?);
+        policy.base = Some(id);
+        Ok(policy)
+    }
+
+    /// Refuse a value out of range.
+    fn checked(f: PolicyFile, hash: String) -> Result<Self, PolicyError> {
         if !(0.0..=1.0).contains(&f.score.warn_credit) {
             return Err(PolicyError::WarnCredit(f.score.warn_credit.to_string()));
         }
@@ -210,16 +248,12 @@ impl Policy {
         {
             return Err(PolicyError::Threshold("critical_cap"));
         }
-        let digest = Sha256::digest(text.as_bytes());
-        let hash = digest.iter().fold(String::with_capacity(64), |mut s, b| {
-            s.push(hex_digit(b >> 4));
-            s.push(hex_digit(b & 0x0f));
-            s
-        });
         Ok(Self {
             name: f.name,
             version: f.version,
             hash,
+            base: None,
+            changes: Vec::new(),
             score: f.score,
             accept: f.accept,
         })
@@ -230,13 +264,7 @@ impl Policy {
     /// # Errors
     /// [`PolicyError::Unknown`] for any other name.
     pub fn builtin(id: &str) -> Result<Self, PolicyError> {
-        let text = match id {
-            "strict@2" => STRICT_2_TOML,
-            "strict@1" => STRICT_TOML,
-            "standard@1" => STANDARD_TOML,
-            other => return Err(PolicyError::Unknown(other.to_owned())),
-        };
-        Self::parse(text)
+        Self::parse(builtin_text(id)?)
     }
 
     /// The default policy, `strict@2`.
@@ -266,6 +294,8 @@ impl Policy {
             version: self.version,
             hash: self.hash.clone(),
             looser_than_default: self.is_looser_than_default(),
+            base: self.base.clone(),
+            changes: self.changes.clone(),
         }
     }
 
@@ -344,6 +374,113 @@ impl Policy {
     }
 }
 
+/// The text of a built-in policy.
+fn builtin_text(id: &str) -> Result<&'static str, PolicyError> {
+    match id {
+        "strict@2" => Ok(STRICT_2_TOML),
+        "strict@1" => Ok(STRICT_TOML),
+        "standard@1" => Ok(STANDARD_TOML),
+        other => Err(PolicyError::Unknown(other.to_owned())),
+    }
+}
+
+fn invalid(error: &toml::de::Error) -> PolicyError {
+    PolicyError::Parse(error.to_string())
+}
+
+fn read_table(table: toml::Table) -> Result<PolicyFile, PolicyError> {
+    toml::Value::Table(table)
+        .try_into()
+        .map_err(|e| invalid(&e))
+}
+
+/// Put every key of `own` over `into`; tables are merged key by key, anything else replaces.
+fn merge(into: &mut toml::Table, own: &toml::Table) {
+    for (key, value) in own {
+        match (into.get_mut(key), value) {
+            (Some(toml::Value::Table(into)), toml::Value::Table(own)) => merge(into, own),
+            _ => {
+                into.insert(key.clone(), value.clone());
+            }
+        }
+    }
+}
+
+/// The keys of `table` that are not tables, as paths, in key order.
+fn leaves(table: &toml::Table) -> Vec<(Vec<String>, toml::Value)> {
+    let mut out = Vec::new();
+    for (key, value) in table {
+        match value {
+            toml::Value::Table(inner) => {
+                out.extend(leaves(inner).into_iter().map(|(mut path, v)| {
+                    path.insert(0, key.clone());
+                    (path, v)
+                }))
+            }
+            other => out.push((vec![key.clone()], other.clone())),
+        }
+    }
+    out
+}
+
+/// What each key of the file's `[score]` and `[accept]` changes in the base; a key set to the base's own value is
+/// left out. Each change is judged by itself: the base with only that key replaced.
+fn changes(base_table: &toml::Table, own: &toml::Table, base: &Policy) -> Vec<PolicyChange> {
+    let mut out = Vec::new();
+    for (path, value) in leaves(own) {
+        if !matches!(path.first().map(String::as_str), Some("score" | "accept")) {
+            continue;
+        }
+        let single = path
+            .iter()
+            .rev()
+            .fold(None, |inner: Option<toml::Table>, key| {
+                let entry = inner.map_or_else(|| value.clone(), toml::Value::Table);
+                Some(toml::Table::from_iter([(key.clone(), entry)]))
+            });
+        let mut table = base_table.clone();
+        merge(&mut table, &single.unwrap_or_default());
+        let only = read_table(table).and_then(|f| Policy::checked(f, String::new()));
+        if only
+            .as_ref()
+            .is_ok_and(|p| p.score == base.score && p.accept == base.accept)
+        {
+            continue;
+        }
+        let from = path.split_first().and_then(|(first, rest)| {
+            rest.iter()
+                .try_fold(base_table.get(first)?, |at, key| at.get(key))
+        });
+        out.push(PolicyChange {
+            key: path.join("."),
+            from: from.map_or(serde_json::Value::Null, json),
+            to: json(&value),
+            looser: only.map_or(true, |p| p.is_looser_than(base)),
+        });
+    }
+    out
+}
+
+/// A TOML value of a policy as JSON.
+fn json(value: &toml::Value) -> serde_json::Value {
+    serde_json::to_value(value).unwrap_or_default()
+}
+
+/// SHA-256 of the texts one after another, lowercase hex.
+fn sha256_hex(texts: &[&str]) -> String {
+    let mut sha = Sha256::new();
+    for text in texts {
+        sha.update(text.as_bytes());
+    }
+    sha.finalize()
+        .iter()
+        .fold(String::with_capacity(64), |mut s, b| {
+            s.push(hex_digit(b >> 4));
+            s.push(hex_digit(b & 0x0f));
+            s
+        })
+}
+
 /// Refuse a weight above 100, a blank key and two keys that name one checker.
 fn check_weights(weights: &Weights) -> Result<(), PolicyError> {
     let all = weights.checks.iter().chain(&weights.checkers);
@@ -391,10 +528,29 @@ pub struct PolicyRef {
     pub name: String,
     /// The policy version.
     pub version: u32,
-    /// SHA-256 of the policy file text.
+    /// SHA-256 of the policy file text; with a base, of the base's text followed by the file's.
     pub hash: String,
     /// The policy accepts something the default policy rejects.
     pub looser_than_default: bool,
+    /// The built-in policy the file extends; left out when it extends none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
+    /// What the file changes in its base; left out when nothing.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<PolicyChange>,
+}
+
+/// One value a policy file changes in the built-in policy it extends.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct PolicyChange {
+    /// The key, as `accept.min_health`.
+    pub key: String,
+    /// The base's value; `null` when the base does not set the key.
+    pub from: serde_json::Value,
+    /// The value the file sets.
+    pub to: serde_json::Value,
+    /// This change by itself is looser than the base.
+    pub looser: bool,
 }
 
 /// The answer: accept or reject, with the rules and the health behind it.
@@ -849,6 +1005,64 @@ mod tests {
     /// The policy the engine tests were written for.
     fn strict_1() -> Policy {
         Policy::builtin("strict@1").unwrap()
+    }
+
+    fn extending(rest: &str) -> Result<Policy, PolicyError> {
+        Policy::parse(&format!(
+            "name = \"mine\"\nversion = 1\nextends = \"strict@2\"\n{rest}"
+        ))
+    }
+
+    #[test]
+    fn a_policy_that_extends_changes_only_what_it_names() {
+        let same = extending("").unwrap();
+        assert_eq!(same.accept, Policy::strict().accept);
+        assert_eq!(same.score, Policy::strict().score);
+        assert_ne!(same.hash, Policy::strict().hash);
+        assert!(same.changes.is_empty() && !same.is_looser_than_default());
+        let p = extending(
+            "[accept]\nmin_health = 80\nmin_coverage = 90\nmin_checker_health = 90\n[score]\nsuppression_days = { high = 14 }\n",
+        )
+        .unwrap();
+        assert_eq!(p.base.as_deref(), Some("strict@2"));
+        assert_eq!(p.accept.min_health, 80);
+        assert_eq!(
+            p.score.suppression_days.levels().first(),
+            Policy::strict().score.suppression_days.levels().first()
+        );
+        let got: Vec<(&str, bool)> = p
+            .changes
+            .iter()
+            .map(|c| (c.key.as_str(), c.looser))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("accept.min_coverage", false),
+                ("accept.min_health", true),
+                ("score.suppression_days.high", false),
+            ]
+        );
+        assert!(p.is_looser_than_default());
+    }
+
+    #[test]
+    fn a_policy_that_extends_is_refused_when_it_cannot_be_read() {
+        let typo = extending("[accept]\nmin_helth = 80\n").unwrap_err();
+        assert!(typo.to_string().contains("min_helth"), "{typo}");
+        assert!(extending("[nothing]\n").is_err());
+        assert_eq!(
+            extending("[accept]\nmin_health = 101\n"),
+            Err(PolicyError::Threshold("min_health"))
+        );
+        assert_eq!(
+            Policy::parse("name = \"m\"\nversion = 1\nextends = \"strict@9\"\n"),
+            Err(PolicyError::Unknown("strict@9".to_owned()))
+        );
+        assert_eq!(
+            Policy::parse("extends = \"strict@2\"\n"),
+            Err(PolicyError::Unnamed)
+        );
     }
 
     /// `strict@1` with extra `[accept]` lines.

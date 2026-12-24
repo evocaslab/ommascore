@@ -148,6 +148,21 @@ fn headline(r: &Report) -> String {
     if r.partial {
         text.push_str("; partial (under 50 % checked)");
     }
+    if let Some(base) = &r.policy.base {
+        put!(text, "; extends {base}");
+        let each: Vec<String> = r
+            .policy
+            .changes
+            .iter()
+            .map(|c| {
+                let looser = if c.looser { " (looser)" } else { "" };
+                format!("{} {} -> {}{looser}", c.key, c.from, c.to)
+            })
+            .collect();
+        if !each.is_empty() {
+            put!(text, " with {}", each.join(", "));
+        }
+    }
     if !r.replaced_weights.is_empty() {
         let each: Vec<String> = r
             .replaced_weights

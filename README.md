@@ -97,6 +97,18 @@ required_checks = ["tests"]               # check ids
 `required_members` then rejects when one of them has no `pass`, `good`, `warn` or `fail` record, also with
 `required_members = "any"`. Details: [docs/spec.md](docs/spec.md#policies).
 
+To change a few values of a built-in policy without copying it, a file can extend it; the report names the base and
+each change, and whether it is looser ([rules](docs/spec.md#a-policy-that-extends-a-built-in-one)):
+
+```toml
+name = "project"
+version = 1
+extends = "strict@2"
+
+[accept]
+required_checkers = ["ruff", "gitleaks"]
+```
+
 ## Machine-readable output
 
 `verdict --json` prints one JSON object (`verdict-report/1`) instead of the line, with the same exit code:

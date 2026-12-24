@@ -16,6 +16,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- A policy file may `extends = "strict@2"` (or another built-in) and hold only what it changes; the report's `policy`
+  then names the `base` and each of the `changes`, with whether it is looser. `Policy` and `PolicyRef` gain `base` and
+  `changes` (public API change).
 - `verdict-report/1` gains `certainty`, how sure the checkers were (the weighted mean `confidence` of the counted
   records, `null` when there are none), and a policy may set `[accept] min_certainty = N`. `Health` and `Report` gain a
   field and `AcceptRules` a member (public API change). `strict@1` and `standard@1` do not have the rule.
