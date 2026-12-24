@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use ommascore_core::{CheckResult, Outcome, Part, PartKind};
+use ommascore_core::{CheckResult, Outcome, Part, PartKind, SCHEMA_ID_2};
 use serde_json::Value;
 
 /// The only SARIF version read.
@@ -23,6 +23,9 @@ pub struct Options {
     /// Count each rule a tool lists and reported nothing for as a pass. Off unless the caller knows the tool lists
     /// the rules it ran: many tools list every rule they have, or only the ones that hit.
     pub listed_rules_pass: bool,
+    /// Write `check-result/2`: the line is `location` and the part the file, and `finding`, `fix` and `url` are filled
+    /// where the log states them. Only for a consumer that reads version 2.
+    pub version_2: bool,
 }
 
 /// Why a log gives no records at all.
@@ -69,6 +72,7 @@ struct Run<'a> {
     json: &'a Value,
     subject: &'a str,
     checker: Option<String>,
+    version_2: bool,
 }
 
 impl<'a> Run<'a> {
@@ -84,11 +88,17 @@ impl<'a> Run<'a> {
             json,
             subject: &options.subject,
             checker,
+            version_2: options.version_2,
         }
     }
 
     fn record(&self, check: &str, outcome: Outcome, weight: u8, confidence: u8) -> CheckResult {
         CheckResult {
+            schema: self.version_2.then(|| SCHEMA_ID_2.to_owned()),
+            finding: None,
+            location: None,
+            fix: None,
+            url: None,
             subject: self.subject.to_owned(),
             check: check.to_owned(),
             checker: self.checker.clone(),
@@ -99,6 +109,13 @@ impl<'a> Run<'a> {
             part: None,
             suppression: None,
         }
+    }
+
+    /// Say which part, and in version 2 which line of it, a record is about.
+    fn place(&self, record: &mut CheckResult, result: &Value) {
+        let (part, location) = part(result, self.version_2);
+        record.part = part;
+        record.location = location;
     }
 
     /// A record about the run itself.
@@ -214,7 +231,7 @@ impl<'a> Run<'a> {
             Ok(record) => record,
             Err(why) => {
                 let mut r = self.about_run(id, Outcome::Error, &format!("unreadable: {why}"));
-                r.part = part(result);
+                self.place(&mut r, result);
                 r
             }
         }
@@ -278,7 +295,12 @@ impl<'a> Run<'a> {
         }
         let mut record = self.record(id, outcome, weight, confidence);
         record.evidence = Some(one_line(&evidence)).filter(|e| !e.is_empty());
-        record.part = part(result);
+        self.place(&mut record, result);
+        if self.version_2 {
+            record.finding = fingerprint(result);
+            record.fix = text_line(&result["fixes"][0]["description"]["text"]);
+            record.url = text_line(rule.map_or(&Value::Null, |r| &r["helpUri"]));
+        }
         Ok(record)
     }
 
@@ -438,29 +460,55 @@ fn one_line(text: &str) -> String {
         .collect()
 }
 
-/// The file of the first location, else its first logical package.
-fn part(result: &Value) -> Option<Part> {
+/// A string as one line, none when absent or blank.
+fn text_line(value: &Value) -> Option<String> {
+    value
+        .as_str()
+        .map(one_line)
+        .filter(|t| !t.trim().is_empty())
+}
+
+/// An id of the finding that stays when lines move: the tool's fingerprints, else the line hash `CodeQL` writes.
+fn fingerprint(result: &Value) -> Option<String> {
+    result["fingerprints"]
+        .as_object()
+        .and_then(|all| all.values().find_map(text_line))
+        .or_else(|| text_line(&result["partialFingerprints"]["primaryLocationLineHash"]))
+}
+
+/// The file of the first location, else its first logical package. In version 2 the line is the second value instead
+/// of a part of the id.
+fn part(result: &Value, version_2: bool) -> (Option<Part>, Option<String>) {
     let location = &result["locations"][0];
     let uri = location["physicalLocation"]["artifactLocation"]["uri"].as_str();
     if let Some(uri) = uri {
         let path = uri.strip_prefix("file://").unwrap_or(uri);
         let path = path.strip_prefix("./").unwrap_or(path);
         let line = location["physicalLocation"]["region"]["startLine"].as_u64();
-        let id = line.map_or_else(|| path.to_owned(), |l| format!("{path}:{l}"));
-        return Some(Part {
+        let at = line.map(|l| format!("{path}:{l}"));
+        let (id, location) = if version_2 {
+            (path.to_owned(), at)
+        } else {
+            (at.unwrap_or_else(|| path.to_owned()), None)
+        };
+        let part = Part {
             kind: PartKind::File,
             id,
             parent: None,
-        });
+        };
+        return (Some(part), location);
     }
-    let package =
-        list(&location["logicalLocations"]).find(|l| l["kind"].as_str() == Some("package"))?;
-    let id = package["fullyQualifiedName"]
-        .as_str()
-        .or_else(|| package["name"].as_str())?;
-    Some(Part {
-        kind: PartKind::Dependency,
-        id: id.to_owned(),
-        parent: None,
-    })
+    let package = list(&location["logicalLocations"])
+        .find(|l| l["kind"].as_str() == Some("package"))
+        .and_then(|p| {
+            p["fullyQualifiedName"]
+                .as_str()
+                .or_else(|| p["name"].as_str())
+        })
+        .map(|id| Part {
+            kind: PartKind::Dependency,
+            id: id.to_owned(),
+            parent: None,
+        });
+    (package, None)
 }

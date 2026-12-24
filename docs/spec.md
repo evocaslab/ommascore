@@ -4,7 +4,7 @@ OmmaScore is an open standard for a checking score: tools write one record per c
 records the same health number, coverage and accept or reject verdict. This page is the whole rule set, in no
 programming language. The Rust crate in this repository is one implementation of it.
 
-Version: `check-result/1` records, `verdict-report/1` reports, policies `strict@2`, `strict@1` and `standard@1`. Where this page
+Version: `check-result/1` and `check-result/2` records, `verdict-report/1` reports, policies `strict@2`, `strict@1` and `standard@1`. Where this page
 and a [golden case](../golden/README.md) disagree, it is a bug: report it.
 
 ## Terms
@@ -56,6 +56,30 @@ release, and a writer writes `weight`.
 A severity label exists only for `fail` and `warn`, and is read from `weight`: 0 info, 1 to 39 low, 40 to 69 medium,
 70 to 89 high, 90 to 100 critical.
 
+## Version 2: `check-result/2`
+
+A version 2 record is a version 1 record that says `"schema": "check-result/2"` and may hold more; its schema is
+[check-result-2.schema.json](../schema/check-result-2.schema.json).
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `schema` | yes | `check-result/2`; a record without it is `check-result/1` |
+| `finding` | no | which finding of the check this is: text with at least one character that is not white space, stable when lines move; part of the identity in [`diff`](#comparing-two-runs-diff-report1) |
+| `location` | no | where in the part, such as `path:line`; not part of the identity, so write the part as the file |
+| `fix` | no | how to fix it |
+| `url` | no | the page of the rule or of the finding |
+
+It also allows one more kind of `suppression.where`: `flag:<name>`, a skip given to one run by a command flag.
+
+- A reader of version 2 accepts both versions, also mixed in one set. A record without `schema` that holds `finding`,
+  `location`, `fix`, `url` or a `flag:` skip is refused, as is any other `schema`.
+- A reader of version 1 refuses a version 2 record for its unknown key, so the set is undecidable: nothing is dropped
+  unseen. Release readers before producers.
+- A producer writes version 1 unless it needs a new field. The new fields change no number: health, coverage and the
+  verdict are the same as without them.
+- A report holds a record as it was read, its version 2 fields included, so a consumer that validates a
+  `verdict-report/1` or `diff-report/1` against an older copy of the schema refuses a report of version 2 records.
+
 ## Producers: weight and confidence
 
 This section is guidance; a reader accepts any value from 0 to 100. Both numbers are **judgments** of whoever writes
@@ -93,7 +117,8 @@ The whole set is refused (undecidable) when any of these holds:
 - the records name more than one `subject` (compared as written; suppressed and uncounted records included);
 - the day of judging, `today`, or a record's `suppression.added` or `suppression.until`, is not a real calendar date
   written `YYYY-MM-DD`;
-- `suppression.where` is not `file:<path>`, `inline:<path:line>` or `baseline:<file>` with something after the colon;
+- `suppression.where` is not `file:<path>`, `inline:<path:line>` or `baseline:<file>` (or, in a version 2 record,
+  `flag:<name>`) with something after the colon;
 - the policy is unknown or invalid.
 
 `today` is an input, so the same records and the same day always give the same answer.
@@ -449,10 +474,13 @@ command appends this list to a reject; the report `verdict-report/1` does not ho
 [diff-report-1.schema.json](../schema/diff-report-1.schema.json). Two subjects, or a new run without any record, are
 undecidable.
 
-A finding is a `fail` or `warn`. Its identity is its `check` and its part (`kind` and `id`); evidence is not part of
-it, as line numbers move. Old findings under an active suppression are set aside. Each new finding takes at most one old
-finding of its identity, the unsuppressed new ones first, in three passes: same outcome and evidence, then same outcome,
-then any. New findings under an active suppression are not reported.
+A finding is a `fail` or `warn`. Its identity is its `check`, its part (`kind` and `id`) and, when it has one, its
+`finding` id (version 2); evidence and `location` are not part of it, as line numbers move. Two records with different
+`finding` ids are two findings, so one fixed and another added is seen; a record without an id can be any finding of its
+check and part, so a version 1 baseline still compares. Old findings under an active suppression are set aside. Each new
+finding takes at most one old finding, the unsuppressed new ones first, in these passes: the same `finding` id and
+outcome, the same id, the same outcome and evidence, the same outcome, then any. New findings under an active
+suppression are not reported.
 
 | List | Holds | Rejects |
 | --- | --- | --- |
@@ -540,6 +568,10 @@ file names its records, policy, day and numbers:
 | `36-strict-2-suppressed-unsure-criticals.json` | suppressed records weigh at confidence 100 |
 | `37-strict-2-unsure-pass-of-one-tool.json` | the minimum certainty holds for each checker |
 | `38-strict-2-one-unsure-warning.json` | an unsure warning alone does not fail the minimum certainty |
+| `39-record-version-2.json` | a version 2 record is read, and a `flag:` skip holds |
+| `40-version-2-field-in-version-1.json` | a version 2 field without `schema` refuses the set |
+| `41-flag-suppression-in-version-1.json` | a `flag:` skip is version 2 only |
+| `42-unknown-record-version.json` | an unknown record version refuses the set |
 | `fix/01-the-blocking-fail.json` | the minimal fix of a blocking fail |
 | `fix/02-the-heaviest-warnings.json` | the heaviest warnings, to reach `min_health` |
 | `fix/03-nothing-to-fix.json` | no fix when a required checker sent nothing |
@@ -552,6 +584,7 @@ file names its records, policy, day and numbers:
 | `report/06-strict-2.json` | the default policy's rules, in order |
 | `report/07-extends.json` | a file that extends `strict@2`: base, changes and which of them are looser |
 | `report/08-undated-suppression.json` | a skip without an `added` date does not hold, and the detail says so |
+| `report/09-record-version-2.json` | a failed rule's records keep the version 2 fields |
 | `diff/01-old-debt-does-not-block.json` | a known fail does not reject a diff |
 | `diff/02-new-and-fixed.json` | a warn that became a fail rejects; a fixed finding and a new warning |
 | `diff/03-checker-did-not-run.json` | a finding whose check errored is unverified, not fixed |
@@ -566,3 +599,6 @@ file names its records, policy, day and numbers:
 | `diff/12-finding-gone-of-a-findings-only-tool.json` | a `gone` fail of a findings-only tool is listed only |
 | `diff/13-finding-turned-not-applicable.json` | a `fail` that now says `n-a` rejects |
 | `diff/14-unknown-turned-info.json` | an `unknown` that now says `info` rejects |
+| `diff/15-swapped-finding.json` | one finding fixed and another added is seen by the `finding` id |
+| `diff/16-finding-that-moved.json` | the same `finding` id on another line is one finding |
+| `diff/17-finding-id-new-since-the-baseline.json` | a baseline without ids pairs with a finding that has one |

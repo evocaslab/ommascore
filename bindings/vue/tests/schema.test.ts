@@ -58,6 +58,11 @@ const objects: {
 } = {
   CapApplied: { rule: true, fails: true, health_max: true },
   CheckResult: {
+    schema: true,
+    finding: true,
+    location: true,
+    fix: true,
+    url: true,
     subject: true,
     check: true,
     outcome: true,
