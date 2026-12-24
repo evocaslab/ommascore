@@ -14,8 +14,8 @@ except for the first upload of a new crate (below).
 | no such crate | uploads it with the temporary secret; without the secret it uploads no crate at all and fails |
 | no answer, or any other | fails |
 
-It builds every package first, in a step without a token. When `publish` fails, use "Re-run failed jobs": what was uploaded is skipped. "Re-run all jobs" stops at the job
-`release`, because the GitHub release exists.
+It builds every package first, in a step without a token. When `publish` fails, use "Re-run failed jobs": what was
+uploaded is skipped. "Re-run all jobs" stops at the job `release`, because the GitHub release exists.
 
 ## First upload of a new crate
 
@@ -68,7 +68,8 @@ fail.
 - `release.yml` starts on a `v*` tag, never on a pull request. A pull request from a fork gets no secrets; one from a
   branch of this repository is kept out by the tag rule of step 1.
 - One step has the value, "Upload the new crates". The plan step gets only whether it is set. Dependencies are built in
-  an earlier step, so none of their code runs beside the token.
+  an earlier step, so their build scripts are not given the token. They do run on the same machine: `Cargo.lock` and the
+  7-day cooldown are what keeps a bad one out.
 - GitHub masks the value in logs, and no step prints it. `tests/test_crates_plan.py` checks where the workflows name it.
 
 A published version cannot be replaced: yank a bad one and release the next patch.
