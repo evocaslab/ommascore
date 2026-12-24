@@ -1,5 +1,5 @@
 {
-  "name": "the pass of one part is gone (missing); a finding of a findings-only tool is gone while the tool ran (fixed)",
+  "name": "the pass of one part is gone (missing); a finding of a findings-only tool is gone while the tool ran (gone, not fixed: nothing says the run finished)",
   "policy": "strict@1",
   "today": "2026-12-06",
   "old": [
@@ -13,5 +13,5 @@
     {"subject":"repo:x","check":"eval-use","outcome":"warn","weight":40,"confidence":100,"checker":"scanner 1.1"},
     {"subject":"repo:x","check":"readme","outcome":"pass","weight":20,"confidence":100,"part":{"kind":"component","id":"docs"}}
   ],
-  "report": {"schema":"diff-report/1","verdict":"reject","subject":"repo:x","today":"2026-12-06","policy":{"name":"strict","version":1,"hash":"fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5","looser_than_default":true},"health":{"old":49,"new":86},"coverage":{"old":100,"new":100},"new_failures":[],"new_warnings":[{"subject":"repo:x","check":"eval-use","checker":"scanner 1.1","outcome":"warn","weight":40,"confidence":100}],"fixed":[{"subject":"repo:x","check":"sql-injection","checker":"scanner 1.0","outcome":"fail","weight":90,"confidence":100}],"unverified":[],"unchecked":[],"missing_checks":[{"subject":"repo:x","check":"tests","outcome":"pass","weight":80,"confidence":100,"part":{"kind":"component","id":"app"}}]}
+  "report": {"schema":"diff-report/1","verdict":"reject","subject":"repo:x","today":"2026-12-06","policy":{"name":"strict","version":1,"hash":"fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5","looser_than_default":true},"health":{"old":49,"new":86},"coverage":{"old":100,"new":100},"new_failures":[],"new_warnings":[{"subject":"repo:x","check":"eval-use","checker":"scanner 1.1","outcome":"warn","weight":40,"confidence":100}],"fixed":[],"gone":[{"subject":"repo:x","check":"sql-injection","checker":"scanner 1.0","outcome":"fail","weight":90,"confidence":100}],"unverified":[],"unchecked":[],"missing_checks":[{"subject":"repo:x","check":"tests","outcome":"pass","weight":80,"confidence":100,"part":{"kind":"component","id":"app"}}]}
 }

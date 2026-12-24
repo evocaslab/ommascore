@@ -253,8 +253,8 @@ export function aggregate(records, params, today) {
     const r = { ...given, weight: weightOf(given, params) };
     if (isSuppressed(r, today, params)) {
       suppressedCount += 1;
-      if (counted(r)) suppressedWeight += Math.max(r.weight, 1) * (params.confidence_weighting ? r.confidence : 100);
-      else if (unchecked(r)) suppressedWeight += Math.max(r.weight, 1) * 100;
+      // At full confidence: a finding nobody judges must not shrink by calling itself unsure.
+      if (counted(r) || unchecked(r)) suppressedWeight += Math.max(r.weight, 1) * 100;
       continue;
     }
     if (counted(r)) {
@@ -305,15 +305,30 @@ function missingRequired(records, accept) {
 
 const checkerOf = (r) => (r.checker === undefined ? null : withoutVersion(r.checker));
 
-/** The checkers, in order of first appearance, whose own health is below `min`. */
+/** The records grouped by checker, in order of first appearance. */
+const byChecker = (records) =>
+  [...new Set(records.map(checkerOf))].map((name) => ({ name, own: records.filter((r) => checkerOf(r) === name) }));
+
+/** The checkers with a counted fail whose own health is below `min`, and those that only could not check. */
 function checkersBelow(records, params, min, today) {
-  return [...new Set(records.map(checkerOf))]
-    .map((name) => {
-      const own = records.filter((r) => checkerOf(r) === name);
-      return { name, health: aggregate(own, params, today).health };
+  return byChecker(records)
+    .map(({ name, own }) => {
+      const health = aggregate(own, params, today).health;
+      const live = own.filter((r) => !isSuppressed(r, today, params));
+      const below = health === null ? live.some(unchecked) : health < min && live.some((r) => r.outcome === "fail");
+      return { name, value: health, below };
     })
-    .filter((c) => c.health !== null && c.health < min);
+    .filter((c) => c.below);
 }
+
+/** The checkers whose own certainty, their warnings left out, is below `min`. */
+function checkersUnsure(records, params, min, today) {
+  return byChecker(records)
+    .map(({ name, own }) => ({ name, value: aggregate(own.filter((r) => r.outcome !== "warn"), params, today).certainty }))
+    .filter((c) => c.value !== null && c.value < min);
+}
+
+const namedCheckers = (checkers) => checkers.map((c) => `${c.name ?? "(no checker)"} ${c.value ?? "unknown"}`).join(", ");
 
 function recordsBehind(rule, records, policy, today) {
   const accept = policy.accept;
@@ -338,7 +353,7 @@ function recordsBehind(rule, records, policy, today) {
     suppressions: (r) => r.suppression !== undefined && live(r) && bad(r),
     unknown_health: () => true,
     max_suppressed_share: (r) => !live(r),
-    min_checker_health: (r) => live(r) && bad(r) && below.includes(checkerOf(r)),
+    min_checker_health: (r) => live(r) && (bad(r) || unchecked(r)) && below.includes(checkerOf(r)),
     min_certainty: (r) => live(r) && counted(r) && r.confidence < accept.min_certainty,
   };
   return records.filter(filters[rule]);
@@ -405,16 +420,23 @@ export function report(records, chosen, today) {
   if (a.min_checker_health !== undefined) {
     const min = a.min_checker_health;
     const below = checkersBelow(records, policy.score, min, today);
-    const named = below.map((c) => `${c.name ?? "(no checker)"} ${c.health}`).join(", ");
     rule(
       "min_checker_health",
       below.length === 0,
-      `${below.length} checker(s) below health ${min}` + (below.length > 0 ? `: ${named}` : ""),
+      `${below.length} checker(s) below health ${min}` + (below.length > 0 ? `: ${namedCheckers(below)}` : ""),
     );
   }
   if (a.min_certainty !== undefined) {
     if (health.certainty === null) rule("min_certainty", true, "certainty unknown, see unknown_health");
-    else rule("min_certainty", health.certainty >= a.min_certainty, `certainty ${health.certainty} >= ${a.min_certainty}`);
+    else {
+      const unsure = checkersUnsure(records, policy.score, a.min_certainty, today);
+      const named = unsure.length > 0 ? `; ${unsure.length} checker(s) below: ${namedCheckers(unsure)}` : "";
+      rule(
+        "min_certainty",
+        health.certainty >= a.min_certainty && unsure.length === 0,
+        `certainty ${health.certainty} >= ${a.min_certainty}${named}`,
+      );
+    }
   }
   const replaced = replacedWeights(records, policy.score);
   const weights = policy.score.weights;

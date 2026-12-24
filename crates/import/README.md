@@ -34,7 +34,8 @@ As a library: `ommascore_import::convert(Format::Junit, text, "my-repo")`.
 
 A tool that found nothing cannot tell which checks it ran, so by default only a JUnit test case that ran and passed is
 a `pass`. When you know the run is a real gate, `--clean-pass` (library: `convert_with(.., true)`) turns a finished run
-that found nothing into one `pass` (check `clippy.run`, `semgrep.run` or `deny.run`). It never applies to a run that
+that found nothing into one `pass` (check `clippy.run`, `semgrep.run` or `deny.run`), and writes the same `pass` next to
+the findings of a finished run, so `diff` can call a finding that is later missing fixed. It never applies to a run that
 did not finish, a tool error, a semgrep run whose `paths.scanned` is empty, or a JUnit report with no test.
 
 ## Mapping

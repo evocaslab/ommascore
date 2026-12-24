@@ -1,15 +1,15 @@
 {
-  "name": "three passes of one checker lift health to 95 (31500 / 33000), but the other checker's own health is 50",
+  "name": "three passes of one checker lift health to 91 (30000 / 33000), but the other checker's own health is 0",
   "policy_text": "name = \"floor\"\nversion = 1\n\n[score]\nwarn_credit = 0.5\nconfidence_weighting = true\n\n[accept]\nmin_health = 90\nmin_coverage = 80\nrequired_members = \"all-ran\"\nsuppressions = \"unexpired\"\nunknown_health = \"reject\"\nmin_checker_health = 90\n",
   "today": "2026-12-06",
   "results": [
     { "subject": "repo:x", "check": "a", "checker": "noisy 1.0", "outcome": "pass", "weight": 100, "confidence": 100 },
     { "subject": "repo:x", "check": "b", "checker": "noisy 1.0", "outcome": "pass", "weight": 100, "confidence": 100 },
     { "subject": "repo:x", "check": "c", "checker": "noisy 1.0", "outcome": "pass", "weight": 100, "confidence": 100 },
-    { "subject": "repo:x", "check": "d", "checker": "quiet 2.0", "outcome": "warn", "weight": 30, "confidence": 100 }
+    { "subject": "repo:x", "check": "d", "checker": "quiet 2.0", "outcome": "fail", "weight": 30, "confidence": 100 }
   ],
   "expect": {
-    "health": 95, "uncapped": 95, "coverage": 100, "capped": false, "accept": false,
+    "health": 91, "uncapped": 91, "coverage": 100, "capped": false, "accept": false,
     "failed_rules": ["min_checker_health"]
   }
 }

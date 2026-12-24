@@ -300,15 +300,18 @@ info = 90                  # weight 0</code></pre></div>
 <p>The number for the band of the record's <code>weight</code> takes the place of 90 in rule 4, whatever the outcome; a level left
 out keeps 90. A number above 90 or an unknown key makes the policy invalid. The table sits under <code>[score]</code> because it
 decides what enters health, so it applies to the parts and to <code>diff</code> too. A suppression past it counts as expired. It
-only tightens, so it never makes a policy looser than default.</p>
+only tightens. A lifetime longer than the default's, or none where <code>strict@2</code> sets one, makes the policy looser than
+default.</p>
 <p>A record with an active suppression is left out of health and coverage and cannot fail <code>no_fail_at</code>, <code>min_health</code> or
 <code>min_coverage</code>. With any other suppression the record counts as its outcome.</p>
 <p>Because that raises health, a report also counts what is left out (the counter-metric): <code>suppressed_count</code>, the number
 of records with an active suppression, and <code>suppressed_weight_share</code>, the share of the weight of <strong>all</strong> records,
 suppressed or not, that is suppressed:</p>
-<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-2"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-2">m      = w for a counted record, u for an unchecked one, 0 for info and n-a   (w and u as below)
+<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-2"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-2">m      = max(weight, 1) * 100 for a counted or an unchecked record, 0 for info and n-a
 suppressed_weight_share = round(100 * sum(m of suppressed records) / sum(m of all records))</code></pre></div>
-<p>It is an integer from 0 to 100, rounded half up, and 0 when the sum is 0. Both fields are always present.</p>
+<p>A suppressed record weighs at confidence 100, whatever it claims: a finding nobody judges must not shrink by calling
+itself unsure. The other records weigh as in health. It is an integer from 0 to 100, rounded half up, and 0 when the
+sum is 0. Both fields are always written; a report of 0.3.0 has neither, and the schema accepts it.</p>
 <h2 id="health-and-coverage"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clock"/></svg>Health and coverage</h2>
 <p>Take the records without an active suppression. For each <strong>counted</strong> record (<code>pass</code>, <code>good</code>, <code>warn</code>, <code>fail</code>):</p>
 <div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-3"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-3">w      = max(weight, 1) * confidence      (confidence is 100 when confidence_weighting is false)
@@ -393,16 +396,21 @@ It is set by <code>strict@2</code> and absent from <code>strict@1</code> and <co
 against dilution: hundreds of easy passes of one checker can lift the pooled health over <code>min_health</code> and hide the
 findings of another. Records are grouped by <code>checker</code>, compared without a trailing version (as below); the records that
 name none are one group. Each group's health is computed as the whole set's is, with the same <code>[score]</code> table (critical
-cap and suppressions included). The rule does not hold when a group's health is known and below <code>N</code>; a group with
-unknown health is left to the other rules. It follows <code>max_suppressed_share</code> in <code>rules</code>, its <code>detail</code> is
+cap and suppressions included). A group is below the floor when it has a counted <code>fail</code> (no active suppression) and its
+health is below <code>N</code>, or when it has an <code>unknown</code> or <code>error</code> without an active suppression and no counted record at all:
+that checker checked nothing, and its passing neighbours say nothing about it. Warnings and info alone never put a group
+below the floor. So one <code>fail</code> of a checker that writes only findings is below the floor, however small its weight;
+<a href="https://github.com/evocaslab/ommascore/blob/main/docs/decisions/0006-strict-2.md#the-floor-per-checker">decision 0006</a> says why and how to skip it. It follows <code>max_suppressed_share</code> in <code>rules</code>, its <code>detail</code> is
 <code>K checker(s) below health N</code>, followed when <code>K &gt; 0</code> by <code>: name health, ...</code> in the order the checkers first appear
-(<code>(no checker)</code> for the unnamed group), and its records in <code>failed</code> are the <code>fail</code> and <code>warn</code> records without an active
-suppression of those groups. Without it there is no such rule. There is no weight cap, see
+(<code>(no checker)</code> for the unnamed group; <code>unknown</code> for a health that is unknown), and its records in <code>failed</code> are the
+<code>fail</code>, <code>warn</code>, <code>unknown</code> and <code>error</code> records without an active suppression of those groups. Without it there is no such rule. There is no weight cap, see
 <a href="https://github.com/evocaslab/ommascore/blob/main/docs/decisions/0004-checker-floor-not-weight-cap.md">decision 0004</a>.</p>
 <p>Another optional rule is <code>min_certainty = N</code> in <code>[accept]</code> (0 to 100; a larger number makes the file invalid): the
-<code>certainty</code> of the set must reach <code>N</code>. Unknown certainty is left to the other rules, as unknown health is by
-<code>min_health</code>. It follows <code>min_checker_health</code> in <code>rules</code>; its <code>detail</code> is <code>certainty C &gt;= N</code>, or
-<code>certainty unknown, see unknown_health</code>, and its records in <code>failed</code> are the counted records without an active
+<code>certainty</code> of the set must reach <code>N</code>, and so must that of each checker's own records, grouped as for the floor, with
+their warnings left out: sure passes of one tool do not carry an unsure one, and an unsure warning alone does not
+reject. Unknown certainty is left to the other rules, as unknown health is by <code>min_health</code>. It follows
+<code>min_checker_health</code> in <code>rules</code>; its <code>detail</code> is <code>certainty C &gt;= N</code>, followed when <code>K &gt; 0</code> checkers are below by
+<code>; K checker(s) below: name certainty, ...</code>, or <code>certainty unknown, see unknown_health</code>, and its records in <code>failed</code> are the counted records without an active
 suppression whose <code>confidence</code> is below <code>N</code>. Without it there is no such rule.</p>
 <p><strong>Weights.</strong> A producer sets <code>weight</code>, but only the consumer knows what matters to it. A policy may replace weights:</p>
 <div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-7"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-7">[score.weights.checks]     # optional; check id, matched as written
@@ -427,7 +435,7 @@ version (the last space-separated word, when it starts with a digit after any <c
 <p>An entry is satisfied when at least one record of it has a counted outcome (<code>pass</code>, <code>good</code>, <code>warn</code>, <code>fail</code>); a record
 under an active suppression still ran. With only <code>info</code>, <code>n-a</code>, <code>unknown</code> or <code>error</code> records, or none, it is missing.
 The <code>detail</code> of <code>required_members</code> then ends in <code>; missing required: checker X, check Y</code> (policy order, checkers
-first). The lists never make a policy looser than default.</p>
+first). Adding to the lists never makes a policy looser than default.</p>
 <p>The verdict is <strong>accept</strong> when every rule holds, otherwise <strong>reject</strong>. <code>strict@2</code> is the default: an implementation
 that is told no policy uses it. A policy is <strong>looser than default</strong> when it can accept, or score higher, what
 <code>strict@2</code> would not (a rule off, lower or more forgiving, more credit for a warn, no confidence weighting, a weaker
@@ -572,7 +580,7 @@ the table above, each with <code>ok</code> and a <code>detail</code> text for pe
 </tr>
 <tr>
 <td><code>min_checker_health</code></td>
-<td>every <code>fail</code> and <code>warn</code> without an active suppression of the checkers below the number</td>
+<td>every <code>fail</code>, <code>warn</code>, <code>unknown</code> and <code>error</code> without an active suppression of the checkers below the floor</td>
 </tr>
 <tr>
 <td><code>min_certainty</code></td>
@@ -630,7 +638,12 @@ then any. New findings under an active suppression are not reported.</p>
 </tr>
 <tr>
 <td><code>fixed</code></td>
-<td>an old finding with no partner whose check ran again</td>
+<td>an old finding with no partner whose check now passes</td>
+<td>no</td>
+</tr>
+<tr>
+<td><code>gone</code></td>
+<td>an old finding with no partner whose check ran again without stating a pass, and an old <code>unknown</code> or <code>error</code> with no record now</td>
 <td>no</td>
 </tr>
 <tr>
@@ -648,15 +661,28 @@ then any. New findings under an active suppression are not reported.</p>
 <td>an old <code>pass</code> or <code>good</code> whose check has no record at all in the new run</td>
 <td>yes</td>
 </tr>
+<tr>
+<td><code>no_longer_checked</code></td>
+<td>an <code>n-a</code> or <code>info</code> that is all the new run says about an old <code>pass</code> or <code>good</code>, without an active suppression</td>
+<td>yes</td>
+</tr>
 </tbody>
 </table></div>
+<p><code>gone</code> and <code>no_longer_checked</code> are written only when they hold something. A report of 0.3.0 has no <code>missing_checks</code>
+either, and the schema accepts it.</p>
 <p>A check ran again when the new run has a <code>pass</code>, <code>good</code>, <code>warn</code>, <code>fail</code>, <code>info</code> or <code>n-a</code> record of it, or of the same
-<code>checker</code> (compared without a trailing version), and no <code>unknown</code> or <code>error</code> of it for the same part or for no part.
-<strong>Missing checks.</strong> A checker that is removed, or that stops asking one question, sends nothing, and nothing is not a
+<code>checker</code> (compared without a trailing version), and no <code>unknown</code> or <code>error</code> of it for the same part or for no part.</p>
+<p><strong>Fixed or gone.</strong> A check passes now when the new run has a <code>pass</code> or <code>good</code> of it for the same part (a record without
+a part speaks about every part). A tool that reports only findings has no such record. It says that its run finished
+with a <code>pass</code> of a check whose id ends in <code>.run</code>, as the importers write with <code>--clean-pass</code>; that states a missing
+finding fixed for a checker whose old run had no other pass. So a failing test that was deleted is <code>gone</code>, not <code>fixed</code>.</p>
+<p><strong>No longer checked.</strong> A check that passed and now says it does not apply, or only informs, was switched off as far as
+the run can tell. To accept that, suppress the new <code>n-a</code> or <code>info</code> record with a reason.</p>
+<p><strong>Missing checks.</strong> A checker that is removed, or that stops asking one question, sends nothing, and nothing is not a
 pass. An old <code>pass</code> or <code>good</code> without an active suppression is missing when the new run has no record of its <code>check</code>, of
 any outcome, that speaks about its part: a record with the same part or with no part, and for an old record without a
 part any record of the check. Each check and part is listed once, and one already in <code>unverified</code> is not listed again.
-Old findings are not listed here, as <code>fixed</code> and <code>unverified</code> already judge them; so a tool that reports only findings
+Old findings are not listed here, as <code>fixed</code>, <code>gone</code> and <code>unverified</code> already judge them; so a tool that reports only findings
 can drop a fixed one. A renamed check or part is one removed and one added: nothing guesses a rename, so <code>diff</code> rejects
 until a person replaces the old run. So does removing a component or file that had passing records.</p>
 <p><code>health</code> and <code>coverage</code> give the <code>old</code> and <code>new</code> numbers, computed with the policy's <code>[score]</code> table; the accept rules
@@ -793,6 +819,38 @@ file names its records, policy, day and numbers:</p>
 <td>under <code>strict@2</code> a high finding cannot stay suppressed for 40 days</td>
 </tr>
 <tr>
+<td><code>31-strict-2-checker-that-only-could-not-run.json</code></td>
+<td>a checker with nothing but <code>unknown</code> records fails the floor</td>
+</tr>
+<tr>
+<td><code>32-strict-2-one-warning.json</code></td>
+<td>one warning of a findings-only tool does not reject</td>
+</tr>
+<tr>
+<td><code>33-strict-2-ten-warnings.json</code></td>
+<td>warnings alone never fail the floor</td>
+</tr>
+<tr>
+<td><code>34-strict-2-one-low-fail.json</code></td>
+<td>one low fail of a findings-only tool fails the floor</td>
+</tr>
+<tr>
+<td><code>35-strict-2-one-medium-fail.json</code></td>
+<td>one medium fail fails <code>no_fail_at</code> too</td>
+</tr>
+<tr>
+<td><code>36-strict-2-suppressed-unsure-criticals.json</code></td>
+<td>suppressed records weigh at confidence 100</td>
+</tr>
+<tr>
+<td><code>37-strict-2-unsure-pass-of-one-tool.json</code></td>
+<td>the minimum certainty holds for each checker</td>
+</tr>
+<tr>
+<td><code>38-strict-2-one-unsure-warning.json</code></td>
+<td>an unsure warning alone does not fail the minimum certainty</td>
+</tr>
+<tr>
 <td><code>fix/01-the-blocking-fail.json</code></td>
 <td>the minimal fix of a blocking fail</td>
 </tr>
@@ -858,11 +916,31 @@ file names its records, policy, day and numbers:</p>
 </tr>
 <tr>
 <td><code>diff/05-parts-and-finding-only.json</code></td>
-<td>a part that is gone is missing; a fixed finding of a findings-only tool is not</td>
+<td>a part that is gone is missing; a finding that vanished without a pass or a finished run is gone</td>
 </tr>
 <tr>
 <td><code>diff/06-second-finding-of-one-rule.json</code></td>
 <td>a second finding with the same check and part is new: each old finding is taken once</td>
+</tr>
+<tr>
+<td><code>diff/07-pass-turned-not-applicable.json</code></td>
+<td>a check that passed and now says <code>n-a</code> rejects</td>
+</tr>
+<tr>
+<td><code>diff/08-not-applicable-with-a-reason.json</code></td>
+<td>the same with a suppression and a reason accepts</td>
+</tr>
+<tr>
+<td><code>diff/09-failing-test-removed.json</code></td>
+<td>a failing test that was removed is <code>gone</code>, not <code>fixed</code></td>
+</tr>
+<tr>
+<td><code>diff/10-finding-gone-with-a-finished-run.json</code></td>
+<td>a finished run of a findings-only tool states a missing finding fixed</td>
+</tr>
+<tr>
+<td><code>diff/11-unknown-that-vanished.json</code></td>
+<td>an <code>unknown</code> with no record now is <code>gone</code></td>
 </tr>
 </tbody>
 </table></div>

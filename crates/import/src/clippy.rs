@@ -40,7 +40,8 @@ pub fn convert(
             Outcome::Error,
             "no build-finished line: the run did not finish",
         )),
-        Some(Value::Bool(true)) => {}
+        Some(Value::Bool(true)) if out.is_empty() => {}
+        Some(Value::Bool(true)) => out.extend(maker.run_finished("clippy")),
         Some(_) => out.push(maker.about_run(
             "clippy.run",
             Outcome::Error,

@@ -12,7 +12,7 @@ const USAGE: &str = "usage:
   ommascore-import --format FORMAT --subject NAME [--clean-pass] [FILE|-]
       reads the output of one tool run (FILE, or stdin) and prints one check-result/1 record per line;
       FORMAT: junit, clippy-json, semgrep-json, cargo-deny
-      --clean-pass: a finished run that found nothing is one pass instead of one unknown (never for an
+      --clean-pass: a finished run is one `<tool>.run` pass, alone instead of one unknown or next to its findings (never for an
       unfinished run, a tool error, a semgrep run that scanned no file, or a JUnit report with no test)
       exit 0 converted, 2 not converted (nothing on stdout)
   ommascore-import --version

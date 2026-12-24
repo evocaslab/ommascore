@@ -42,7 +42,7 @@ fn outcomes(records: &[CheckResult]) -> Vec<(&str, Outcome)> {
     reason = "a test helper: an undecidable verdict fails the test"
 )]
 fn accepted(records: &[CheckResult]) -> bool {
-    verdict(records, &Policy::builtin("strict@1").unwrap(), "2026-12-15")
+    verdict(records, &Policy::strict(), "2026-12-15")
         .unwrap()
         .accept
 }
@@ -370,6 +370,50 @@ fn fixtures_give_the_golden_records() {
             got,
             fixture(golden),
             "{name}: UPDATE_GOLDEN=1 to rewrite {golden}"
+        );
+    }
+}
+
+/// The records of an adapter's findings next to the passes of a test run, judged together under the default policy.
+fn with_tests(findings: Vec<CheckResult>) -> Vec<CheckResult> {
+    let cases: String = (0..30)
+        .map(|i| format!("<testcase classname=\"a\" name=\"case_{i}\"/>"))
+        .collect();
+    let mut records = run(Format::Junit, &format!("<testsuite>{cases}</testsuite>"));
+    records.extend(findings);
+    records
+}
+
+#[test]
+fn one_warning_next_to_tests_is_accepted_and_one_low_failure_is_not() {
+    let warning = r#"{"type":"diagnostic","fields":{"code":"duplicate","message":"m","severity":"warning"}}
+{"type":"summary","fields":{}}"#;
+    let records = with_tests(clean(Format::CargoDeny, warning));
+    assert_eq!(
+        outcomes(&records).last(),
+        Some(&("deny.run", Outcome::Pass))
+    );
+    assert!(accepted(&records));
+    assert!(accepted(&with_tests(run(Format::CargoDeny, warning))));
+    let failure = r#"{"results":[{"check_id":"x","extra":{"severity":"ERROR"}}],"errors":[],"paths":{"scanned":["a"]}}"#;
+    let records = with_tests(clean(Format::SemgrepJson, failure));
+    assert_eq!(
+        outcomes(&records).last(),
+        Some(&("semgrep.run", Outcome::Pass))
+    );
+    assert!(!accepted(&records));
+}
+
+#[test]
+fn a_run_that_broke_or_looked_at_nothing_adds_no_pass_to_its_findings() {
+    for input in [
+        r#"{"results":[{"check_id":"x","extra":{"severity":"INFO"}}],"errors":[{"type":"t"}],"paths":{"scanned":["a"]}}"#,
+        r#"{"results":[{"check_id":"x","extra":{"severity":"INFO"}}],"errors":[],"paths":{"scanned":[]}}"#,
+    ] {
+        let records = clean(Format::SemgrepJson, input);
+        assert!(
+            records.iter().all(|r| r.outcome != Outcome::Pass),
+            "{input}"
         );
     }
 }

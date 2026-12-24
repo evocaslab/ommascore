@@ -30,6 +30,8 @@ from typing import Final, TypeIs, override
 SCHEMA_ID: Final = "check-result/1"
 REPORT_SCHEMA_ID: Final = "verdict-report/1"
 DIFF_SCHEMA_ID: Final = "diff-report/1"
+# The end of the check id under which a findings-only tool says that its run finished.
+_RUN: Final = ".run"
 DEFAULT_POLICY: Final = "strict@2"
 MAX_SCORE: Final = 100
 MAX_SUPPRESSION_DAYS: Final = 90
@@ -157,6 +159,7 @@ class SuppressionState(StrEnum):
 _GOOD: Final = frozenset({Outcome.PASS, Outcome.GOOD})
 _BAD: Final = frozenset({Outcome.FAIL, Outcome.WARN})
 _UNCHECKED: Final = frozenset({Outcome.UNKNOWN, Outcome.ERROR})
+_SILENT: Final = frozenset({Outcome.INFO, Outcome.NOT_APPLICABLE})
 
 
 # Dates
@@ -977,11 +980,9 @@ def _ratio(part: int, whole: int) -> int | None:
     return min((200 * part + whole) // (2 * whole), 100)
 
 
-def _mass(record: Record, *, weighting: bool) -> int:
-    """Give what a record weighs for the suppressed share: its health weight, its coverage weight, or 0."""
-    if record.outcome in _GOOD or record.outcome in _BAD:
-        return max(record.weight, 1) * (record.confidence if weighting else 100)
-    if record.outcome in _UNCHECKED:
+def _mass(record: Record) -> int:
+    """Give what a suppressed record weighs for the suppressed share: its weight at confidence 100, or 0."""
+    if record.outcome in _GOOD or record.outcome in _BAD or record.outcome in _UNCHECKED:
         return max(record.weight, 1) * 100
     return 0
 
@@ -996,7 +997,8 @@ def aggregate(records: Sequence[Record], params: ScoreParams, today: str) -> Hea
     for record in (params.weighed(r) for r in records):
         if params.suppresses(record, today):
             suppressed_count += 1
-            suppressed_weight += _mass(record, weighting=params.confidence_weighting)
+            # At full confidence: a finding nobody judges must not shrink by calling itself unsure.
+            suppressed_weight += _mass(record)
             continue
         if record.outcome in _GOOD or record.outcome in _BAD:
             weight = max(record.weight, 1) * (record.confidence if params.confidence_weighting else 100)
@@ -1104,17 +1106,50 @@ def _checker_of(record: Record) -> str | None:
     return None if record.checker is None else _without_version(record.checker)
 
 
+def _by_checker(records: Sequence[Record]) -> list[tuple[str | None, list[Record]]]:
+    """Group the records by checker without its version, in order of first appearance."""
+    names = dict.fromkeys(_checker_of(record) for record in records)
+    return [(name, [record for record in records if _checker_of(record) == name]) for name in names]
+
+
 def _checkers_below(
     records: Sequence[Record], params: ScoreParams, minimum: int, today: str
-) -> list[tuple[str | None, int]]:
-    """Give the checkers, in order of first appearance, whose own health is below `minimum`."""
-    below: list[tuple[str | None, int]] = []
-    for name in dict.fromkeys(_checker_of(record) for record in records):
-        own = [record for record in records if _checker_of(record) == name]
+) -> list[tuple[str | None, int | None]]:
+    """Give the checkers below the floor.
+
+    Those are the ones with a counted `fail` whose own health is below `minimum`, and the ones that have an `unknown`
+    or `error` and no counted record at all (health `None`). Warnings and info alone never put a checker here.
+    """
+    below: list[tuple[str | None, int | None]] = []
+    for name, own in _by_checker(records):
         health = aggregate(own, params, today).value
-        if health is not None and health < minimum:
+        live = [record.outcome for record in own if not params.suppresses(record, today)]
+        if health is None:
+            if any(outcome in _UNCHECKED for outcome in live):
+                below.append((name, health))
+        elif health < minimum and Outcome.FAIL in live:
             below.append((name, health))
     return below
+
+
+def _checkers_unsure(
+    records: Sequence[Record], params: ScoreParams, minimum: int, today: str
+) -> list[tuple[str | None, int]]:
+    """Give the checkers whose own certainty, their warnings left out, is below `minimum`."""
+    unsure: list[tuple[str | None, int]] = []
+    for name, own in _by_checker(records):
+        certainty = aggregate([record for record in own if record.outcome != Outcome.WARN], params, today).certainty
+        if certainty is not None and certainty < minimum:
+            unsure.append((name, certainty))
+    return unsure
+
+
+def _named_checkers(numbers: Sequence[tuple[str | None, int | None]]) -> str:
+    """Name each checker with its number, `unknown` for none."""
+    return ", ".join(
+        f"{'(no checker)' if name is None else name} {'unknown' if number is None else number}"
+        for name, number in numbers
+    )
 
 
 def _suppressions_detail(valid: int, behind: Sequence[Record]) -> str:
@@ -1158,7 +1193,9 @@ def _records_behind(rule: str, records: Sequence[Record], policy: Policy, today:
         "unknown_health": lambda _: True,
         # The records whose suppression holds: what a reader has to look at.
         "max_suppressed_share": lambda r: accept.max_suppressed_share is not None and not live(r),
-        "min_checker_health": lambda r: live(r) and r.outcome in _BAD and _checker_of(r) in below,
+        "min_checker_health": lambda r: (
+            live(r) and (r.outcome in _BAD or r.outcome in _UNCHECKED) and _checker_of(r) in below
+        ),
         "min_certainty": lambda r: (
             accept.min_certainty is not None
             and live(r)
@@ -1229,8 +1266,7 @@ def _optional_rules(records: Sequence[Record], policy: Policy, health: Health, t
         below = _checkers_below(records, policy.score, floor, today)
         detail = f"{len(below)} checker(s) below health {floor}"
         if below:
-            named = ", ".join(f"{'(no checker)' if name is None else name} {value}" for name, value in below)
-            detail = f"{detail}: {named}"
+            detail = f"{detail}: {_named_checkers(below)}"
         add("min_checker_health", ok=not below, detail=detail)
     sure = accept.min_certainty
     if sure is not None:
@@ -1238,7 +1274,11 @@ def _optional_rules(records: Sequence[Record], policy: Policy, health: Health, t
         if health.certainty is None:
             add("min_certainty", ok=True, detail="certainty unknown, see unknown_health")
         else:
-            add("min_certainty", ok=health.certainty >= sure, detail=f"certainty {health.certainty} >= {sure}")
+            unsure = _checkers_unsure(records, policy.score, sure, today)
+            detail = f"certainty {health.certainty} >= {sure}"
+            if unsure:
+                detail = f"{detail}; {len(unsure)} checker(s) below: {_named_checkers(unsure)}"
+            add("min_certainty", ok=health.certainty >= sure and not unsure, detail=detail)
     return tuple(rules)
 
 
@@ -1391,6 +1431,36 @@ def _newly_unchecked(old: Sequence[Record], new: Sequence[Record], params: Score
     return fresh
 
 
+def _same_thing(was: Record, now: Record) -> bool:
+    """Say whether `now` speaks about the check and part of `was`."""
+    return now.check == was.check and (was.part is None or now.part is None or _key(now) == _key(was))
+
+
+def _passes_now(finding: Record, old: Sequence[Record], new: Sequence[Record]) -> bool:
+    """Say whether something states that the check behind `finding` passes now.
+
+    A pass of that check, or, for a checker that reports only findings (no pass in the old run but `<name>.run`), the
+    pass of its run.
+    """
+    if any(r.outcome in _GOOD and _same_thing(finding, r) for r in new):
+        return True
+    checker = _checker_of(finding)
+    if checker is None or any(
+        r.outcome in _GOOD and _checker_of(r) == checker and not r.check.endswith(_RUN) for r in old
+    ):
+        return False
+    return any(r.outcome in _GOOD and _checker_of(r) == checker and r.check.endswith(_RUN) for r in new)
+
+
+def _vanished_unchecked(old: Sequence[Record], new: Sequence[Record], params: ScoreParams, today: str) -> list[Record]:
+    """Give the old `unknown` and `error` records whose check has no record in `new` about their part."""
+    return [
+        was
+        for was in old
+        if was.outcome in _UNCHECKED and not params.suppresses(was, today) and not any(_same_thing(was, r) for r in new)
+    ]
+
+
 def _missing_checks(
     old: Sequence[Record], new: Sequence[Record], reported: Sequence[Record], params: ScoreParams, today: str
 ) -> list[Record]:
@@ -1400,10 +1470,22 @@ def _missing_checks(
     for was in old:
         if was.outcome not in _GOOD or params.suppresses(was, today) or _key(was) in seen:
             continue
-        if not any(r.check == was.check and (was.part is None or r.part is None or _key(r) == _key(was)) for r in new):
+        if not any(_same_thing(was, r) for r in new):
             seen.add(_key(was))
             missing.append(was)
     return missing
+
+
+def _no_longer_checked(old: Sequence[Record], new: Sequence[Record], params: ScoreParams, today: str) -> list[Record]:
+    """Give the new `n-a` and `info` records that replaced a pass and have no suppression that holds."""
+    found: dict[int, Record] = {}
+    for was in old:
+        if was.outcome not in _GOOD or params.suppresses(was, today):
+            continue
+        now = [(index, r) for index, r in enumerate(new) if _same_thing(was, r)]
+        if all(r.outcome in _SILENT for _, r in now):
+            found.update((index, r) for index, r in now if not params.suppresses(r, today))
+    return [record for _, record in sorted(found.items())]
 
 
 def diff(old: Sequence[Record], new: Sequence[Record], policy: Policy, today: str) -> dict[str, object]:
@@ -1436,13 +1518,18 @@ def diff(old: Sequence[Record], new: Sequence[Record], policy: Policy, today: st
     taken = {index for index in partner if index is not None}
     gone = [r for index, r in enumerate(old_bad) if index not in taken]
     unverified = [r for r in gone if _not_run_again(r, new)]
-    fixed = [r for r in gone if not _not_run_again(r, new)]
+    ran_again = [r for r in gone if not _not_run_again(r, new)]
+    fixed = [r for r in ran_again if _passes_now(r, old, new)]
+    vanished = [r for r in ran_again if not _passes_now(r, old, new)]
+    vanished += _vanished_unchecked(old, new, params, today)
     unchecked = _newly_unchecked(old, new, params, today)
     missing = _missing_checks(old, new, unverified, params, today)
+    silenced = _no_longer_checked(old, new, params, today)
+    reject = failures or unverified or unchecked or missing or silenced
 
-    return {
+    report: dict[str, object] = {
         "schema": DIFF_SCHEMA_ID,
-        "verdict": "reject" if failures or unverified or unchecked or missing else "accept",
+        "verdict": "reject" if reject else "accept",
         "subject": firsts[0].subject if firsts else None,
         "today": today,
         "policy": _policy_ref(policy),
@@ -1451,7 +1538,11 @@ def diff(old: Sequence[Record], new: Sequence[Record], policy: Policy, today: st
         "new_failures": [r.to_dict() for r in failures],
         "new_warnings": [r.to_dict() for r in warnings],
         "fixed": [r.to_dict() for r in fixed],
+        "gone": [r.to_dict() for r in vanished],
         "unverified": [r.to_dict() for r in unverified],
         "unchecked": [r.to_dict() for r in unchecked],
         "missing_checks": [r.to_dict() for r in missing],
+        "no_longer_checked": [r.to_dict() for r in silenced],
     }
+    # The two newer lists are written only when they hold something.
+    return {key: value for key, value in report.items() if value != [] or key not in {"gone", "no_longer_checked"}}

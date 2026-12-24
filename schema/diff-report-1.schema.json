@@ -407,7 +407,14 @@
       "description": "Coverage of the old and the new run."
     },
     "fixed": {
-      "description": "Old findings that are gone although their check ran again, in the old run's order.",
+      "description": "Old findings that are gone and whose check now passes, in the old run's order.",
+      "items": {
+        "$ref": "#/$defs/CheckResult"
+      },
+      "type": "array"
+    },
+    "gone": {
+      "description": "Old findings whose check ran again without stating a pass, then old `unknown` and `error` records with no record\nnow; each in the old run's order. Written only when there is one.",
       "items": {
         "$ref": "#/$defs/CheckResult"
       },
@@ -433,6 +440,13 @@
     },
     "new_warnings": {
       "description": "New `warn` records, in the new run's order.",
+      "items": {
+        "$ref": "#/$defs/CheckResult"
+      },
+      "type": "array"
+    },
+    "no_longer_checked": {
+      "description": "New `n-a` and `info` records that replaced a passing check and have no suppression that holds, in the new run's\norder. Written only when there is one.",
       "items": {
         "$ref": "#/$defs/CheckResult"
       },
@@ -489,8 +503,7 @@
     "new_warnings",
     "fixed",
     "unverified",
-    "unchecked",
-    "missing_checks"
+    "unchecked"
   ],
   "title": "Diff",
   "type": "object"

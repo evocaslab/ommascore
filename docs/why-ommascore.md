@@ -31,12 +31,12 @@ OmmaScore is one pure, deterministic judge placed after all the tools:
   text, and a policy that accepts what `strict@2` would not is marked `looser_than_default`.
 - **Self-expiring suppressions.** A suppression needs a non-blank `why`, a start date and an end; it counts for at most
   90 days from `added`, and under `strict@2` for 7 days on a critical finding and 30 on a high one.
-- **A strict default.** `strict@2` also asks each checker to be healthy by itself, limits how much may be suppressed
-  and requires a minimum certainty, so passes of one tool do not hide another's findings and unsure passes do not count
-  as proof.
-- **`diff` does not trust silence.** A finding that is gone is `fixed` only if its check (or its checker) ran again;
-  otherwise it is `unverified` and rejects. A check that passed before and has no record now is listed in
-  `missing_checks` and rejects too.
+- **A strict default.** `strict@2` also asks each checker with a failure to be healthy by itself, limits how much may
+  be suppressed and requires a minimum certainty of the whole and of each checker's passes and fails, so passes of one
+  tool do not hide another's failures and unsure passes do not count as proof.
+- **`diff` does not trust silence.** A finding that is gone is `fixed` only when something states a pass; `gone` when
+  its check ran again without one; `unverified`, which rejects, when it did not run. A check that passed before and now
+  has no record, or only says it does not apply, rejects too.
 - **Small and portable.** Zero-IO Rust core, a standard-library Python binding, a Vue viewer that computes nothing,
   and importers for SARIF, JUnit, clippy, semgrep and cargo-deny output.
 

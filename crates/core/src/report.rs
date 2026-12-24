@@ -56,12 +56,18 @@ pub struct Report {
     /// Coverage is under 50 %.
     pub partial: bool,
     /// The weighted mean `confidence` of the counted records; none when no record was counted.
+    // Optional in the schema only, so a report of 0.3.0 still validates; always written.
+    #[schemars(skip_serializing_if = "Option::is_none")]
     pub certainty: Option<u8>,
     /// The cap, when it lowered health.
     pub cap: Option<CapApplied>,
     /// How many records an active suppression leaves out of health and coverage.
+    // Optional in the schema only, so a report of 0.3.0 still validates; always written.
+    #[schemars(skip_serializing_if = "Option::is_none")]
     pub suppressed_count: usize,
     /// The share (percent, 0-100) of the weight of all records that is suppressed now; 0 when there is no weight.
+    // Optional in the schema only, so a report of 0.3.0 still validates; always written.
+    #[schemars(skip_serializing_if = "Option::is_none")]
     pub suppressed_weight_share: u8,
     /// The weights the policy put in place of the producer's; left out when none.
     #[serde(skip_serializing_if = "Vec::is_empty")]

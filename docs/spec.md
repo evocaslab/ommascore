@@ -122,7 +122,8 @@ info = 90                  # weight 0
 The number for the band of the record's `weight` takes the place of 90 in rule 4, whatever the outcome; a level left
 out keeps 90. A number above 90 or an unknown key makes the policy invalid. The table sits under `[score]` because it
 decides what enters health, so it applies to the parts and to `diff` too. A suppression past it counts as expired. It
-only tightens, so it never makes a policy looser than default.
+only tightens. A lifetime longer than the default's, or none where `strict@2` sets one, makes the policy looser than
+default.
 
 A record with an active suppression is left out of health and coverage and cannot fail `no_fail_at`, `min_health` or
 `min_coverage`. With any other suppression the record counts as its outcome.
@@ -132,11 +133,13 @@ of records with an active suppression, and `suppressed_weight_share`, the share 
 suppressed or not, that is suppressed:
 
 ```text
-m      = w for a counted record, u for an unchecked one, 0 for info and n-a   (w and u as below)
+m      = max(weight, 1) * 100 for a counted or an unchecked record, 0 for info and n-a
 suppressed_weight_share = round(100 * sum(m of suppressed records) / sum(m of all records))
 ```
 
-It is an integer from 0 to 100, rounded half up, and 0 when the sum is 0. Both fields are always present.
+A suppressed record weighs at confidence 100, whatever it claims: a finding nobody judges must not shrink by calling
+itself unsure. The other records weigh as in health. It is an integer from 0 to 100, rounded half up, and 0 when the
+sum is 0. Both fields are always written; a report of 0.3.0 has neither, and the schema accepts it.
 
 ## Health and coverage
 
@@ -221,17 +224,22 @@ Another optional rule is `min_checker_health = N` in `[accept]` (0 to 100; a lar
 against dilution: hundreds of easy passes of one checker can lift the pooled health over `min_health` and hide the
 findings of another. Records are grouped by `checker`, compared without a trailing version (as below); the records that
 name none are one group. Each group's health is computed as the whole set's is, with the same `[score]` table (critical
-cap and suppressions included). The rule does not hold when a group's health is known and below `N`; a group with
-unknown health is left to the other rules. It follows `max_suppressed_share` in `rules`, its `detail` is
+cap and suppressions included). A group is below the floor when it has a counted `fail` (no active suppression) and its
+health is below `N`, or when it has an `unknown` or `error` without an active suppression and no counted record at all:
+that checker checked nothing, and its passing neighbours say nothing about it. Warnings and info alone never put a group
+below the floor. So one `fail` of a checker that writes only findings is below the floor, however small its weight;
+[decision 0006](decisions/0006-strict-2.md#the-floor-per-checker) says why and how to skip it. It follows `max_suppressed_share` in `rules`, its `detail` is
 `K checker(s) below health N`, followed when `K > 0` by `: name health, ...` in the order the checkers first appear
-(`(no checker)` for the unnamed group), and its records in `failed` are the `fail` and `warn` records without an active
-suppression of those groups. Without it there is no such rule. There is no weight cap, see
+(`(no checker)` for the unnamed group; `unknown` for a health that is unknown), and its records in `failed` are the
+`fail`, `warn`, `unknown` and `error` records without an active suppression of those groups. Without it there is no such rule. There is no weight cap, see
 [decision 0004](decisions/0004-checker-floor-not-weight-cap.md).
 
 Another optional rule is `min_certainty = N` in `[accept]` (0 to 100; a larger number makes the file invalid): the
-`certainty` of the set must reach `N`. Unknown certainty is left to the other rules, as unknown health is by
-`min_health`. It follows `min_checker_health` in `rules`; its `detail` is `certainty C >= N`, or
-`certainty unknown, see unknown_health`, and its records in `failed` are the counted records without an active
+`certainty` of the set must reach `N`, and so must that of each checker's own records, grouped as for the floor, with
+their warnings left out: sure passes of one tool do not carry an unsure one, and an unsure warning alone does not
+reject. Unknown certainty is left to the other rules, as unknown health is by `min_health`. It follows
+`min_checker_health` in `rules`; its `detail` is `certainty C >= N`, followed when `K > 0` checkers are below by
+`; K checker(s) below: name certainty, ...`, or `certainty unknown, see unknown_health`, and its records in `failed` are the counted records without an active
 suppression whose `confidence` is below `N`. Without it there is no such rule.
 
 **Weights.** A producer sets `weight`, but only the consumer knows what matters to it. A policy may replace weights:
@@ -262,7 +270,7 @@ both empty when left out:
 An entry is satisfied when at least one record of it has a counted outcome (`pass`, `good`, `warn`, `fail`); a record
 under an active suppression still ran. With only `info`, `n-a`, `unknown` or `error` records, or none, it is missing.
 The `detail` of `required_members` then ends in `; missing required: checker X, check Y` (policy order, checkers
-first). The lists never make a policy looser than default.
+first). Adding to the lists never makes a policy looser than default.
 
 The verdict is **accept** when every rule holds, otherwise **reject**. `strict@2` is the default: an implementation
 that is told no policy uses it. A policy is **looser than default** when it can accept, or score higher, what
@@ -403,7 +411,7 @@ the table above, each with `ok` and a `detail` text for people) and `failed`.
 | `suppressions` | every `fail` and `warn` whose suppression is not active |
 | `unknown_health` | every record |
 | `max_suppressed_share` | every record with an active suppression |
-| `min_checker_health` | every `fail` and `warn` without an active suppression of the checkers below the number |
+| `min_checker_health` | every `fail`, `warn`, `unknown` and `error` without an active suppression of the checkers below the floor |
 | `min_certainty` | every counted record without an active suppression whose `confidence` is below the number |
 
 A list may be empty when a rule fails for want of records. An undecidable set has no report.
@@ -450,18 +458,32 @@ then any. New findings under an active suppression are not reported.
 | --- | --- | --- |
 | `new_failures` | a `fail` with no partner, or whose partner was a `warn` | yes |
 | `new_warnings` | a `warn` with no partner | no |
-| `fixed` | an old finding with no partner whose check ran again | no |
+| `fixed` | an old finding with no partner whose check now passes | no |
+| `gone` | an old finding with no partner whose check ran again without stating a pass, and an old `unknown` or `error` with no record now | no |
 | `unverified` | any other old finding with no partner | yes |
 | `unchecked` | an `unknown` or `error` the old run did not have (same check, part and outcome) | yes |
 | `missing_checks` | an old `pass` or `good` whose check has no record at all in the new run | yes |
+| `no_longer_checked` | an `n-a` or `info` that is all the new run says about an old `pass` or `good`, without an active suppression | yes |
+
+`gone` and `no_longer_checked` are written only when they hold something. A report of 0.3.0 has no `missing_checks`
+either, and the schema accepts it.
 
 A check ran again when the new run has a `pass`, `good`, `warn`, `fail`, `info` or `n-a` record of it, or of the same
 `checker` (compared without a trailing version), and no `unknown` or `error` of it for the same part or for no part.
+
+**Fixed or gone.** A check passes now when the new run has a `pass` or `good` of it for the same part (a record without
+a part speaks about every part). A tool that reports only findings has no such record. It says that its run finished
+with a `pass` of a check whose id ends in `.run`, as the importers write with `--clean-pass`; that states a missing
+finding fixed for a checker whose old run had no other pass. So a failing test that was deleted is `gone`, not `fixed`.
+
+**No longer checked.** A check that passed and now says it does not apply, or only informs, was switched off as far as
+the run can tell. To accept that, suppress the new `n-a` or `info` record with a reason.
+
 **Missing checks.** A checker that is removed, or that stops asking one question, sends nothing, and nothing is not a
 pass. An old `pass` or `good` without an active suppression is missing when the new run has no record of its `check`, of
 any outcome, that speaks about its part: a record with the same part or with no part, and for an old record without a
 part any record of the check. Each check and part is listed once, and one already in `unverified` is not listed again.
-Old findings are not listed here, as `fixed` and `unverified` already judge them; so a tool that reports only findings
+Old findings are not listed here, as `fixed`, `gone` and `unverified` already judge them; so a tool that reports only findings
 can drop a fixed one. A renamed check or part is one removed and one added: nothing guesses a rename, so `diff` rejects
 until a person replaces the old run. So does removing a component or file that had passing records.
 
@@ -505,6 +527,14 @@ file names its records, policy, day and numbers:
 | `28-strict-2-rejects-a-diluted-checker.json` | `strict@2` judges each checker by itself |
 | `29-strict-2-rejects-mostly-suppressed.json` | `strict@2` limits the suppressed share |
 | `30-strict-2-shortens-suppressions.json` | under `strict@2` a high finding cannot stay suppressed for 40 days |
+| `31-strict-2-checker-that-only-could-not-run.json` | a checker with nothing but `unknown` records fails the floor |
+| `32-strict-2-one-warning.json` | one warning of a findings-only tool does not reject |
+| `33-strict-2-ten-warnings.json` | warnings alone never fail the floor |
+| `34-strict-2-one-low-fail.json` | one low fail of a findings-only tool fails the floor |
+| `35-strict-2-one-medium-fail.json` | one medium fail fails `no_fail_at` too |
+| `36-strict-2-suppressed-unsure-criticals.json` | suppressed records weigh at confidence 100 |
+| `37-strict-2-unsure-pass-of-one-tool.json` | the minimum certainty holds for each checker |
+| `38-strict-2-one-unsure-warning.json` | an unsure warning alone does not fail the minimum certainty |
 | `fix/01-the-blocking-fail.json` | the minimal fix of a blocking fail |
 | `fix/02-the-heaviest-warnings.json` | the heaviest warnings, to reach `min_health` |
 | `fix/03-nothing-to-fix.json` | no fix when a required checker sent nothing |
@@ -521,5 +551,10 @@ file names its records, policy, day and numbers:
 | `diff/02-new-and-fixed.json` | a warn that became a fail rejects; a fixed finding and a new warning |
 | `diff/03-checker-did-not-run.json` | a finding whose check errored is unverified, not fixed |
 | `diff/04-check-that-vanished.json` | a check that passed and has no record now rejects |
-| `diff/05-parts-and-finding-only.json` | a part that is gone is missing; a fixed finding of a findings-only tool is not |
+| `diff/05-parts-and-finding-only.json` | a part that is gone is missing; a finding that vanished without a pass or a finished run is gone |
 | `diff/06-second-finding-of-one-rule.json` | a second finding with the same check and part is new: each old finding is taken once |
+| `diff/07-pass-turned-not-applicable.json` | a check that passed and now says `n-a` rejects |
+| `diff/08-not-applicable-with-a-reason.json` | the same with a suppression and a reason accepts |
+| `diff/09-failing-test-removed.json` | a failing test that was removed is `gone`, not `fixed` |
+| `diff/10-finding-gone-with-a-finished-run.json` | a finished run of a findings-only tool states a missing finding fixed |
+| `diff/11-unknown-that-vanished.json` | an `unknown` with no record now is `gone` |

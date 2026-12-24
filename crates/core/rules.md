@@ -180,7 +180,10 @@ Suppressions hide only a limited part.
 
 Each checker is healthy by itself.
 
-**Checks:** The health of each checker's own records is at least the number; records without a `checker` form one group.
+**Checks:** The health of each checker's own records is at least the number, for a checker that has a counted `fail`;
+a checker with an `unknown` or `error` and nothing counted fails too. Warnings alone never fail it. Records without a
+`checker` form one group. One `fail` of a tool that writes only findings is enough: fix it, or skip it with a reason,
+`"suppression": {"why": "...", "added": "YYYY-MM-DD"}`.
 
 **Why:** Hundreds of easy passes of one tool can lift the pooled health and hide the findings of another.
 
@@ -212,7 +215,8 @@ Each checker is healthy by itself.
 
 The checkers are sure enough.
 
-**Checks:** Certainty, the weighted mean `confidence` of the counted records, is at least the number. Unknown certainty is left to `unknown_health`.
+**Checks:** Certainty, the weighted mean `confidence` of the counted records, is at least the number, for all records and
+for each checker's own records without its warnings. Unknown certainty is left to `unknown_health`.
 
 **Why:** Passes that are mostly guesses give full health and coverage.
 

@@ -674,10 +674,7 @@
     "health_uncapped",
     "coverage",
     "partial",
-    "certainty",
     "cap",
-    "suppressed_count",
-    "suppressed_weight_share",
     "rules",
     "failed"
   ],

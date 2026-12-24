@@ -386,7 +386,7 @@ pub fn aggregate(
         let r = weighed.as_ref();
         if params.suppresses(r, today) {
             suppressed_count += 1;
-            suppressed_w += mass(r, params.confidence_weighting);
+            suppressed_w += mass(r);
             continue;
         }
         match r.outcome {
@@ -454,12 +454,16 @@ fn share(part: u64, whole: u64) -> u8 {
     u8::try_from(div_round(100 * part, whole).min(100)).unwrap_or(100)
 }
 
-/// What a record weighs for the suppressed share: its health weight when it counts, its coverage weight when it is
-/// `unknown` or `error`, nothing for `info` and `n-a`.
-fn mass(r: &CheckResult, weighting: bool) -> u64 {
+/// What a suppressed record weighs for the suppressed share: its weight at confidence 100, nothing for `info` and
+/// `n-a`. At full confidence, because a finding nobody judges must not shrink by calling itself unsure.
+fn mass(r: &CheckResult) -> u64 {
     match r.outcome {
-        Outcome::Pass | Outcome::Good | Outcome::Fail | Outcome::Warn => unit(r, weighting),
-        Outcome::Unknown | Outcome::Error => unit_unchecked(r),
+        Outcome::Pass
+        | Outcome::Good
+        | Outcome::Fail
+        | Outcome::Warn
+        | Outcome::Unknown
+        | Outcome::Error => unit(r, false),
         Outcome::Info | Outcome::NotApplicable => 0,
     }
 }

@@ -1,0 +1,19 @@
+{
+  "name": "a tool with nothing but unknown records did not check anything, whatever the other tools say",
+  "policy": "strict@2",
+  "today": "2026-12-06",
+  "results": [
+    {"subject": "repo:x", "check": "t.case_0", "outcome": "pass", "weight": 60, "confidence": 100, "checker": "junit"},
+    {"subject": "repo:x", "check": "t.case_1", "outcome": "pass", "weight": 60, "confidence": 100, "checker": "junit"},
+    {"subject": "repo:x", "check": "t.case_2", "outcome": "pass", "weight": 60, "confidence": 100, "checker": "junit"},
+    {"subject": "repo:x", "check": "t.case_3", "outcome": "pass", "weight": 60, "confidence": 100, "checker": "junit"},
+    {"subject": "repo:x", "check": "t.case_4", "outcome": "pass", "weight": 60, "confidence": 100, "checker": "junit"},
+    {"subject": "repo:x", "check": "t.case_5", "outcome": "pass", "weight": 60, "confidence": 100, "checker": "junit"},
+    {"subject": "repo:x", "check": "t.case_6", "outcome": "pass", "weight": 60, "confidence": 100, "checker": "junit"},
+    {"subject": "repo:x", "check": "t.case_7", "outcome": "pass", "weight": 60, "confidence": 100, "checker": "junit"},
+    {"subject": "repo:x", "check": "t.case_8", "outcome": "pass", "weight": 60, "confidence": 100, "checker": "junit"},
+    {"subject": "repo:x", "check": "t.case_9", "outcome": "pass", "weight": 60, "confidence": 100, "checker": "junit"},
+    {"subject": "repo:x", "check": "semgrep.no-results", "outcome": "unknown", "weight": 80, "confidence": 100, "checker": "semgrep"}
+  ],
+  "expect": {"health": 100, "uncapped": 100, "coverage": 88, "certainty": 100, "capped": false, "accept": false, "failed_rules": ["min_checker_health"]}
+}

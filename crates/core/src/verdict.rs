@@ -652,17 +652,11 @@ fn checker_of(r: &CheckResult) -> Option<&str> {
     r.checker.as_deref().map(without_version)
 }
 
-/// A checker and the health of its own records.
-type CheckerHealth<'a> = (Option<&'a str>, u8);
+/// A checker and one number of its own records; none when that number is unknown.
+type CheckerNumber<'a> = (Option<&'a str>, Option<u8>);
 
-/// The checkers, in the order they first appear, whose own health is below `min`. Records without a checker are one
-/// group; a checker with no counted record has no health and is left to the other rules.
-fn checkers_below<'a>(
-    results: &'a [CheckResult],
-    params: &ScoreParams,
-    min: u8,
-    today: &str,
-) -> Vec<CheckerHealth<'a>> {
+/// The records grouped by checker, in the order the checkers first appear. Records without a checker are one group.
+fn by_checker(results: &[CheckResult]) -> Vec<(Option<&str>, Vec<CheckResult>)> {
     let mut names: Vec<Option<&str>> = Vec::new();
     for r in results {
         if !names.contains(&checker_of(r)) {
@@ -671,16 +665,70 @@ fn checkers_below<'a>(
     }
     names
         .into_iter()
-        .filter_map(|name| {
-            let own: Vec<CheckResult> = results
+        .map(|name| {
+            let own = results
                 .iter()
                 .filter(|r| checker_of(r) == name)
                 .cloned()
                 .collect();
-            let health = aggregate(&own, params, today).ok()?.value?;
-            (health < min).then_some((name, health))
+            (name, own)
         })
         .collect()
+}
+
+/// The checkers below the floor: those with a counted `fail` whose own health is below `min`, and those that have an
+/// `unknown` or `error` and no counted record at all (health unknown). Warnings and info alone never put a checker
+/// here.
+fn checkers_below<'a>(
+    results: &'a [CheckResult],
+    params: &ScoreParams,
+    min: u8,
+    today: &str,
+) -> Vec<CheckerNumber<'a>> {
+    by_checker(results)
+        .into_iter()
+        .filter_map(|(name, own)| {
+            let health = aggregate(&own, params, today).ok()?.value;
+            let live = |wanted: fn(Outcome) -> bool| {
+                own.iter()
+                    .any(|r| wanted(r.outcome) && !params.suppresses(r, today))
+            };
+            let below = match health {
+                None => live(|o| matches!(o, Outcome::Unknown | Outcome::Error)),
+                Some(h) => h < min && live(|o| o == Outcome::Fail),
+            };
+            below.then_some((name, health))
+        })
+        .collect()
+}
+
+/// The checkers whose own certainty, their warnings left out, is below `min`: an unsure warning alone does not reject.
+fn checkers_unsure<'a>(
+    results: &'a [CheckResult],
+    params: &ScoreParams,
+    min: u8,
+    today: &str,
+) -> Vec<CheckerNumber<'a>> {
+    by_checker(results)
+        .into_iter()
+        .filter_map(|(name, mut own)| {
+            own.retain(|r| r.outcome != Outcome::Warn);
+            let certainty = aggregate(&own, params, today).ok()?.certainty?;
+            (certainty < min).then_some((name, Some(certainty)))
+        })
+        .collect()
+}
+
+/// Each checker with its number, `unknown` for none.
+fn named_checkers(numbers: &[CheckerNumber<'_>]) -> String {
+    let named: Vec<String> = numbers
+        .iter()
+        .map(|(name, number)| {
+            let number = number.map_or_else(|| "unknown".to_owned(), |n| n.to_string());
+            format!("{} {number}", name.unwrap_or("(no checker)"))
+        })
+        .collect();
+    named.join(", ")
 }
 
 /// The records that count against `rule`: what a reader has to look at when it does not hold. The one place that
@@ -727,7 +775,9 @@ pub(crate) fn records_behind<'a>(
             // The records whose suppression holds: what a reader has to look at.
             "max_suppressed_share" => accept.max_suppressed_share.is_some() && !live(r),
             "min_checker_health" => {
-                live(r) && bad(r) && below.iter().any(|(name, _)| *name == checker_of(r))
+                live(r)
+                    && (bad(r) || matches!(r.outcome, Outcome::Unknown | Outcome::Error))
+                    && below.iter().any(|(name, _)| *name == checker_of(r))
             }
             "min_certainty" => {
                 live(r)
@@ -762,11 +812,7 @@ fn optional_rules(
         let below = checkers_below(results, &policy.score, min, today);
         let mut detail = format!("{} checker(s) below health {min}", below.len());
         if !below.is_empty() {
-            let named: Vec<String> = below
-                .iter()
-                .map(|(name, health)| format!("{} {health}", name.unwrap_or("(no checker)")))
-                .collect();
-            detail = format!("{detail}: {}", named.join(", "));
+            detail = format!("{detail}: {}", named_checkers(&below));
         }
         rules.push(RuleResult {
             rule: "min_checker_health",
@@ -776,8 +822,17 @@ fn optional_rules(
     }
     if let Some(min) = policy.accept.min_certainty {
         // With no counted record the number is unknown: `unknown_health` decides, not this rule.
+        // The mean over everything, and each checker's own: sure passes of one tool do not carry an unsure one.
         let (ok, detail) = match health.certainty {
-            Some(c) => (c >= min, format!("certainty {c} >= {min}")),
+            Some(c) => {
+                let unsure = checkers_unsure(results, &policy.score, min, today);
+                let mut detail = format!("certainty {c} >= {min}");
+                if !unsure.is_empty() {
+                    let named = named_checkers(&unsure);
+                    detail = format!("{detail}; {} checker(s) below: {named}", unsure.len());
+                }
+                (c >= min && unsure.is_empty(), detail)
+            }
             None => (true, "certainty unknown, see unknown_health".to_owned()),
         };
         rules.push(RuleResult {

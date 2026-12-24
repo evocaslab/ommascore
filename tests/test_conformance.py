@@ -12,7 +12,7 @@ import pytest
 _LOADS: Callable[[str], object] = json.loads
 ROOT = Path(__file__).parent.parent
 KIT = ROOT / "conformance"
-GOLDEN_COUNT = 30
+GOLDEN_COUNT = 38
 
 
 @pytest.fixture(scope="session")

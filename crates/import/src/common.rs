@@ -59,6 +59,13 @@ impl Maker<'_> {
         }
     }
 
+    /// The `<prefix>.run` pass that goes next to the findings of a finished run, when `clean_pass` is set: a later
+    /// run without one of them then says it is fixed. The caller has checked that the run finished.
+    pub fn run_finished(&self, prefix: &str) -> Option<CheckResult> {
+        self.clean_pass
+            .then(|| self.about_run(&format!("{prefix}.run"), Outcome::Pass, "the run finished"))
+    }
+
     pub fn record(
         &self,
         check: &str,

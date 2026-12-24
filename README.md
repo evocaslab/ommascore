@@ -151,7 +151,7 @@ A third party checks an implementation against the golden cases with `conformanc
 
 ```bash
 cargo build -p ommascore
-conformance/run.py --adapter "conformance/adapter_cli.py target/debug/ommascore"   # conformance: 30/30 golden cases pass
+conformance/run.py --adapter "conformance/adapter_cli.py target/debug/ommascore"   # conformance: 38/38 golden cases pass
 ```
 
 ## Per part and per subject
