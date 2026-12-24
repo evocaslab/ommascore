@@ -375,20 +375,20 @@ class Record:
         """Give the record as JSON data: fields in the order of the standard, absent optional fields left out."""
         return _without_none(
             (
-                ("schema", self.schema),
                 ("subject", self.subject),
                 ("check", self.check),
-                ("finding", self.finding),
                 ("checker", self.checker),
                 ("outcome", str(self.outcome)),
                 ("weight", self.weight),
                 ("confidence", self.confidence),
                 ("evidence", self.evidence),
                 ("part", None if self.part is None else self.part.to_dict()),
+                ("suppression", None if self.suppression is None else self.suppression.to_dict()),
+                ("schema", self.schema),
+                ("finding", self.finding),
                 ("location", self.location),
                 ("fix", self.fix),
                 ("url", self.url),
-                ("suppression", None if self.suppression is None else self.suppression.to_dict()),
             )
         )
 

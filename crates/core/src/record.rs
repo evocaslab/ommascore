@@ -291,20 +291,12 @@ impl Suppression {
 #[serde(deny_unknown_fields)]
 #[schemars(transform = add_severity_alias)]
 pub struct CheckResult {
-    /// The record version: `check-result/2`, or absent for `check-result/1`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(regex(pattern = r"^check-result/2$"))]
-    pub schema: Option<String>,
     /// The repo, scan or thing that was checked.
     #[schemars(regex(pattern = NOT_BLANK_PATTERN))]
     pub subject: String,
     /// The check id.
     #[schemars(regex(pattern = NOT_BLANK_PATTERN))]
     pub check: String,
-    /// Which finding of the check this is (version 2): an id that stays when lines move, part of its identity in `diff`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    #[schemars(regex(pattern = NOT_BLANK_PATTERN))]
-    pub finding: Option<String>,
     /// The tool and version that ran it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checker: Option<String>,
@@ -325,6 +317,17 @@ pub struct CheckResult {
     /// The piece of the subject it is about.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<Part>,
+    /// A suppression, when the record was looked away from on purpose.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub suppression: Option<Suppression>,
+    /// The record version: `check-result/2`, or absent for `check-result/1`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(regex(pattern = r"^check-result/2$"))]
+    pub schema: Option<String>,
+    /// Which finding of the check this is (version 2): an id that stays when lines move, part of its identity in `diff`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(regex(pattern = NOT_BLANK_PATTERN))]
+    pub finding: Option<String>,
     /// Where in the part (version 2), such as `path:line`; not part of the identity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location: Option<String>,
@@ -334,9 +337,6 @@ pub struct CheckResult {
     /// The page of the rule or of the finding (version 2).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
-    /// A suppression, when the record was looked away from on purpose.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub suppression: Option<Suppression>,
 }
 
 /// Tell the schema about the legacy `severity` key, which serde reads as an alias of `weight`: exactly one of the two
