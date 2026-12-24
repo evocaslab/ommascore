@@ -262,9 +262,63 @@ fn the_schema_refuses_what_is_not_an_export() {
         bad.pointer_mut(pointer).unwrap()[key] = value;
         assert!(!validator.is_valid(&bad), "{pointer}/{key}");
     }
-    let mut bad = good;
-    bad["rules"][0].as_object_mut().unwrap().remove("since");
-    assert!(!validator.is_valid(&bad), "since is required");
+    // Without a config an entry has only the fields that are always there, so each of them is required.
+    let entry = good["rules"][0].as_object().unwrap();
+    assert_eq!(entry.len(), 13);
+    for field in entry.keys() {
+        let mut bad = good.clone();
+        bad["rules"][0].as_object_mut().unwrap().remove(field);
+        assert!(!validator.is_valid(&bad), "{field} is required");
+    }
+}
+
+#[test]
+fn skips_of_the_config_are_in_the_export_and_the_list() {
+    let config = "[[skip]]\nrule = \"demo-licence\"\npath = \"examples/**\"\nreason = \"examples have none\"\n\
+                  added = \"2026-12-24\"\n\
+                  [[skip]]\nrule = \"demo-licence\"\npath = \"no-reason/**\"\n\
+                  [[skip]]\nrule = \"other/X1\"\npath = \"old/**\"\nreason = \"legacy\"\n";
+    let policy = policy(config, Vec::new()).unwrap();
+    let export = serde_json::to_value(CATALOGUE.export(&policy)).unwrap();
+    assert_eq!(
+        export["rules"][1]["skips"],
+        json!([{"path": "examples/**", "reason": "examples have none", "added": "2026-12-24"}])
+    );
+    assert_eq!(
+        export["outside"],
+        json!([{"id": "other/X1", "on": true, "skips": [{"path": "old/**", "reason": "legacy"}]}])
+    );
+    let validator = jsonschema::validator_for(&schema()).unwrap();
+    assert!(validator.is_valid(&export), "{export:#}");
+    let mut bad = export;
+    bad["rules"][1]["skips"][0]
+        .as_object_mut()
+        .unwrap()
+        .remove("reason");
+    assert!(!validator.is_valid(&bad), "a skip needs its reason");
+
+    let list = CATALOGUE.list(&policy);
+    let rule = "licence file\n  skipped for examples/**: examples have none\ndemo-skip-no-reason";
+    assert!(list.contains(rule), "{list}");
+    let outside = "other/X1               -  on\n  skipped for old/**: legacy\n";
+    assert!(list.ends_with(outside), "{list}");
+}
+
+#[test]
+fn a_config_cannot_send_control_characters_to_the_terminal() {
+    let config = "[rules.demo-licence]\nenabled = false\nreason = \"a\\u001b[2J\\nb\\u202e\"\n\
+                  [[skip]]\nrule = \"demo-licence\"\npath = \"a\\u001b[2J\"\n";
+    let policy = policy(config, Vec::new()).unwrap();
+    let list = CATALOGUE.list(&policy);
+    assert!(
+        list.contains(r"off: a\u{1b}[2J\nb\u{202e}  fix"),
+        "{list:?}"
+    );
+    let (problems, _) = policy.problems(&Usage::default());
+    assert!(
+        problems[0].detail.contains(r"for a\u{1b}[2J gives"),
+        "{problems:?}"
+    );
 }
 
 #[test]
@@ -314,6 +368,37 @@ fn unknown_keys_ids_and_options_are_errors() {
     }
     let run = vec![run_skip("no-such", Some("x"))];
     assert!(matches!(policy("", run), Err(ConfigError::UnknownRule(_))));
+}
+
+#[test]
+fn a_short_name_in_a_config_or_a_run_skip_is_the_rule() {
+    let config = "[rules.licence]\nenabled = false\nreason = \"private\"\n\
+                  [[skip]]\nrule = \"trailing-space\"\npath = \"Dockerfile\"\nreason = \"old\"\n";
+    let by_name = policy(config, Vec::new()).unwrap();
+    assert_eq!(by_name.off(TREE_RULE), Some("private"));
+    let tree = load(&Example::text("FROM a \n"));
+    let judged = judge(&tree, &by_name, &mut Usage::default());
+    assert_eq!(judged.skipped.len(), 1);
+
+    let run = vec![run_skip("trailing-space", Some("now"))];
+    let judged = judge(&tree, &policy("", run).unwrap(), &mut Usage::default());
+    assert_eq!(judged.skipped.len(), 1);
+
+    let twice =
+        "[rules.licence]\nenabled = true\n[rules.demo-licence]\nenabled = false\nreason = \"x\"\n";
+    assert!(policy(twice, Vec::new()).is_err(), "one rule, two settings");
+}
+
+#[test]
+fn the_rules_about_skips_cannot_be_narrowed() {
+    for id in ["skip-unused", "demo-skip-unused", "demo-skip-no-reason"] {
+        let off = format!("[rules.{id}]\nenabled = false\nreason = \"x\"\n");
+        let skip = format!("[[skip]]\nrule = \"{id}\"\npath = \"**\"\nreason = \"x\"\n");
+        assert!(policy(&off, Vec::new()).is_err(), "{id} off");
+        assert!(policy(&skip, Vec::new()).is_err(), "{id} skipped");
+        let run = vec![run_skip(id, Some("x"))];
+        assert!(policy("", run).is_err(), "{id} skipped for a run");
+    }
 }
 
 #[test]
@@ -452,6 +537,58 @@ fn a_rule_that_says_nothing_gets_a_record_that_says_why() {
         all.iter()
             .all(|r| r.outcome == Outcome::Pass && r.part.is_none())
     );
+}
+
+#[test]
+fn a_limited_rule_never_passes_when_no_path_is_given() {
+    let records = Records {
+        catalogue: &CATALOGUE,
+        subject: "repo",
+        config: None,
+    };
+    let policy = policy(CONFIG, Vec::new()).unwrap();
+    let limited = Some("applied only to docker/**: only ours");
+    let quiet = records.quiet(&policy, None, &[], |_| None);
+    let line = (TEXT_RULE, Outcome::Info, 40, 100, limited);
+    assert_eq!(one_line(&quiet[0]), line);
+    // A finding in one path says nothing about those dropped in others.
+    let found = [records.record(TEXT_RULE, Outcome::Fail, Some("docker/a"), None)];
+    let quiet = records.quiet(&policy, None, &found, |_| None);
+    assert_eq!(one_line(&quiet[0]), line);
+    let quiet = records.quiet(&policy, None, &[], |_| Some("no input".to_owned()));
+    assert_eq!(quiet[0].outcome, Outcome::Unknown);
+}
+
+#[test]
+fn a_limited_check_outside_the_catalogue_does_not_vanish() {
+    let records = Records {
+        catalogue: &CATALOGUE,
+        subject: "repo",
+        config: None,
+    };
+    let config = "[rules.\"other/X1\"]\npaths = [\"docker/**\"]\nreason = \"only ours\"\n";
+    let policy = policy(config, Vec::new()).unwrap();
+    let evidence = |path: Option<&str>| {
+        let found = vec![common::Finding {
+            rule: "other/X1",
+            line: None,
+        }];
+        let subject = path.unwrap_or("Dockerfile");
+        let judged = policy.judge(subject, found, &[], |_| true, &mut Usage::default());
+        let quiet = records.quiet(&policy, path, &[], |_| None);
+        let own = quiet.into_iter().find(|record| record.check == "other/X1");
+        (judged.kept.len(), own.and_then(|record| record.evidence))
+    };
+    let said = |text: &str| Some(text.to_owned());
+    assert_eq!(
+        evidence(Some("Dockerfile")),
+        (0, said("not applied to this path: only ours"))
+    );
+    assert_eq!(
+        evidence(None),
+        (0, said("applied only to docker/**: only ours"))
+    );
+    assert_eq!(evidence(Some("docker/a")), (1, None));
 }
 
 #[test]
