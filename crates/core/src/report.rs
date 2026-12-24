@@ -4,7 +4,7 @@
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::health::{CapApplied, MixedSubjects, PartHealth};
+use crate::health::{CapApplied, MixedSubjects, PartHealth, ReplacedWeight};
 use crate::record::CheckResult;
 use crate::verdict::{Policy, PolicyRef, RuleResult, records_behind, verdict};
 
