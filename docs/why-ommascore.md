@@ -18,36 +18,43 @@ OmmaScore is one pure, deterministic judge placed after all the tools:
 - All arithmetic is on integers, rounded half up, so every implementation gets the same digits. The golden
   conformance cases in `golden/` are the contract; the Rust crate and the Python binding must reproduce them.
 - Language-neutral: the standard is the [specification](spec.md); the Rust crate is one implementation of it.
-- A crashed or missing check (`unknown`, `error`) is never a pass. It lowers coverage and, under `strict@1`, rejects.
-- Suppressions expire: a reason is required and at most 90 days count.
+- A crashed or missing check (`unknown`, `error`) is never a pass. It lowers coverage and, under the default policy, rejects.
+- Suppressions expire: a reason is required, at most 90 days count, and a policy may set a shorter limit by severity.
 
 ## What is good
 
 - **Fail closed.** `unknown` never raises health; coverage says how much of the weight was really checked; with
-  `required_members = "all-ran"` an `error` rejects; unknown health rejects under `strict@1`.
+  `required_members = "all-ran"` an `error` rejects; unknown health rejects under every built-in policy.
 - **No masking of a serious failure.** The critical cap: a counted `fail` at weight 90 or more and confidence 70 or more
   holds health at 49 (`health_max`), however many cheap checks pass. The uncapped number is still reported.
 - **Immutable, hashed policies.** A published `name@version` never changes, the report carries the SHA-256 of the policy
-  text, and a policy that accepts what `strict@1` would not is marked `looser_than_default`.
+  text, and a policy that accepts what `strict@2` would not is marked `looser_than_default`.
 - **Self-expiring suppressions.** A suppression needs a non-blank `why`, a start date and an end; it counts for at most
-  90 days from `added`.
-- **`diff` does not trust silence about old findings.** A finding that is gone is `fixed` only if its check (or its
-  checker) ran again; otherwise it is `unverified` and rejects.
+  90 days from `added`, and under `strict@2` for 7 days on a critical finding and 30 on a high one.
+- **A strict default.** `strict@2` also asks each checker to be healthy by itself, limits how much may be suppressed
+  and requires a minimum certainty, so passes of one tool do not hide another's findings and unsure passes do not count
+  as proof.
+- **`diff` does not trust silence.** A finding that is gone is `fixed` only if its check (or its checker) ran again;
+  otherwise it is `unverified` and rejects. A check that passed before and has no record now is listed in
+  `missing_checks` and rejects too.
 - **Small and portable.** Zero-IO Rust core, a standard-library Python binding, a Vue viewer that computes nothing,
   and importers for SARIF, JUnit, clippy, semgrep and cargo-deny output.
 
 ## What is bad: honest weaknesses
 
-- **Silent omission.** If a scanner is dropped from CI and writes no record, nothing says it is missing. `verdict`
-  alone cannot tell; `diff` against an earlier run can (the old finding becomes `unverified`), but only for checks that
-  once produced a finding.
-- **Subjective inputs.** `weight` and `confidence` come from the producer of the record. Weak or generous producers move
-  the score, and many cheap passing checks dilute a few failures (the critical cap limits this only for the most severe
-  ones). This is the Goodhart risk below.
+- **The inputs are judgments.** `weight` and `confidence` come from the producer of the record. They are not
+  probabilities and nothing checks them; a generous producer moves the score. A policy can replace weights and ask for
+  a minimum certainty, and the specification says [what to give](spec.md#producers-weight-and-confidence), but the
+  judge is only as honest as its input.
+- **Not validated against outcomes.** No study yet shows that a verdict, or a health number, predicts real defects.
+  The thresholds of the built-in policies are judgments too ([decision 0006](decisions/0006-strict-2.md)).
+- **Silent omission, on a single run.** A scanner that is dropped writes no record. `diff` against an earlier run
+  rejects a check that passed there and is gone; a lone `verdict` only notices what the policy lists in
+  `required_checkers` or `required_checks`, and no built-in policy can know what a project must run. A first run has
+  nothing to compare with.
 - **One number across domains.** Health is one number per subject. A `part` is reported next to it, but parts do not
-  roll up into their parent: a strong part cannot be told from a weak one in the headline.
-- **Fixed suppression cap.** The 90-day limit is in the specification, not a policy setting, so it cannot be tuned per
-  severity. There is no counter-metric for the share of suppressed records yet.
+  roll up into their parent: a strong part cannot be told from a weak one in the headline. The floor per checker does
+  not catch a checker that pads its own findings with its own easy passes.
 - **Adoption cost.** The record schema is custom, so every tool needs an importer or a small adapter. Today the
   command line is installed from Rust (and git), not from a package manager.
 
@@ -75,12 +82,13 @@ then decides on all of them together.
 
 When a measure becomes a target, it stops measuring well. Ways it shows up here, and what to do:
 
-- Suppressing instead of fixing: track the share of suppressed records next to health. A rise with flat health is a
-  warning, even though the cap on a suppression's age already limits it.
-- Gaming weights: review the producer's weights like code, and keep `strict@1` where you can; a looser policy is marked.
+- Suppressing instead of fixing: the report gives the suppressed share of the weight next to health, `strict@2`
+  rejects above 10 % (`max_suppressed_share`) and a heavier finding stays suppressed for less time.
+- Gaming weights and confidence: review the producer's numbers like code, replace a weight in the policy where the
+  producer's is wrong, and keep the default policy where you can; a looser one is marked.
 - Passing the lab, missing the world: pair static and lab checks with real-world outcomes (incidents, field data, user
   reports), as a Lighthouse score is not what real visitors feel.
-- Dropping a check: run `diff` against the last accepted run so that a vanished check shows up.
+- Dropping a check: run `diff` against the last accepted run, and list what must run in the policy.
 
 ## When not to use OmmaScore
 
