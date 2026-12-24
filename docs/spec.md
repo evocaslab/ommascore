@@ -459,11 +459,11 @@ then any. New findings under an active suppression are not reported.
 | `new_failures` | a `fail` with no partner, or whose partner was a `warn` | yes |
 | `new_warnings` | a `warn` with no partner | no |
 | `fixed` | an old finding with no partner whose check now passes | no |
-| `gone` | an old finding with no partner whose check ran again without stating a pass, and an old `unknown` or `error` with no record now | no |
+| `gone` | an old finding with no partner whose check ran again without stating a pass, and an old `unknown` or `error` with no record now | for a `fail` of a checker that also reports passes |
 | `unverified` | any other old finding with no partner | yes |
 | `unchecked` | an `unknown` or `error` the old run did not have (same check, part and outcome) | yes |
 | `missing_checks` | an old `pass` or `good` whose check has no record at all in the new run | yes |
-| `no_longer_checked` | an `n-a` or `info` that is all the new run says about an old `pass` or `good`, without an active suppression | yes |
+| `no_longer_checked` | an `n-a` or `info` that is all the new run says about an old `pass`, `good`, `fail`, `warn`, `unknown` or `error`, without an active suppression | yes |
 
 `gone` and `no_longer_checked` are written only when they hold something. A report of 0.3.0 has no `missing_checks`
 either, and the schema accepts it.
@@ -476,8 +476,13 @@ a part speaks about every part). A tool that reports only findings has no such r
 with a `pass` of a check whose id ends in `.run`, as the importers write with `--clean-pass`; that states a missing
 finding fixed for a checker whose old run had no other pass. So a failing test that was deleted is `gone`, not `fixed`.
 
-**No longer checked.** A check that passed and now says it does not apply, or only informs, was switched off as far as
-the run can tell. To accept that, suppress the new `n-a` or `info` record with a reason.
+A `gone` `fail` rejects when the old run also had a `pass` or `good` of its checker, other than a `.run` one (records
+without a checker are one group): such a checker states each result, so a failure that only disappears was removed, not
+repaired. To accept it, report the check as `n-a` with a suppression and a reason, or replace the old run after a review.
+For a checker that reports only findings, `gone` is listed and never rejects.
+
+**No longer checked.** A check that passed, failed, warned or could not run, and now only says it does not apply or
+informs, was switched off as far as the run can tell. Such an old finding is not also listed in `fixed` or `gone`. To accept that, suppress the new `n-a` or `info` record with a reason.
 
 **Missing checks.** A checker that is removed, or that stops asking one question, sends nothing, and nothing is not a
 pass. An old `pass` or `good` without an active suppression is missing when the new run has no record of its `check`, of
@@ -555,6 +560,9 @@ file names its records, policy, day and numbers:
 | `diff/06-second-finding-of-one-rule.json` | a second finding with the same check and part is new: each old finding is taken once |
 | `diff/07-pass-turned-not-applicable.json` | a check that passed and now says `n-a` rejects |
 | `diff/08-not-applicable-with-a-reason.json` | the same with a suppression and a reason accepts |
-| `diff/09-failing-test-removed.json` | a failing test that was removed is `gone`, not `fixed` |
+| `diff/09-failing-test-removed.json` | a failing test that was removed is `gone` and rejects |
 | `diff/10-finding-gone-with-a-finished-run.json` | a finished run of a findings-only tool states a missing finding fixed |
 | `diff/11-unknown-that-vanished.json` | an `unknown` with no record now is `gone` |
+| `diff/12-finding-gone-of-a-findings-only-tool.json` | a `gone` fail of a findings-only tool is listed only |
+| `diff/13-finding-turned-not-applicable.json` | a `fail` that now says `n-a` rejects |
+| `diff/14-unknown-turned-info.json` | an `unknown` that now says `info` rejects |

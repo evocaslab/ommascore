@@ -414,7 +414,7 @@
       "type": "array"
     },
     "gone": {
-      "description": "Old findings whose check ran again without stating a pass, then old `unknown` and `error` records with no record\nnow; each in the old run's order. Written only when there is one.",
+      "description": "Old findings whose check ran again without stating a pass, then old `unknown` and `error` records with no record\nnow; each in the old run's order. A `fail` here rejects when its checker also reported passes. Written only when\nthere is one.",
       "items": {
         "$ref": "#/$defs/CheckResult"
       },
@@ -446,7 +446,7 @@
       "type": "array"
     },
     "no_longer_checked": {
-      "description": "New `n-a` and `info` records that replaced a passing check and have no suppression that holds, in the new run's\norder. Written only when there is one.",
+      "description": "New `n-a` and `info` records that replaced a pass, a finding or an unchecked record and have no suppression that\nholds, in the new run's order. Written only when there is one.",
       "items": {
         "$ref": "#/$defs/CheckResult"
       },

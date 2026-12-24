@@ -1476,14 +1476,26 @@ def _missing_checks(
     return missing
 
 
+def _turned_off(was: Record, new: Sequence[Record]) -> bool:
+    """Say whether `new` speaks about `was` and only with `n-a` or `info`: the check was switched off."""
+    now = [r for r in new if _same_thing(was, r)]
+    return bool(now) and all(r.outcome in _SILENT for r in now)
+
+
+def _reports_passes(finding: Record, old: Sequence[Record]) -> bool:
+    """Say whether the checker of `finding` stated passes of single checks in `old`."""
+    checker = _checker_of(finding)
+    return any(r.outcome in _GOOD and _checker_of(r) == checker and not r.check.endswith(_RUN) for r in old)
+
+
 def _no_longer_checked(old: Sequence[Record], new: Sequence[Record], params: ScoreParams, today: str) -> list[Record]:
-    """Give the new `n-a` and `info` records that replaced a pass and have no suppression that holds."""
+    """Give the new `n-a` and `info` records that replaced a result and have no suppression that holds."""
     found: dict[int, Record] = {}
     for was in old:
-        if was.outcome not in _GOOD or params.suppresses(was, today):
+        if was.outcome in _SILENT or params.suppresses(was, today):
             continue
-        now = [(index, r) for index, r in enumerate(new) if _same_thing(was, r)]
-        if all(r.outcome in _SILENT for _, r in now):
+        if _turned_off(was, new):
+            now = [(index, r) for index, r in enumerate(new) if _same_thing(was, r)]
             found.update((index, r) for index, r in now if not params.suppresses(r, today))
     return [record for _, record in sorted(found.items())]
 
@@ -1518,14 +1530,16 @@ def diff(old: Sequence[Record], new: Sequence[Record], policy: Policy, today: st
     taken = {index for index in partner if index is not None}
     gone = [r for index, r in enumerate(old_bad) if index not in taken]
     unverified = [r for r in gone if _not_run_again(r, new)]
-    ran_again = [r for r in gone if not _not_run_again(r, new)]
+    # A finding whose check now says `n-a` or `info` is neither fixed nor gone: `no_longer_checked` judges it.
+    ran_again = [r for r in gone if not _not_run_again(r, new) and not _turned_off(r, new)]
     fixed = [r for r in ran_again if _passes_now(r, old, new)]
     vanished = [r for r in ran_again if not _passes_now(r, old, new)]
+    removed_failure = any(r.outcome == Outcome.FAIL and _reports_passes(r, old) for r in vanished)
     vanished += _vanished_unchecked(old, new, params, today)
     unchecked = _newly_unchecked(old, new, params, today)
     missing = _missing_checks(old, new, unverified, params, today)
     silenced = _no_longer_checked(old, new, params, today)
-    reject = failures or unverified or unchecked or missing or silenced
+    reject = failures or unverified or unchecked or missing or silenced or removed_failure
 
     report: dict[str, object] = {
         "schema": DIFF_SCHEMA_ID,

@@ -14,4 +14,5 @@ Works on B-261224-ommascore-method-gaps.
 - `diff-report/1` gains `missing_checks`: a check that passed in the old run and has no record in the new one rejects.
 - A policy may replace weights in `[score.weights]`; such a policy is looser than default and the report lists the changes.
 - After review: the floor per checker is for checkers with a fail or with nothing checked; certainty is per checker too;
-  suppressed records weigh at confidence 100; `diff` lists `gone` and `no_longer_checked`.
+  suppressed records weigh at confidence 100; `diff` lists `gone` and `no_longer_checked`, and rejects a removed failure
+  of a tool that reports passes and any result that turned into `n-a` or `info`.

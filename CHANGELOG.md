@@ -12,14 +12,18 @@ versions follow [Semantic Versioning](https://semver.org/).
   `max_suppressed_share = 10` and shorter suppression lifetimes to `strict@1`; a set that was accepted can be rejected.
   `strict@1` is now marked looser than default in every report.
   **Migration:** name `strict@1` (`--policy strict@1`, `policy: strict@1` in the Action,
-  `Policy::builtin("strict@1")`) to keep the old verdict; its text and hash are unchanged.
+  `Policy::builtin("strict@1")`) to keep the old verdict of `verdict`; its text and hash are unchanged.
   Under `strict@2` the floor per checker is for a checker with a `fail`, or one with only `unknown` and `error`
   records: one `fail` of a findings-only tool rejects, its warnings do not. The minimum certainty holds for each
   checker too.
 - **Breaking:** `diff` calls a finding `fixed` only when something states a pass; a finding whose check ran again
-  without one, and an `unknown` that vanished, are listed in `gone`. A check that passed and now only says `n-a` or
-  `info` is listed in `no_longer_checked` and rejects, unless suppressed with a reason.
-- **Breaking:** the share of suppressed weight counts each suppressed record at confidence 100.
+  without one, and an `unknown` that vanished, are listed in `gone`; a `gone` `fail` of a checker that also reports
+  passes rejects. A check that passed, failed, warned or could not run and now only says `n-a` or `info` is listed in
+  `no_longer_checked` and rejects, unless suppressed with a reason.
+- **Breaking:** `diff` rejects a check that passed in the old run and has no record now (`missing_checks`, below).
+  `diff` does not read the accept rules, so these rejections apply under every policy, `strict@1` included. To keep the
+  old result, stay on 0.3.0, or replace the baseline after a review.
+- The share of suppressed weight (`suppressed_weight_share`, new below) counts each suppressed record at confidence 100.
 - `ommascore-import --clean-pass` also writes the `<tool>.run` pass next to the findings of a finished run.
 - A `verdict-report/1` or `diff-report/1` written by 0.3.0 still validates: the fields added since are optional in the
   schemas. They are always written, except `gone` and `no_longer_checked`, which are left out when empty.

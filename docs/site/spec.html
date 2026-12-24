@@ -644,7 +644,7 @@ then any. New findings under an active suppression are not reported.</p>
 <tr>
 <td><code>gone</code></td>
 <td>an old finding with no partner whose check ran again without stating a pass, and an old <code>unknown</code> or <code>error</code> with no record now</td>
-<td>no</td>
+<td>for a <code>fail</code> of a checker that also reports passes</td>
 </tr>
 <tr>
 <td><code>unverified</code></td>
@@ -663,7 +663,7 @@ then any. New findings under an active suppression are not reported.</p>
 </tr>
 <tr>
 <td><code>no_longer_checked</code></td>
-<td>an <code>n-a</code> or <code>info</code> that is all the new run says about an old <code>pass</code> or <code>good</code>, without an active suppression</td>
+<td>an <code>n-a</code> or <code>info</code> that is all the new run says about an old <code>pass</code>, <code>good</code>, <code>fail</code>, <code>warn</code>, <code>unknown</code> or <code>error</code>, without an active suppression</td>
 <td>yes</td>
 </tr>
 </tbody>
@@ -676,8 +676,12 @@ either, and the schema accepts it.</p>
 a part speaks about every part). A tool that reports only findings has no such record. It says that its run finished
 with a <code>pass</code> of a check whose id ends in <code>.run</code>, as the importers write with <code>--clean-pass</code>; that states a missing
 finding fixed for a checker whose old run had no other pass. So a failing test that was deleted is <code>gone</code>, not <code>fixed</code>.</p>
-<p><strong>No longer checked.</strong> A check that passed and now says it does not apply, or only informs, was switched off as far as
-the run can tell. To accept that, suppress the new <code>n-a</code> or <code>info</code> record with a reason.</p>
+<p>A <code>gone</code> <code>fail</code> rejects when the old run also had a <code>pass</code> or <code>good</code> of its checker, other than a <code>.run</code> one (records
+without a checker are one group): such a checker states each result, so a failure that only disappears was removed, not
+repaired. To accept it, report the check as <code>n-a</code> with a suppression and a reason, or replace the old run after a review.
+For a checker that reports only findings, <code>gone</code> is listed and never rejects.</p>
+<p><strong>No longer checked.</strong> A check that passed, failed, warned or could not run, and now only says it does not apply or
+informs, was switched off as far as the run can tell. Such an old finding is not also listed in <code>fixed</code> or <code>gone</code>. To accept that, suppress the new <code>n-a</code> or <code>info</code> record with a reason.</p>
 <p><strong>Missing checks.</strong> A checker that is removed, or that stops asking one question, sends nothing, and nothing is not a
 pass. An old <code>pass</code> or <code>good</code> without an active suppression is missing when the new run has no record of its <code>check</code>, of
 any outcome, that speaks about its part: a record with the same part or with no part, and for an old record without a
@@ -932,7 +936,7 @@ file names its records, policy, day and numbers:</p>
 </tr>
 <tr>
 <td><code>diff/09-failing-test-removed.json</code></td>
-<td>a failing test that was removed is <code>gone</code>, not <code>fixed</code></td>
+<td>a failing test that was removed is <code>gone</code> and rejects</td>
 </tr>
 <tr>
 <td><code>diff/10-finding-gone-with-a-finished-run.json</code></td>
@@ -941,6 +945,18 @@ file names its records, policy, day and numbers:</p>
 <tr>
 <td><code>diff/11-unknown-that-vanished.json</code></td>
 <td>an <code>unknown</code> with no record now is <code>gone</code></td>
+</tr>
+<tr>
+<td><code>diff/12-finding-gone-of-a-findings-only-tool.json</code></td>
+<td>a <code>gone</code> fail of a findings-only tool is listed only</td>
+</tr>
+<tr>
+<td><code>diff/13-finding-turned-not-applicable.json</code></td>
+<td>a <code>fail</code> that now says <code>n-a</code> rejects</td>
+</tr>
+<tr>
+<td><code>diff/14-unknown-turned-info.json</code></td>
+<td>an <code>unknown</code> that now says <code>info</code> rejects</td>
 </tr>
 </tbody>
 </table></div>

@@ -66,6 +66,10 @@ and such a number lets a tool's findings hide in small portions. To skip one, gi
 A checker that does report passes is judged by its own share of them: a low fail among many passes of the same tool
 stays above 90.
 
+Skipping with a reason is not free in a small project: the skipped record still counts for `max_suppressed_share`. Two
+tests of weight 60 and a suppressed fail of weight 20 have 14 % of their weight suppressed, over the 10 that `strict@2`
+allows, so the set is still rejected.
+
 ## Consequences
 
 - `strict@1` is now marked looser than default.

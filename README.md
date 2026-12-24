@@ -179,8 +179,9 @@ exits 0 (nothing new), 1 (a new failure, or something that is no longer checked)
 subjects, bad input). `--json` prints a `diff-report/1` object
 ([schema](schema/diff-report-1.schema.json)). A finding is matched by `check` and `part`, not by its evidence. A finding
 that is gone is fixed only if something states a pass, and `gone` if its check ran again without one; else it is
-`unverified` and rejects. A check that passed before and has no record now (`missing_checks`), or only says `n-a` or
-`info` without a reason (`no_longer_checked`), rejects too. The full rules:
+`unverified` and rejects. A `gone` failure of a tool that also reports passes rejects too, as do a check that passed
+before and has no record now (`missing_checks`) and a result that turned into `n-a` or `info` without a reason
+(`no_longer_checked`). The full rules:
 [specification](docs/spec.md#comparing-two-runs-diff-report1).
 
 ## Example: test-selection quality

@@ -54,7 +54,8 @@ OmmaScore is one pure, deterministic judge placed after all the tools:
   nothing to compare with.
 - **One number across domains.** Health is one number per subject. A `part` is reported next to it, but parts do not
   roll up into their parent: a strong part cannot be told from a weak one in the headline. The floor per checker does
-  not catch a checker that pads its own findings with its own easy passes.
+  not catch a checker that pads its own findings with its own easy passes, and a checker that could not check anything
+  passes it with one trivial `pass` or `warn` of weight 1 next to its `unknown` records.
 - **Adoption cost.** The record schema is custom, so every tool needs an importer or a small adapter. Today the
   command line is installed from Rust (and git), not from a package manager.
 
