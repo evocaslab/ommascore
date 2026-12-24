@@ -376,10 +376,11 @@ fn fixtures_give_the_golden_records() {
 
 /// The records of an adapter's findings next to the passes of a test run, judged together under the default policy.
 fn with_tests(findings: Vec<CheckResult>) -> Vec<CheckResult> {
-    let cases: String = (0..30)
+    let cases: Vec<String> = (0..30)
         .map(|i| format!("<testcase classname=\"a\" name=\"case_{i}\"/>"))
         .collect();
-    let mut records = run(Format::Junit, &format!("<testsuite>{cases}</testsuite>"));
+    let report = format!("<testsuite>{}</testsuite>", cases.concat());
+    let mut records = run(Format::Junit, &report);
     records.extend(findings);
     records
 }
