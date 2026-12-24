@@ -477,14 +477,7 @@ mod tests {
         let policy = "name = \"p\"\nversion = 1\nextends = \"strict@2\"\n\n\
                       [areas.checkers]\nruff = \"style\"\ngitleaks = \"security\"\n";
         let read = |_: &str| -> std::io::Result<String> { Ok(policy.to_owned()) };
-        let args = [
-            "verdict",
-            "--policy-file",
-            "p.toml",
-            "--today",
-            "2026-12-06",
-        ]
-        .map(str::to_owned);
+        let args = ["--policy-file", "p.toml", "--today", "2026-12-06"].map(str::to_owned);
         let done = verdict_command(&args, &read, &mut records.as_bytes()).unwrap();
         let lines: Vec<&str> = done.text.lines().skip(1).collect();
         assert_eq!(
