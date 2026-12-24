@@ -2,6 +2,7 @@
 
 | Where | What |
 | --- | --- |
+| [rule-shape.md](rule-shape.md) | how a checker names, documents, skips and reports its rules |
 | [backlog/](backlog/README.md) | where to report a bug or ask for a feature |
 | [CHORES.md](CHORES.md) | recurring work: git cleanup, backlog review, upgrades (`just docs-chores`) |
 | [runbook.md](runbook.md) | how to run, check and restart a service (stub) |
