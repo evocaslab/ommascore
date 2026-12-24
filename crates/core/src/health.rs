@@ -787,8 +787,8 @@ mod tests {
         assert_eq!(pick(&all).as_deref(), Some("unrun"));
         let thin = area(Some("thin"), Some(10), Some(40));
         assert_eq!(pick(&[low.clone(), thin]).as_deref(), Some("thin"));
-        let twin = area(Some("twin"), Some(10), Some(100));
-        assert_eq!(pick(&[low, twin]).as_deref(), Some("low"));
+        let equal = area(Some("equal"), Some(10), Some(100));
+        assert_eq!(pick(&[low, equal]).as_deref(), Some("low"));
         assert_eq!(pick(&[empty, unnamed]), None);
     }
 
