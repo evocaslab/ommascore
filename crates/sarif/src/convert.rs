@@ -468,7 +468,7 @@ fn text_line(value: &Value) -> Option<String> {
         .filter(|t| !t.trim().is_empty())
 }
 
-/// An id of the finding that stays when lines move: the tool's fingerprints, else CodeQL's line hash.
+/// An id of the finding that stays when lines move: the tool's fingerprints, else the line hash `CodeQL` writes.
 fn fingerprint(result: &Value) -> Option<String> {
     result["fingerprints"]
         .as_object()
