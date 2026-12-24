@@ -200,6 +200,8 @@ export function aggregate(records, params, today) {
   let capFails = 0;
   let suppressedCount = 0;
   let suppressedWeight = 0;
+  let sure = 0;
+  let askable = 0;
   for (const r of records) {
     if (isSuppressed(r, today, params)) {
       suppressedCount += 1;
@@ -213,6 +215,9 @@ export function aggregate(records, params, today) {
       num += w * credit;
       den += w * 1000;
       checkedWeight += w;
+      // Certainty reads `confidence` whether or not health does.
+      sure += Math.max(r.weight, 1) * r.confidence;
+      askable += Math.max(r.weight, 1) * 100;
       if (cap && r.outcome === "fail" && r.weight >= cap.min_severity && r.confidence >= cap.min_confidence) {
         capFails += 1;
       }
@@ -232,6 +237,7 @@ export function aggregate(records, params, today) {
     uncapped,
     coverage,
     partial: coverage !== null && coverage < 50,
+    certainty: askable > 0 ? roundHalfUp(100 * sure, askable) : null,
     cap: capped ? { rule: "critical-cap", fails: capFails, health_max: cap.health_max } : null,
   };
 }
@@ -284,6 +290,7 @@ function recordsBehind(rule, records, policy, today) {
     suppressions: (r) => r.suppression !== undefined && live(r) && bad(r),
     unknown_health: () => true,
     min_checker_health: (r) => live(r) && bad(r) && below.includes(checkerOf(r)),
+    min_certainty: (r) => live(r) && counted(r) && r.confidence < accept.min_certainty,
   };
   return records.filter(filters[rule]);
 }
@@ -345,6 +352,10 @@ export function report(records, chosen, today) {
       `${below.length} checker(s) below health ${min}` + (below.length > 0 ? `: ${named}` : ""),
     );
   }
+  if (a.min_certainty !== undefined) {
+    if (health.certainty === null) rule("min_certainty", true, "certainty unknown, see unknown_health");
+    else rule("min_certainty", health.certainty >= a.min_certainty, `certainty ${health.certainty} >= ${a.min_certainty}`);
+  }
   return {
     schema: "verdict-report/1",
     verdict: rules.every((r) => r.ok) ? "accept" : "reject",
@@ -355,6 +366,7 @@ export function report(records, chosen, today) {
     health_uncapped: health.uncapped,
     coverage: health.coverage,
     partial: health.partial,
+    certainty: health.certainty,
     cap: health.cap,
     suppressed_count: health.suppressedCount,
     suppressed_weight_share: health.suppressedWeightShare,

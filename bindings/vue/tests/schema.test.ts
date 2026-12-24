@@ -32,6 +32,7 @@ const report: Keys<Report> = {
   health_uncapped: true,
   coverage: true,
   partial: true,
+  certainty: true,
   cap: true,
   suppressed_count: true,
   suppressed_weight_share: true,

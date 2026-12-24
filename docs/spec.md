@@ -129,6 +129,18 @@ All arithmetic is on integers and `round` is half up, so every machine gets the 
 `sum(w)` is 0 (no counted record, or only records of confidence 0). Coverage is unknown when `sum(w) + sum(u)` is 0.
 Coverage under 50 is marked **partial**.
 
+**Certainty.** Health and coverage can be 100 while every outcome is a guess, so a report also says how sure the
+checkers were. Over the same counted records without an active suppression:
+
+```text
+certainty = round(100 * sum(max(weight, 1) * confidence) / sum(max(weight, 1) * 100))
+```
+
+It is the weighted mean `confidence`. It always reads `confidence`, also when `confidence_weighting` is false. It is
+unknown (`null`) when there is no counted record. It is not coverage: coverage is the share of the weight that was
+checked at all, certainty is how sure the checkers were about what they did check. Like health it is a mean, so many
+sure records can hide a few unsure ones.
+
 **Critical cap.** When the policy has `critical_cap`, and at least one counted `fail` has `weight >= min_severity` and
 `confidence >= min_confidence`, and health is above `health_max`, health becomes `health_max`. The number before the
 cap is reported as uncapped health.
@@ -187,6 +199,12 @@ unknown health is left to the other rules. It follows `max_suppressed_share` in 
 (`(no checker)` for the unnamed group), and its records in `failed` are the `fail` and `warn` records without an active
 suppression of those groups. Without it there is no such rule. There is no weight cap, see
 [decision 0004](decisions/0004-checker-floor-not-weight-cap.md).
+
+Another optional rule is `min_certainty = N` in `[accept]` (0 to 100; a larger number makes the file invalid): the
+`certainty` of the set must reach `N`. Unknown certainty is left to the other rules, as unknown health is by
+`min_health`. It follows `min_checker_health` in `rules`; its `detail` is `certainty C >= N`, or
+`certainty unknown, see unknown_health`, and its records in `failed` are the counted records without an active
+suppression whose `confidence` is below `N`. Without it there is no such rule.
 
 A checker that was dropped sends no record at all, so `[accept]` can name what must be there, in two optional lists,
 both empty when left out:
@@ -257,7 +275,7 @@ unknown_health = "reject"
 
 The verdict as data, described by [verdict-report-1.schema.json](../schema/verdict-report-1.schema.json): `schema`,
 `verdict` (`accept` or `reject`), `subject` (`null` for an empty set), `today`, `policy` (`name`, `version`, `hash`,
-`looser_than_default`), `health`, `health_uncapped`, `coverage`, `partial`, `cap` (`null`, or the rule, the number of
+`looser_than_default`), `health`, `health_uncapped`, `coverage`, `partial`, `certainty`, `cap` (`null`, or the rule, the number of
 critical fails and `health_max`), `suppressed_count`, `suppressed_weight_share`, `rules` (every rule in the order of
 the table above, each with `ok` and a `detail` text for people) and `failed`.
 
@@ -273,6 +291,7 @@ the table above, each with `ok` and a `detail` text for people) and `failed`.
 | `unknown_health` | every record |
 | `max_suppressed_share` | every record with an active suppression |
 | `min_checker_health` | every `fail` and `warn` without an active suppression of the checkers below the number |
+| `min_certainty` | every counted record without an active suppression whose `confidence` is below the number |
 
 A list may be empty when a rule fails for want of records. An undecidable set has no report.
 
@@ -356,6 +375,9 @@ file names its records, policy, day and numbers:
 | `20-suppression-past-the-severity-ttl.json` | a policy's shorter lifetime for high findings |
 | `21-suppression-within-the-severity-ttl.json` | the same suppression on its last day |
 | `22-checker-below-its-floor.json` | many passes of one checker do not hide another's warning |
+| `23-passes-that-are-guesses.json` | under `strict@1` passes at confidence 1 accept; `certainty` is 1 |
+| `24-certainty-below-the-minimum.json` | the same passes rejected by `min_certainty` |
+| `25-certainty-without-confidence-weighting.json` | certainty reads `confidence` even when health does not; coverage is 100 |
 | `fix/01-the-blocking-fail.json` | the minimal fix of a blocking fail |
 | `fix/02-the-heaviest-warnings.json` | the heaviest warnings, to reach `min_health` |
 | `fix/03-nothing-to-fix.json` | no fix when a required checker sent nothing |

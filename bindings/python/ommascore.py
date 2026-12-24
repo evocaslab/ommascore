@@ -577,6 +577,7 @@ class AcceptRules:
     no_fail_at: FailBound | None = None
     max_suppressed_share: int | None = None
     min_checker_health: int | None = None
+    min_certainty: int | None = None
     required_checkers: tuple[str, ...] = ()
     required_checks: tuple[str, ...] = ()
 
@@ -642,12 +643,15 @@ def _accept(value: object) -> AcceptRules:
         "unknown_health",
         "max_suppressed_share",
         "min_checker_health",
+        "min_certainty",
     )
     table = _table(value, "accept", keys)
     bound = table.get("no_fail_at")
     share = table.get("max_suppressed_share")
     floor = table.get("min_checker_health")
+    sure = table.get("min_certainty")
     return AcceptRules(
+        min_certainty=None if sure is None else _integer(sure, "min_certainty"),
         max_suppressed_share=None if share is None else _integer(share, "max_suppressed_share"),
         min_checker_health=None if floor is None else _integer(floor, "min_checker_health"),
         no_fail_at=None if bound is None else _fail_bound(bound),
@@ -754,6 +758,7 @@ class Health:
     uncapped: int | None
     coverage: int | None
     partial: bool
+    certainty: int | None
     cap: CapApplied | None
     counted: int
     suppressed_count: int
@@ -798,7 +803,7 @@ def aggregate(records: Sequence[Record], params: ScoreParams, today: str) -> Hea
     warn = params.warn_credit_permille()
     cap = params.critical_cap
     earned = total = checked = unchecked = counted = cap_fails = 0
-    suppressed_count = suppressed_weight = 0
+    suppressed_count = suppressed_weight = sure = askable = 0
     for record in records:
         if params.suppresses(record, today):
             suppressed_count += 1
@@ -811,6 +816,9 @@ def aggregate(records: Sequence[Record], params: ScoreParams, today: str) -> Hea
             total += weight * 1000
             checked += weight
             counted += 1
+            # Certainty reads `confidence` whether or not health does.
+            sure += max(record.weight, 1) * record.confidence
+            askable += max(record.weight, 1) * 100
             if (
                 record.outcome == Outcome.FAIL
                 and cap is not None
@@ -831,6 +839,7 @@ def aggregate(records: Sequence[Record], params: ScoreParams, today: str) -> Hea
         uncapped=uncapped,
         coverage=coverage,
         partial=coverage is not None and coverage < _PARTIAL_BELOW,
+        certainty=_ratio(sure, askable),
         cap=applied,
         counted=counted,
         suppressed_count=suppressed_count,
@@ -951,6 +960,12 @@ def _records_behind(rule: str, records: Sequence[Record], policy: Policy, today:
         # The records whose suppression holds: what a reader has to look at.
         "max_suppressed_share": lambda r: accept.max_suppressed_share is not None and not live(r),
         "min_checker_health": lambda r: live(r) and r.outcome in _BAD and _checker_of(r) in below,
+        "min_certainty": lambda r: (
+            accept.min_certainty is not None
+            and live(r)
+            and (r.outcome in _GOOD or r.outcome in _BAD)
+            and r.confidence < accept.min_certainty
+        ),
     }
     return [record for record in records if behind[rule](record)]
 
@@ -993,6 +1008,17 @@ def _rules(records: Sequence[Record], policy: Policy, health: Health, today: str
     known = health.value is not None
     detail = "health known" if known else "no counted result"
     add("unknown_health", ok=known or accept.unknown_health == UnknownHealth.ACCEPT, detail=detail)
+    return (*rules, *_optional_rules(records, policy, health, today))
+
+
+def _optional_rules(records: Sequence[Record], policy: Policy, health: Health, today: str) -> tuple[RuleResult, ...]:
+    """Judge the rules a policy states only when it sets them."""
+    accept = policy.accept
+    rules: list[RuleResult] = []
+
+    def add(rule: str, *, ok: bool, detail: str) -> None:
+        rules.append(RuleResult(rule=rule, ok=ok, detail=detail))
+
     limit = accept.max_suppressed_share
     if limit is not None:
         share = health.suppressed_weight_share
@@ -1006,6 +1032,13 @@ def _rules(records: Sequence[Record], policy: Policy, health: Health, today: str
             named = ", ".join(f"{'(no checker)' if name is None else name} {value}" for name, value in below)
             detail = f"{detail}: {named}"
         add("min_checker_health", ok=not below, detail=detail)
+    sure = accept.min_certainty
+    if sure is not None:
+        # With no counted record the number is unknown: `unknown_health` decides, not this rule.
+        if health.certainty is None:
+            add("min_certainty", ok=True, detail="certainty unknown, see unknown_health")
+        else:
+            add("min_certainty", ok=health.certainty >= sure, detail=f"certainty {health.certainty} >= {sure}")
     return tuple(rules)
 
 
@@ -1082,6 +1115,7 @@ def report(records: Sequence[Record], policy: Policy, today: str) -> dict[str, o
         "health_uncapped": health.uncapped,
         "coverage": health.coverage,
         "partial": health.partial,
+        "certainty": health.certainty,
         "cap": None if cap is None else {"rule": cap.rule, "fails": cap.fails, "health_max": cap.health_max},
         "suppressed_count": health.suppressed_count,
         "suppressed_weight_share": health.suppressed_weight_share,

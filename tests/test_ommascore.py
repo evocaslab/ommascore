@@ -90,14 +90,18 @@ def test_golden_case(path: Path) -> None:
     records = _records(case)
     health = aggregate(records, policy.score, today)
     judged = verdict(records, policy, today)
-    assert {
+    got: dict[str, object] = {
         "health": health.value,
         "uncapped": health.uncapped,
         "coverage": health.coverage,
         "capped": health.cap is not None,
         "accept": judged.accept,
         "failed_rules": [rule.rule for rule in judged.failed],
-    } == expect
+    }
+    # A case states certainty only when it is what the case shows.
+    if "certainty" in expect:
+        got["certainty"] = health.certainty
+    assert got == expect
 
 
 @pytest.mark.parametrize("path", GOLDEN_REPORTS, ids=[path.stem for path in GOLDEN_REPORTS])

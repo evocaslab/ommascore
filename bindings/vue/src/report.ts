@@ -81,6 +81,7 @@ export interface Report {
   health_uncapped: number | null;
   coverage: number | null;
   partial: boolean;
+  certainty: number | null;
   cap: CapApplied | null;
   suppressed_count: number;
   suppressed_weight_share: number;

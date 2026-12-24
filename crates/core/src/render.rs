@@ -62,6 +62,9 @@ fn remedy(rule: &str) -> &'static str {
         "min_checker_health" => {
             "Fix the failing records of each named checker: its own health must reach the policy minimum."
         }
+        "min_certainty" => {
+            "Check the unsure records again with a better method: certainty must reach the policy minimum."
+        }
         _ => "See the policy for this rule.",
     }
 }

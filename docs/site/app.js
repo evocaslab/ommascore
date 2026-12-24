@@ -39,6 +39,7 @@ function show(result) {
     ? `capped from ${result.health_uncapped} by ${result.cap.rule}: ${result.cap.fails} critical fail`
     : "";
   byId("coverage").textContent = known(result.coverage, " %") + (result.partial ? " (partial)" : "");
+  byId("certainty").textContent = known(result.certainty, "");
   byId("looser").textContent = result.policy.looser_than_default ? "Looser than the default strict@1." : "";
   byId("rules").replaceChildren(
     ...result.rules.map((r) => {

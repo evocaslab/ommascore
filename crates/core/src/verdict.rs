@@ -107,6 +107,10 @@ pub struct AcceptRules {
     /// findings; none (the default) switches the rule off.
     #[serde(default)]
     pub min_checker_health: Option<u8>,
+    /// The lowest certainty (weighted mean confidence of the counted records) that accepts; none (the default)
+    /// switches the rule off.
+    #[serde(default)]
+    pub min_certainty: Option<u8>,
 }
 
 /// Why a policy file is not usable.
@@ -175,6 +179,9 @@ impl Policy {
         }
         if f.accept.min_checker_health.is_some_and(over) {
             return Err(PolicyError::Threshold("min_checker_health"));
+        }
+        if f.accept.min_certainty.is_some_and(over) {
+            return Err(PolicyError::Threshold("min_certainty"));
         }
         if let Some(days) = f
             .score
@@ -510,6 +517,11 @@ pub(crate) fn records_behind<'a>(
             "min_checker_health" => {
                 live(r) && bad(r) && below.iter().any(|(name, _)| *name == checker_of(r))
             }
+            "min_certainty" => {
+                live(r)
+                    && r.outcome.is_counted()
+                    && accept.min_certainty.is_some_and(|min| r.confidence < min)
+            }
             _ => false,
         })
         .collect()
@@ -547,6 +559,18 @@ fn optional_rules(
         rules.push(RuleResult {
             rule: "min_checker_health",
             ok: below.is_empty(),
+            detail,
+        });
+    }
+    if let Some(min) = policy.accept.min_certainty {
+        // With no counted record the number is unknown: `unknown_health` decides, not this rule.
+        let (ok, detail) = match health.certainty {
+            Some(c) => (c >= min, format!("certainty {c} >= {min}")),
+            None => (true, "certainty unknown, see unknown_health".to_owned()),
+        };
+        rules.push(RuleResult {
+            rule: "min_certainty",
+            ok,
             detail,
         });
     }

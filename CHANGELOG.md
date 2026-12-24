@@ -7,6 +7,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- `verdict-report/1` gains `certainty`, how sure the checkers were (the weighted mean `confidence` of the counted
+  records, `null` when there are none), and a policy may set `[accept] min_certainty = N`. `Health` and `Report` gain a
+  field and `AcceptRules` a member (public API change). `strict@1` and `standard@1` do not have the rule.
 - A policy may set `[accept] min_checker_health = N`, a health floor per checker, so another checker's passes cannot
   dilute its findings, and `[score.suppression_days]`, shorter suppression lifetimes by severity. Both are absent from
   `strict@1` and `standard@1`. `AcceptRules`, `ScoreParams` and `PolicyError` gain members (public API change).

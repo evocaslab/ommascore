@@ -199,7 +199,9 @@ def _policy_text(rng: random.Random) -> str:
             # A JSON array of strings is also a TOML array.
             lines.append(f"{key} = {json.dumps(rng.choices(values, k=rng.choice((0, 1, 1, 2))))}")
     lines.extend(
-        f"{key} = {_level(rng)}" for key in ("max_suppressed_share", "min_checker_health") if rng.random() < 0.3
+        f"{key} = {_level(rng)}"
+        for key in ("max_suppressed_share", "min_checker_health", "min_certainty")
+        if rng.random() < 0.3
     )
     return "\n".join(lines) + "\n"
 

@@ -61,18 +61,17 @@ test("every golden case", () => {
       continue;
     }
     const got = judge(c);
-    assert.deepEqual(
-      {
-        health: got.health,
-        uncapped: got.health_uncapped,
-        coverage: got.coverage,
-        capped: got.cap !== null,
-        accept: got.verdict === "accept",
-        failed_rules: got.failed.map((f) => f.rule),
-      },
-      c.expect,
-      file,
-    );
+    const answer = {
+      health: got.health,
+      uncapped: got.health_uncapped,
+      coverage: got.coverage,
+      capped: got.cap !== null,
+      accept: got.verdict === "accept",
+      failed_rules: got.failed.map((f) => f.rule),
+    };
+    // A case states certainty only when it is what the case shows.
+    if ("certainty" in c.expect) answer.certainty = got.certainty;
+    assert.deepEqual(answer, c.expect, file);
   }
 });
 

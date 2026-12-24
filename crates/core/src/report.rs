@@ -55,6 +55,8 @@ pub struct Report {
     pub coverage: Option<u8>,
     /// Coverage is under 50 %.
     pub partial: bool,
+    /// The weighted mean `confidence` of the counted records; none when no record was counted.
+    pub certainty: Option<u8>,
     /// The cap, when it lowered health.
     pub cap: Option<CapApplied>,
     /// How many records an active suppression leaves out of health and coverage.
@@ -116,6 +118,7 @@ pub fn report(
         health_uncapped: v.health.uncapped,
         coverage: v.health.coverage,
         partial: v.health.partial,
+        certainty: v.health.certainty,
         cap: v.health.cap,
         suppressed_count: v.health.suppressed_count,
         suppressed_weight_share: v.health.suppressed_weight_share,

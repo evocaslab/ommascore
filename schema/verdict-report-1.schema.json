@@ -475,6 +475,16 @@
       ],
       "description": "The cap, when it lowered health."
     },
+    "certainty": {
+      "description": "The weighted mean `confidence` of the counted records; none when no record was counted.",
+      "format": "uint8",
+      "maximum": 255,
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
     "coverage": {
       "description": "The share (percent) of the weight that was really checked; none when there was nothing to weigh.",
       "format": "uint8",
@@ -581,6 +591,7 @@
     "health_uncapped",
     "coverage",
     "partial",
+    "certainty",
     "cap",
     "suppressed_count",
     "suppressed_weight_share",

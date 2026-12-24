@@ -245,11 +245,18 @@ coverage = round(100 * sum(w) / (sum(w) + sum(u)))</code></pre></div>
 <p>All arithmetic is on integers and <code>round</code> is half up, so every machine gets the same number. Health is unknown when
 <code>sum(w)</code> is 0 (no counted record, or only records of confidence 0). Coverage is unknown when <code>sum(w) + sum(u)</code> is 0.
 Coverage under 50 is marked <strong>partial</strong>.</p>
+<p><strong>Certainty.</strong> Health and coverage can be 100 while every outcome is a guess, so a report also says how sure the
+checkers were. Over the same counted records without an active suppression:</p>
+<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-5"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-5">certainty = round(100 * sum(max(weight, 1) * confidence) / sum(max(weight, 1) * 100))</code></pre></div>
+<p>It is the weighted mean <code>confidence</code>. It always reads <code>confidence</code>, also when <code>confidence_weighting</code> is false. It is
+unknown (<code>null</code>) when there is no counted record. It is not coverage: coverage is the share of the weight that was
+checked at all, certainty is how sure the checkers were about what they did check. Like health it is a mean, so many
+sure records can hide a few unsure ones.</p>
 <p><strong>Critical cap.</strong> When the policy has <code>critical_cap</code>, and at least one counted <code>fail</code> has <code>weight &gt;= min_severity</code> and
 <code>confidence &gt;= min_confidence</code>, and health is above <code>health_max</code>, health becomes <code>health_max</code>. The number before the
 cap is reported as uncapped health.</p>
 <h3 id="example">Example</h3>
-<div class="code"><div class="code-bar"><span>JSON</span><ui-copy data-target="#code-5"><button type="button" aria-label="Copy the JSON code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-5"><span class="p">{</span>
+<div class="code"><div class="code-bar"><span>JSON</span><ui-copy data-target="#code-6"><button type="button" aria-label="Copy the JSON code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-6"><span class="p">{</span>
 <span class="w">  </span><span class="nt">"name"</span><span class="p">:</span><span class="w"> </span><span class="s2">"three passes of weight 60 and one fail of weight 40"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"policy"</span><span class="p">:</span><span class="w"> </span><span class="s2">"strict@1"</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"today"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2026-12-06"</span><span class="p">,</span>
@@ -319,6 +326,11 @@ unknown health is left to the other rules. It follows <code>max_suppressed_share
 (<code>(no checker)</code> for the unnamed group), and its records in <code>failed</code> are the <code>fail</code> and <code>warn</code> records without an active
 suppression of those groups. Without it there is no such rule. There is no weight cap, see
 <a href="https://github.com/evocaslab/ommascore/blob/main/docs/decisions/0004-checker-floor-not-weight-cap.md">decision 0004</a>.</p>
+<p>Another optional rule is <code>min_certainty = N</code> in <code>[accept]</code> (0 to 100; a larger number makes the file invalid): the
+<code>certainty</code> of the set must reach <code>N</code>. Unknown certainty is left to the other rules, as unknown health is by
+<code>min_health</code>. It follows <code>min_checker_health</code> in <code>rules</code>; its <code>detail</code> is <code>certainty C &gt;= N</code>, or
+<code>certainty unknown, see unknown_health</code>, and its records in <code>failed</code> are the counted records without an active
+suppression whose <code>confidence</code> is below <code>N</code>. Without it there is no such rule.</p>
 <p>A checker that was dropped sends no record at all, so <code>[accept]</code> can name what must be there, in two optional lists,
 both empty when left out:</p>
 <ul>
@@ -337,7 +349,7 @@ that is told no policy uses it. A policy is <strong>looser than default</strong>
 critical cap), and its verdict says so.</p>
 <h3 id="strict1"><code>strict@1</code></h3>
 <p>SHA-256 <code>fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5</code> of this text, with a final newline:</p>
-<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-6"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-6"><span class="c1"># strict@1: the default when no policy is named (the strictest policy is the default).</span>
+<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-7"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-7"><span class="c1"># strict@1: the default when no policy is named (the strictest policy is the default).</span>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"strict"</span>
 <span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
 
@@ -356,7 +368,7 @@ critical cap), and its verdict says so.</p>
 <h3 id="standard1"><code>standard@1</code></h3>
 <p>Opt-in, looser than the default on three rules. SHA-256
 <code>8a88a048cb65962a6741b25ffa9738fe15095cc2d763ccda819fa49ebe2148e9</code>:</p>
-<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-7"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-7"><span class="c1"># standard@1: opt-in. A first scan of an old repo, a lab target. Looser than strict@1 on three rules.</span>
+<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-8"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-8"><span class="c1"># standard@1: opt-in. A first scan of an old repo, a lab target. Looser than strict@1 on three rules.</span>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"standard"</span>
 <span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
 
@@ -375,7 +387,7 @@ critical cap), and its verdict says so.</p>
 <h2 id="the-report-verdict-report1"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-page"/></svg>The report: <code>verdict-report/1</code></h2>
 <p>The verdict as data, described by <a href="https://github.com/evocaslab/ommascore/blob/main/schema/verdict-report-1.schema.json">verdict-report-1.schema.json</a>: <code>schema</code>,
 <code>verdict</code> (<code>accept</code> or <code>reject</code>), <code>subject</code> (<code>null</code> for an empty set), <code>today</code>, <code>policy</code> (<code>name</code>, <code>version</code>, <code>hash</code>,
-<code>looser_than_default</code>), <code>health</code>, <code>health_uncapped</code>, <code>coverage</code>, <code>partial</code>, <code>cap</code> (<code>null</code>, or the rule, the number of
+<code>looser_than_default</code>), <code>health</code>, <code>health_uncapped</code>, <code>coverage</code>, <code>partial</code>, <code>certainty</code>, <code>cap</code> (<code>null</code>, or the rule, the number of
 critical fails and <code>health_max</code>), <code>suppressed_count</code>, <code>suppressed_weight_share</code>, <code>rules</code> (every rule in the order of
 the table above, each with <code>ok</code> and a <code>detail</code> text for people) and <code>failed</code>.</p>
 <p><code>failed</code> lists the rules that did not hold, each with the records behind it, in input order:</p>
@@ -419,6 +431,10 @@ the table above, each with <code>ok</code> and a <code>detail</code> text for pe
 <td><code>min_checker_health</code></td>
 <td>every <code>fail</code> and <code>warn</code> without an active suppression of the checkers below the number</td>
 </tr>
+<tr>
+<td><code>min_certainty</code></td>
+<td>every counted record without an active suppression whose <code>confidence</code> is below the number</td>
+</tr>
 </tbody>
 </table></div>
 <p>A list may be empty when a rule fails for want of records. An undecidable set has no report.</p>
@@ -436,7 +452,7 @@ no fix.</li>
 <li>Give records back one at a time, ordered by <code>impact</code> from the smallest, and of equal impact the later record first;
 a record stays given back when the set is still accepted.</li>
 </ol>
-<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-8"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-8">impact = max(weight, 1) * c * (1000 - credit)
+<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-9"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-9">impact = max(weight, 1) * c * (1000 - credit)
 c      = confidence, or 100 for unknown and error and when confidence_weighting is false
 credit = round(1000 * warn_credit) for a warn without an active suppression, else 0</code></pre></div>
 <p>No record of the result can be left out. When <code>min_health</code> is the only rule that fails it is also the smallest such
@@ -588,6 +604,18 @@ file names its records, policy, day and numbers:</p>
 <tr>
 <td><code>22-checker-below-its-floor.json</code></td>
 <td>many passes of one checker do not hide another's warning</td>
+</tr>
+<tr>
+<td><code>23-passes-that-are-guesses.json</code></td>
+<td>under <code>strict@1</code> passes at confidence 1 accept; <code>certainty</code> is 1</td>
+</tr>
+<tr>
+<td><code>24-certainty-below-the-minimum.json</code></td>
+<td>the same passes rejected by <code>min_certainty</code></td>
+</tr>
+<tr>
+<td><code>25-certainty-without-confidence-weighting.json</code></td>
+<td>certainty reads <code>confidence</code> even when health does not; coverage is 100</td>
 </tr>
 <tr>
 <td><code>fix/01-the-blocking-fail.json</code></td>

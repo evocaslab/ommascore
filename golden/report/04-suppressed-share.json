@@ -36,6 +36,7 @@
     "health_uncapped": 100,
     "coverage": 100,
     "partial": false,
+    "certainty": 100,
     "cap": null,
     "suppressed_count": 1,
     "suppressed_weight_share": 25,

@@ -35,6 +35,8 @@ enum Expect {
         health: Option<u8>,
         uncapped: Option<u8>,
         coverage: Option<u8>,
+        /// Checked when the case states it.
+        certainty: Option<u8>,
         capped: bool,
         accept: bool,
         failed_rules: Vec<String>,
@@ -113,11 +115,15 @@ fn every_golden_case_gives_the_expected_health_and_verdict() {
                 health,
                 uncapped,
                 coverage,
+                certainty,
                 capped,
                 accept,
                 failed_rules,
             } => {
                 let (h, v) = judge(&case).unwrap_or_else(|e| panic!("{ctx}: {e}"));
+                if certainty.is_some() {
+                    assert_eq!(h.certainty, *certainty, "certainty: {ctx}");
+                }
                 assert_eq!(h.value, *health, "health: {ctx}");
                 assert_eq!(h.uncapped, *uncapped, "uncapped: {ctx}");
                 assert_eq!(h.coverage, *coverage, "coverage: {ctx}");

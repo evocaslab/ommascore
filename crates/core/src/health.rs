@@ -118,6 +118,9 @@ pub struct Health {
     pub coverage: Option<u8>,
     /// Coverage is under 50 %: the number shows, marked "partial".
     pub partial: bool,
+    /// The weighted mean `confidence` of the counted records, 0-100; none when no record was counted. It reads
+    /// `confidence` whether or not `confidence_weighting` is on.
+    pub certainty: Option<u8>,
     /// The cap, when it applied.
     pub cap: Option<CapApplied>,
     /// How many records entered health.
@@ -282,6 +285,7 @@ pub fn aggregate(
     let (mut num, mut den, mut counted_w, mut unchecked_w) = (0_u64, 0_u64, 0_u64, 0_u64);
     let mut counted = 0_usize;
     let mut cap_fails = 0_usize;
+    let (mut sure, mut askable) = (0_u64, 0_u64);
     let (mut suppressed_count, mut suppressed_w) = (0_usize, 0_u64);
     for r in results {
         if params.suppresses(r, today) {
@@ -301,6 +305,8 @@ pub fn aggregate(
                 den += w * 1000;
                 counted_w += w;
                 counted += 1;
+                sure += unit(r, true);
+                askable += unit(r, false);
                 if r.outcome == Outcome::Fail
                     && params.critical_cap.is_some_and(|c| {
                         r.weight >= c.min_severity && r.confidence >= c.min_confidence
@@ -329,11 +335,14 @@ pub fn aggregate(
     let total_w = counted_w + unchecked_w;
     let coverage = (total_w > 0)
         .then(|| u8::try_from(div_round(100 * counted_w, total_w).min(100)).unwrap_or(100));
+    let certainty =
+        (askable > 0).then(|| u8::try_from(div_round(100 * sure, askable).min(100)).unwrap_or(100));
     Ok(Health {
         value,
         uncapped,
         coverage,
         partial: coverage.is_some_and(|c| c < COVERAGE_PARTIAL_BELOW),
+        certainty,
         cap,
         counted,
         suppressed_count,
