@@ -93,8 +93,23 @@ jobs:
           ARCHIVE: ${{ steps.pack.outputs.archive }}
         run: gh release upload "$TAG" "$ARCHIVE" --repo "$GITHUB_REPOSITORY"
 
+  # Builds the crates as crates.io gets them. Build scripts of dependencies run here, so this job has no environment
+  # and no `id-token`: nothing in it can upload.
+  verify-crates:
+    if: vars.CRATES_IO_PUBLISH == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo publish --dry-run --locked --workspace
+
+  # Compiles nothing: every `cargo publish` here has --no-verify, as the job verify-crates built the same packages.
   publish:
-    needs: release
+    needs: [release, verify-crates]
     if: vars.CRATES_IO_PUBLISH == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -118,24 +133,10 @@ jobs:
             jq -r '.packages[] | select(.publish != []) | .name')"
           mapfile -t crates <<<"$names"
           scripts/release/crates-plan.sh "${TAG#v}" "${crates[@]}"
-      # Builds every package, so build scripts of dependencies run here, in a step without a token.
-      - name: Verify the packages
-        if: steps.plan.outputs.upload != '' || steps.plan.outputs.new != ''
-        shell: bash
-        env:
-          CRATES: ${{ steps.plan.outputs.upload }} ${{ steps.plan.outputs.new }}
-          UPLOADED: ${{ steps.plan.outputs.uploaded }}
-        run: |
-          read -ra crates <<<"$CRATES"
-          # The 7-day cooldown of .cargo/config.toml refuses our own crate uploaded a moment ago (here: by an earlier
-          # attempt of this job). Cargo.lock still pins every other version.
-          if [[ -n "$UPLOADED" ]]; then export CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow; fi
-          cargo publish --dry-run --locked "${crates[@]/#/--package=}"
       - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
         if: steps.plan.outputs.upload != ''
         id: auth
       # Trusted publishing only: these crates refuse an API token (their crates.io setting).
-      # cargo's --no-verify skips a second build of what the step above built, so no build script sees a token.
       - name: Upload the crates that exist
         if: steps.plan.outputs.upload != ''
         shell: bash
@@ -145,9 +146,11 @@ jobs:
           UPLOADED: ${{ steps.plan.outputs.uploaded }}
         run: |
           read -ra crates <<<"$CRATES"
+          # A re-run needs our own crate that the first attempt uploaded; the 7-day cooldown of .cargo/config.toml
+          # refuses it. Cargo.lock still pins every other version.
           if [[ -n "$UPLOADED" ]]; then export CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow; fi
           cargo publish --locked --no-verify "${crates[@]/#/--package=}"
-      # The only step that gets the secret. It runs no code of a dependency (--no-verify; verified above).
+      # The only step that gets the secret.
       - name: Upload the new crates
         if: steps.plan.outputs.new != ''
         shell: bash

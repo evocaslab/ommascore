@@ -323,7 +323,7 @@ A project that uses the record format, the severity bands or the verdict rules m
 ```bash
 just q-fast      # edit loop: fmt, clippy, ruff, ty on changed files
 just q-schema    # rewrite the files in schema/ after a record, report or catalogue change
-just q-check     # full gate: fmt, clippy -D warnings, doc, nextest + doc tests, cargo-deny, script checks, Vue
+just q-check     # full gate: fmt, clippy -D warnings, doc, nextest + doc tests, cargo-deny, packaging, script checks, Vue
 just q-clippy    # clippy only; q-test runs the tests, q-deny the supply-chain check (network)
 just docs-site   # rewrite the docs site after a change to its sources, this README or the specification
 just docs-site-diagrams  # redraw its diagram after a change in docs/architecture/score/ (needs evocaslab-atlas)

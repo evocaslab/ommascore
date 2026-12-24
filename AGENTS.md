@@ -188,8 +188,8 @@ from the text above, this section wins.
 - Versions and features are declared once in `[workspace.dependencies]`; members write `dep.workspace = true`.
   `Cargo.lock` is committed and every command uses `--locked`. `rust-toolchain.toml` pins the compiler;
   `rust-version` equals its minor.
-- The gate runs `cargo fmt --check`, clippy `-D warnings`, `cargo doc`, `cargo nextest` plus doc tests and
-  `cargo deny check` (needs the network for the advisory database). Hooks: `rust-fmt` and `rust-clippy` on commit,
+- The gate runs `cargo fmt --check`, clippy `-D warnings`, `cargo doc`, `cargo nextest` plus doc tests,
+  `cargo deny check` and `cargo publish --dry-run` of the workspace (both need the network). Hooks: `rust-fmt` and `rust-clippy` on commit,
   the rest on push.
 - Slow tests: `.config/nextest.toml` sets `slow-timeout` and shows slow tests in the final status (rule: "Slow tests"
   above); do not raise it to hide a slow test.

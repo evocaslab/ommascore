@@ -101,3 +101,16 @@ def test_only_the_last_step_of_the_tag_workflow_gets_the_token() -> None:
     assert "HAS_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}\n" in before
     assert last_step.count("secrets.CARGO_REGISTRY_TOKEN") == 1
     assert "      - " not in last_step
+
+
+def test_the_job_that_can_upload_compiles_nothing() -> None:
+    release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    rest, publish = release.split("\n  publish:\n")
+    assert "needs: [release, verify-crates]" in publish
+    commands = [line.strip() for line in publish.splitlines() if line.strip().startswith("cargo ")]
+    assert len(commands) == 2
+    assert all(command.startswith("cargo publish --locked --no-verify ") for command in commands)
+    verify = rest.split("\n  verify-crates:\n")[1]
+    assert "    permissions:\n      contents: read\n    steps:\n" in verify
+    assert "environment:" not in verify
+    assert "secrets." not in verify
