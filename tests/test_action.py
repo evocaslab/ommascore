@@ -76,3 +76,17 @@ def test_the_default_release_is_the_workspace_version() -> None:
     default = re.search(r"^  version:\n(?:    .*\n)*?    default: (\S+)\n", action, re.MULTILINE)
     assert default is not None
     assert default[1] == f"v{workspace['workspace']['package']['version']}"
+
+
+def test_the_release_command_moves_the_action_default(tmp_path: Path) -> None:
+    """`release-cut.toml` `after-bump`: a release commit keeps the Action on the version it releases."""
+    after = tomllib.loads((ROOT / "release-cut.toml").read_text(encoding="utf-8"))["after-bump"]
+    assert after == ["scripts/release/bump_action.sh"]
+    before = (ROOT / "action.yml").read_text(encoding="utf-8")
+    _ = (tmp_path / "action.yml").write_text(before, encoding="utf-8")
+    _ = (tmp_path / "Cargo.toml").write_text('[workspace.package]\nversion = "9.8.7"\n', encoding="utf-8")
+    done = subprocess.run([ROOT / after[0]], cwd=tmp_path, capture_output=True, text=True, check=False)  # noqa: S603
+    assert done.returncode == 0, done.stderr
+    changed = (tmp_path / "action.yml").read_text(encoding="utf-8")
+    assert "    default: v9.8.7\n" in changed
+    assert len(set(before.splitlines()) - set(changed.splitlines())) == 1
