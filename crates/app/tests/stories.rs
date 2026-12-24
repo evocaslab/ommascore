@@ -65,7 +65,7 @@ fn cli_exits_0_on_accept() {
 fn cli_exits_1_and_names_the_policy_and_rule() {
     let (code, line) = judge(&[PASS, FAIL]);
     assert_eq!(code, 1, "{line}");
-    assert!(line.contains("policy strict@1"), "{line}");
+    assert!(line.contains("policy strict@2"), "{line}");
     assert!(line.contains("no_fail_at"), "{line}");
 }
 
@@ -118,8 +118,10 @@ fn cli_refuses_records_of_two_subjects() {
 #[test]
 fn cli_leaves_out_a_record_while_its_suppression_holds() {
     let record = suppressed(r#""why":"known","added":"2026-12-06","until":"2026-12-06""#);
-    let (code, line) = judge(&[PASS, &record]);
-    assert_eq!(code, 0, "{line}");
+    // Under strict@1: the default also limits how much may be suppressed.
+    let args = ["verdict", "--policy", "strict@1", "--today", TODAY];
+    let (code, out, err) = run(&args, &[PASS, &record].join("\n"));
+    assert_eq!(code, 0, "{out}{err}");
 }
 
 #[test]
@@ -147,7 +149,7 @@ fn cli_counts_a_fail_whose_suppression_expired() {
 #[test]
 fn cli_uses_strict_when_no_policy_is_named() {
     let (_, line) = judge(&[PASS]);
-    assert!(line.contains("policy strict@1;"), "{line}");
+    assert!(line.contains("policy strict@2;"), "{line}");
 }
 
 #[test]
@@ -156,7 +158,7 @@ fn cli_says_when_a_policy_is_looser_than_the_default() {
         &["verdict", "--policy", "standard@1", "--today", TODAY],
         PASS,
     );
-    assert!(out.contains("looser than default strict@1"), "{out}{err}");
+    assert!(out.contains("looser than default strict@2"), "{out}{err}");
 }
 
 #[test]

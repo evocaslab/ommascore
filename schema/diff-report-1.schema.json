@@ -247,11 +247,51 @@
         }
       ]
     },
+    "PolicyChange": {
+      "description": "One value a policy file changes in the built-in policy it extends.",
+      "properties": {
+        "from": {
+          "description": "The base's value; `null` when the base does not set the key."
+        },
+        "key": {
+          "description": "The key, as `accept.min_health`.",
+          "type": "string"
+        },
+        "looser": {
+          "description": "This change by itself is looser than the base.",
+          "type": "boolean"
+        },
+        "to": {
+          "description": "The value the file sets."
+        }
+      },
+      "required": [
+        "key",
+        "from",
+        "to",
+        "looser"
+      ],
+      "type": "object"
+    },
     "PolicyRef": {
       "description": "Which policy judged: name, version and file hash.",
       "properties": {
+        "base": {
+          "description": "The built-in policy the file extends; left out when it extends none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "changes": {
+          "description": "What the file changes in its base; left out when nothing.",
+          "items": {
+            "$ref": "#/$defs/PolicyChange"
+          },
+          "type": "array"
+        },
         "hash": {
-          "description": "SHA-256 of the policy file text.",
+          "description": "SHA-256 of the policy file text; with a base, of the base's text followed by the file's.",
           "type": "string"
         },
         "looser_than_default": {
@@ -367,7 +407,14 @@
       "description": "Coverage of the old and the new run."
     },
     "fixed": {
-      "description": "Old findings that are gone although their check ran again, in the old run's order.",
+      "description": "Old findings that are gone and whose check now passes, in the old run's order.",
+      "items": {
+        "$ref": "#/$defs/CheckResult"
+      },
+      "type": "array"
+    },
+    "gone": {
+      "description": "Old findings whose check ran again without stating a pass, then old `unknown` and `error` records with no record\nnow; each in the old run's order. A `fail` here rejects when its checker also reported passes. Written only when\nthere is one.",
       "items": {
         "$ref": "#/$defs/CheckResult"
       },
@@ -376,6 +423,13 @@
     "health": {
       "$ref": "#/$defs/Change",
       "description": "Health of the old and the new run."
+    },
+    "missing_checks": {
+      "description": "Old passing records of checks that have no record at all in the new run, one per check and part, in the old\nrun's order. A finding that is gone is in `fixed` or `unverified` instead.",
+      "items": {
+        "$ref": "#/$defs/CheckResult"
+      },
+      "type": "array"
     },
     "new_failures": {
       "description": "New `fail` records, in the new run's order.",
@@ -386,6 +440,13 @@
     },
     "new_warnings": {
       "description": "New `warn` records, in the new run's order.",
+      "items": {
+        "$ref": "#/$defs/CheckResult"
+      },
+      "type": "array"
+    },
+    "no_longer_checked": {
+      "description": "New `n-a` and `info` records that replaced a pass, a finding or an unchecked record and have no suppression that\nholds, in the new run's order. Written only when there is one.",
       "items": {
         "$ref": "#/$defs/CheckResult"
       },

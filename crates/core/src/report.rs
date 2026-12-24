@@ -4,7 +4,7 @@
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::health::{CapApplied, MixedSubjects, PartHealth};
+use crate::health::{CapApplied, MixedSubjects, PartHealth, ReplacedWeight};
 use crate::record::CheckResult;
 use crate::verdict::{Policy, PolicyRef, RuleResult, records_behind, verdict};
 
@@ -55,12 +55,23 @@ pub struct Report {
     pub coverage: Option<u8>,
     /// Coverage is under 50 %.
     pub partial: bool,
+    /// The weighted mean `confidence` of the counted records; none when no record was counted.
+    // Optional in the schema only, so a report of 0.3.0 still validates; always written.
+    #[schemars(skip_serializing_if = "Option::is_none")]
+    pub certainty: Option<u8>,
     /// The cap, when it lowered health.
     pub cap: Option<CapApplied>,
     /// How many records an active suppression leaves out of health and coverage.
+    // Optional in the schema only, so a report of 0.3.0 still validates; always written.
+    #[schemars(skip_serializing_if = "Option::is_none")]
     pub suppressed_count: usize,
     /// The share (percent, 0-100) of the weight of all records that is suppressed now; 0 when there is no weight.
+    // Optional in the schema only, so a report of 0.3.0 still validates; always written.
+    #[schemars(skip_serializing_if = "Option::is_none")]
     pub suppressed_weight_share: u8,
+    /// The weights the policy put in place of the producer's; left out when none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub replaced_weights: Vec<ReplacedWeight>,
     /// Every rule of the policy, in policy order.
     pub rules: Vec<RuleResult>,
     /// The rules that did not hold, with their records; empty on accept.
@@ -116,9 +127,11 @@ pub fn report(
         health_uncapped: v.health.uncapped,
         coverage: v.health.coverage,
         partial: v.health.partial,
+        certainty: v.health.certainty,
         cap: v.health.cap,
         suppressed_count: v.health.suppressed_count,
         suppressed_weight_share: v.health.suppressed_weight_share,
+        replaced_weights: policy.score.replaced_weights(results),
         rules: v.rules,
         failed,
         parts: None,

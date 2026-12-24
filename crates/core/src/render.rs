@@ -62,6 +62,9 @@ fn remedy(rule: &str) -> &'static str {
         "min_checker_health" => {
             "Fix the failing records of each named checker: its own health must reach the policy minimum."
         }
+        "min_certainty" => {
+            "Check the unsure records again with a better method: certainty must reach the policy minimum."
+        }
         _ => "See the policy for this rule.",
     }
 }
@@ -144,6 +147,33 @@ fn headline(r: &Report) -> String {
     }
     if r.partial {
         text.push_str("; partial (under 50 % checked)");
+    }
+    if let Some(base) = &r.policy.base {
+        put!(text, "; extends {base}");
+        let each: Vec<String> = r
+            .policy
+            .changes
+            .iter()
+            .map(|c| {
+                let looser = if c.looser { " (looser)" } else { "" };
+                format!("{} {} -> {}{looser}", c.key, c.from, c.to)
+            })
+            .collect();
+        if !each.is_empty() {
+            put!(text, " with {}", each.join(", "));
+        }
+    }
+    if !r.replaced_weights.is_empty() {
+        let each: Vec<String> = r
+            .replaced_weights
+            .iter()
+            .map(|w| format!("{} {} -> {}", w.check, w.from, w.to))
+            .collect();
+        put!(
+            text,
+            "; weights replaced by the policy: {}",
+            each.join(", ")
+        );
     }
     text
 }
@@ -366,11 +396,16 @@ mod tests {
             rec("b", "pass", 60),
             rec("d", "fail", 40),
         ];
-        report(&rs, &Policy::strict(), "2026-12-06").unwrap()
+        report(&rs, &Policy::builtin("strict@1").unwrap(), "2026-12-06").unwrap()
     }
 
     fn accepted() -> Report {
-        report(&[rec("a", "pass", 60)], &Policy::strict(), "2026-12-06").unwrap()
+        report(
+            &[rec("a", "pass", 60)],
+            &Policy::builtin("strict@1").unwrap(),
+            "2026-12-06",
+        )
+        .unwrap()
     }
 
     #[test]
@@ -417,7 +452,7 @@ mod tests {
 
     #[test]
     fn unknown_health_is_a_grey_badge_never_green() {
-        let r = report(&[], &Policy::strict(), "2026-12-06").unwrap();
+        let r = report(&[], &Policy::builtin("strict@1").unwrap(), "2026-12-06").unwrap();
         let b = badge(&r);
         assert_eq!(b.message, "reject unknown");
         assert_eq!(b.color, "lightgrey");
@@ -451,7 +486,7 @@ mod tests {
 
     #[test]
     fn a_rule_that_fails_for_want_of_records_still_gets_a_result() {
-        let r = report(&[], &Policy::strict(), "2026-12-06").unwrap();
+        let r = report(&[], &Policy::builtin("strict@1").unwrap(), "2026-12-06").unwrap();
         let log = sarif(&r);
         assert!(
             !log["runs"][0]["results"].as_array().unwrap().is_empty(),

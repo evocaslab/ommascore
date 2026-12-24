@@ -3,7 +3,7 @@
 //! - [`record`]: the `check-result/1` record (`outcome`, `weight`, `confidence`, `part`, `suppression`) and its JSON
 //!   Schema ([`check_result_schema`]).
 //! - [`health`]: `aggregate()`, health 0-100 with coverage and the `critical-cap` rule.
-//! - [`mod@verdict`]: `verdict()`, accept or reject from a named, versioned policy (`strict@1`, `standard@1`).
+//! - [`mod@verdict`]: `verdict()`, accept or reject from a named, versioned policy (`strict@2`, `strict@1`, `standard@1`).
 //! - [`mod@report`]: `report()`, the same verdict as data (`verdict-report/1`) with the records behind each failed rule.
 //! - [`fix`]: `minimal_fix()`, the records to fix so that a rejected set accepts.
 //! - [`render`]: a report as an explanation, a Markdown summary, a badge value or a SARIF log.
@@ -23,20 +23,22 @@ pub mod health;
 pub mod record;
 pub mod render;
 pub mod report;
+pub mod rules;
 pub mod verdict;
 
 pub use date::is_calendar_date;
 pub use diff::{Change, DIFF_SCHEMA_ID, Diff, DiffError, diff};
 pub use fix::minimal_fix;
 pub use health::{
-    Health, MixedSubjects, PartHealth, ScoreParams, SuppressionDays, aggregate, by_part, by_subject,
+    Health, MixedSubjects, PartHealth, ReplacedWeight, ScoreParams, SuppressionDays, Weights,
+    aggregate, by_part, by_subject,
 };
 pub use record::{
     CheckResult, MAX_SUPPRESSION_DAYS, Outcome, Part, PartKind, Polarity, SCHEMA_ID, Suppression,
     SuppressionState,
 };
 pub use report::{Decision, FailedRule, REPORT_SCHEMA_ID, Report, report};
-pub use verdict::{Policy, Verdict, verdict};
+pub use verdict::{Policy, PolicyChange, Verdict, verdict};
 
 /// The JSON Schema of one `check-result/1` record, as committed in `schema/check-result-1.schema.json`.
 #[must_use]

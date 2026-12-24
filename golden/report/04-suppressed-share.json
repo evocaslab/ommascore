@@ -30,12 +30,13 @@
       "name": "strict",
       "version": 1,
       "hash": "fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5",
-      "looser_than_default": false
+      "looser_than_default": true
     },
     "health": 100,
     "health_uncapped": 100,
     "coverage": 100,
     "partial": false,
+    "certainty": 100,
     "cap": null,
     "suppressed_count": 1,
     "suppressed_weight_share": 25,

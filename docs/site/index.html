@@ -59,7 +59,8 @@
       <div class="row">
         <label><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-list"/></svg>Policy
           <select id="policy">
-            <option value="strict@1">strict@1 (default)</option>
+            <option value="strict@2">strict@2 (default)</option>
+            <option value="strict@1">strict@1</option>
             <option value="standard@1">standard@1</option>
           </select>
         </label>
@@ -73,6 +74,7 @@
           <div>Verdict <strong id="verdict"></strong><span id="looser"></span></div>
           <div>Health <strong id="health"></strong><span id="health-note"></span></div>
           <div>Coverage <strong id="coverage"></strong></div>
+          <div>Certainty <strong id="certainty"></strong></div>
         </div>
         <h3 id="part-rules">Rules</h3>
         <div class="scroll" tabindex="0" role="group" aria-label="Rules">
@@ -97,7 +99,7 @@
 
       <h2 id="part-the-record"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-notes"/></svg>The record</h2>
       <p>One JSON object per check, one per line. These three lines give health 76 and, under
-        <code>strict@1</code>, the verdict reject. Schema:
+        <code>strict@2</code>, the verdict reject. Schema:
         <a href="https://github.com/evocaslab/ommascore/blob/main/schema/check-result-1.schema.json">check-result-1</a>.</p>
       <div class="code"><div class="code-bar"><span>JSON</span><ui-copy data-target="#code-1"><button type="button" aria-label="Copy the JSON code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0" id="example"><code id="code-1"><span class="p">{</span><span class="nt">"subject"</span><span class="p">:</span><span class="s2">"repo:demo"</span><span class="p">,</span><span class="nt">"check"</span><span class="p">:</span><span class="s2">"tests"</span><span class="p">,</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"pass"</span><span class="p">,</span><span class="nt">"weight"</span><span class="p">:</span><span class="mi">80</span><span class="p">,</span><span class="nt">"confidence"</span><span class="p">:</span><span class="mi">100</span><span class="p">}</span>
 <span class="p">{</span><span class="nt">"subject"</span><span class="p">:</span><span class="s2">"repo:demo"</span><span class="p">,</span><span class="nt">"check"</span><span class="p">:</span><span class="s2">"lint"</span><span class="p">,</span><span class="nt">"outcome"</span><span class="p">:</span><span class="s2">"pass"</span><span class="p">,</span><span class="nt">"weight"</span><span class="p">:</span><span class="mi">50</span><span class="p">,</span><span class="nt">"confidence"</span><span class="p">:</span><span class="mi">100</span><span class="p">}</span>
@@ -116,7 +118,8 @@
             </tr>
           </thead>
           <tbody>
-            <tr><th scope="row">strict@1 (default)</th><td>40 or more</td><td>90</td><td>80 %</td></tr>
+            <tr><th scope="row">strict@2 (default)</th><td>40 or more</td><td>90</td><td>80 %</td></tr>
+            <tr><th scope="row">strict@1 (looser)</th><td>40 or more</td><td>90</td><td>80 %</td></tr>
             <tr>
               <th scope="row">standard@1 (looser)</th>
               <td>90 or more, confidence 70 or more</td>

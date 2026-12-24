@@ -7,6 +7,7 @@ export interface Labels {
   noSubject: string;
   health: string;
   coverage: string;
+  certainty: string;
   suppressed: string;
   policy: string;
   today: string;
@@ -28,6 +29,7 @@ export const ENGLISH: Labels = {
   noSubject: "No subject",
   health: "Health",
   coverage: "Coverage",
+  certainty: "Certainty",
   suppressed: "Suppressed",
   policy: "Policy",
   today: "Judged on",

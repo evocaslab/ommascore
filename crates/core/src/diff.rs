@@ -8,13 +8,20 @@
 //! - **new failure**: a `fail` in the new run with no `fail` or suppressed-free partner in the old one (a `warn` that
 //!   became a `fail` is one).
 //! - **new warning**: a `warn` with no partner; listed, never rejects.
-//! - **fixed**: an old finding with no partner whose check ran again: the new run has a checked record of that check,
-//!   or of the same checker (a tool that reports only findings has no record of a rule that now holds).
+//! - **fixed**: an old finding with no partner whose check now passes: a `pass` or `good` of that check, or, for a
+//!   checker that reports only findings (no pass in the old run but `<name>.run`), the pass of its run.
+//! - **gone**: an old finding with no partner whose check ran again and states no pass (a removed test, a rule
+//!   switched off), and an old `unknown` or `error` with no record now. Listed; it rejects only for a `fail` of a
+//!   checker whose old run also had passes of single checks, so a removed failing test does not pass.
 //! - **unverified**: any other old finding with no partner, or one whose check has an `unknown` or `error` (with no
 //!   part, or with the same part). It is not counted as fixed.
 //! - **unchecked**: an `unknown` or `error` record in the new run that the old run did not have.
+//! - **missing check**: an old `pass` or `good` whose check has no record at all in the new run, for its part.
+//! - **no longer checked**: an `n-a` or `info` that is all the new run says about an old `pass`, `good`, `fail`,
+//!   `warn`, `unknown` or `error`, and has no suppression that holds.
 //!
-//! The diff rejects on a new failure, an unverified finding or a new unchecked record: unknown is never green.
+//! The diff rejects on a new failure, an unverified finding, a new unchecked record, a missing check, a check that is
+//! no longer checked or a removed failure of a checker that reports passes: unknown is never green.
 
 use std::fmt;
 
@@ -60,12 +67,25 @@ pub struct Diff {
     pub new_failures: Vec<CheckResult>,
     /// New `warn` records, in the new run's order.
     pub new_warnings: Vec<CheckResult>,
-    /// Old findings that are gone although their check ran again, in the old run's order.
+    /// Old findings that are gone and whose check now passes, in the old run's order.
     pub fixed: Vec<CheckResult>,
+    /// Old findings whose check ran again without stating a pass, then old `unknown` and `error` records with no record
+    /// now; each in the old run's order. A `fail` here rejects when its checker also reported passes. Written only when
+    /// there is one.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub gone: Vec<CheckResult>,
     /// Old findings that are gone and whose check did not run again, in the old run's order.
     pub unverified: Vec<CheckResult>,
     /// New `unknown` and `error` records that the old run did not have, in the new run's order.
     pub unchecked: Vec<CheckResult>,
+    /// Old passing records of checks that have no record at all in the new run, one per check and part, in the old
+    /// run's order. A finding that is gone is in `fixed` or `unverified` instead.
+    #[schemars(skip_serializing_if = "Vec::is_empty")]
+    pub missing_checks: Vec<CheckResult>,
+    /// New `n-a` and `info` records that replaced a pass, a finding or an unchecked record and have no suppression that
+    /// holds, in the new run's order. Written only when there is one.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub no_longer_checked: Vec<CheckResult>,
 }
 
 impl Diff {
@@ -91,7 +111,7 @@ impl fmt::Display for Diff {
         let number = |v: Option<u8>| v.map_or_else(|| "unknown".to_owned(), |v| v.to_string());
         write!(
             f,
-            "diff: {}; new failures {}; new warnings {}; fixed {}; unverified {}; newly unchecked {}; health {} -> {}",
+            "diff: {}; new failures {}; new warnings {}; fixed {}; unverified {}; newly unchecked {}; missing checks {}; health {} -> {}",
             match self.verdict {
                 Decision::Accept => "accept",
                 Decision::Reject => "reject",
@@ -101,6 +121,7 @@ impl fmt::Display for Diff {
             self.fixed.len(),
             self.unverified.len(),
             self.unchecked.len(),
+            self.missing_checks.len(),
             number(self.health.old),
             number(self.health.new),
         )?;
@@ -114,10 +135,21 @@ impl fmt::Display for Diff {
             number(self.coverage.new)
         )?;
         for (label, records) in [
+            ("gone", &self.gone),
+            ("no longer checked", &self.no_longer_checked),
+        ] {
+            if !records.is_empty() {
+                write!(f, "; {label} {}", records.len())?;
+            }
+        }
+        for (label, records) in [
             ("new failure", &self.new_failures),
             ("new warning", &self.new_warnings),
             ("unverified", &self.unverified),
             ("unchecked", &self.unchecked),
+            ("missing", &self.missing_checks),
+            ("no longer checked", &self.no_longer_checked),
+            ("gone", &self.gone),
         ] {
             for r in records {
                 write!(f, "\n  {label}: {}", r.check)?;
@@ -143,6 +175,9 @@ pub enum DiffError {
     #[error("the new run has no records: nothing was checked")]
     NoRecords,
 }
+
+/// The end of the check id under which a findings-only tool says that its run finished.
+const RUN_SUFFIX: &str = ".run";
 
 /// What makes two findings of two runs "the same one".
 fn key(r: &CheckResult) -> (&str, Option<(PartKind, &str)>) {
@@ -242,6 +277,107 @@ fn newly_unchecked(
         .collect()
 }
 
+/// Whether `now` speaks about the check and part of `was`.
+fn same_thing(was: &CheckResult, now: &CheckResult) -> bool {
+    now.check == was.check && (was.part.is_none() || now.part.is_none() || key(now).1 == key(was).1)
+}
+
+const fn is_good(r: &CheckResult) -> bool {
+    matches!(r.outcome, Outcome::Pass | Outcome::Good)
+}
+
+/// Whether something states that the check behind `finding` passes now: a pass of that check, or, for a checker that
+/// reports only findings (no pass in the old run but `<name>.run`), the pass of its run.
+fn passes_now(finding: &CheckResult, old: &[CheckResult], new: &[CheckResult]) -> bool {
+    if new.iter().any(|r| is_good(r) && same_thing(finding, r)) {
+        return true;
+    }
+    let Some(checker) = checker_name(finding) else {
+        return false;
+    };
+    let pass_of_checker = |r: &&CheckResult| is_good(r) && checker_name(r) == Some(checker);
+    let run = |r: &CheckResult| r.check.ends_with(RUN_SUFFIX);
+    !old.iter().filter(pass_of_checker).any(|r| !run(r))
+        && new.iter().filter(pass_of_checker).any(run)
+}
+
+/// The old `unknown` and `error` records whose check has no record in `new` about their part.
+fn vanished_unchecked(
+    old: &[CheckResult],
+    new: &[CheckResult],
+    score: &ScoreParams,
+    today: &str,
+) -> Vec<CheckResult> {
+    old.iter()
+        .filter(|was| is_unchecked(was) && !score.suppresses(was, today))
+        .filter(|was| !new.iter().any(|now| same_thing(was, now)))
+        .cloned()
+        .collect()
+}
+
+const fn is_silent(r: &CheckResult) -> bool {
+    matches!(r.outcome, Outcome::Info | Outcome::NotApplicable)
+}
+
+/// Whether `new` speaks about `was` and only with `n-a` or `info`: the check was switched off.
+fn turned_off(was: &CheckResult, new: &[CheckResult]) -> bool {
+    let mut now = new.iter().filter(|now| same_thing(was, now)).peekable();
+    now.peek().is_some() && now.all(is_silent)
+}
+
+/// Whether the checker of `finding` (records without one are one group) stated passes of single checks in `old`, so a
+/// finding that is only gone is not how it says "fixed".
+fn reports_passes(finding: &CheckResult, old: &[CheckResult]) -> bool {
+    old.iter().any(|r| {
+        is_good(r) && checker_name(r) == checker_name(finding) && !r.check.ends_with(RUN_SUFFIX)
+    })
+}
+
+/// The new `n-a` and `info` records that replaced a pass, a finding or an unchecked record and have no suppression
+/// that holds.
+fn no_longer_checked(
+    old: &[CheckResult],
+    new: &[CheckResult],
+    score: &ScoreParams,
+    today: &str,
+) -> Vec<CheckResult> {
+    let asked: Vec<&CheckResult> = old
+        .iter()
+        .filter(|was| !is_silent(was) && !score.suppresses(was, today))
+        .filter(|was| turned_off(was, new))
+        .collect();
+    new.iter()
+        .filter(|now| !score.suppresses(now, today))
+        .filter(|now| asked.iter().any(|was| same_thing(was, now)))
+        .cloned()
+        .collect()
+}
+
+/// The passes of `old` whose check says nothing in `new` about their part: no record of the check for the same part
+/// and none without a part; for a pass without a part, no record of the check at all. Identities in `reported` are left
+/// out.
+fn missing_checks(
+    old: &[CheckResult],
+    new: &[CheckResult],
+    reported: &[CheckResult],
+    score: &ScoreParams,
+    today: &str,
+) -> Vec<CheckResult> {
+    let mut seen: Vec<_> = reported.iter().map(key).collect();
+    let mut missing = Vec::new();
+    for o in old {
+        if o.outcome.polarity() != Polarity::Good || score.suppresses(o, today) {
+            continue;
+        }
+        let covered = new.iter().any(|n| same_thing(o, n));
+        if !covered && !seen.contains(&key(o)) {
+            seen.push(key(o));
+            missing.push(o.clone());
+        }
+    }
+    missing
+}
+
 /// Compare the records of an old and a new run of one subject. `today` (`YYYY-MM-DD`) decides which suppressions hold
 /// in both.
 ///
@@ -299,15 +435,32 @@ pub fn diff(
             _ => {}
         }
     }
-    let (unverified, fixed): (Vec<CheckResult>, Vec<CheckResult>) = old_bad
+    let (unverified, ran_again): (Vec<CheckResult>, Vec<CheckResult>) = old_bad
         .iter()
         .zip(&taken)
         .filter(|(_, taken)| !**taken)
         .map(|(o, _)| (*o).clone())
         .partition(|o| not_run_again(o, new));
+    // A finding whose check now says `n-a` or `info` is neither fixed nor gone: `no_longer_checked` judges it.
+    let (fixed, mut gone): (Vec<CheckResult>, Vec<CheckResult>) = ran_again
+        .into_iter()
+        .filter(|o| !turned_off(o, new))
+        .partition(|o| passes_now(o, old, new));
+    let removed_failure = gone
+        .iter()
+        .any(|o| o.outcome == Outcome::Fail && reports_passes(o, old));
+    gone.extend(vanished_unchecked(old, new, &policy.score, today));
     let unchecked = newly_unchecked(old, new, &policy.score, today);
 
-    let reject = !(new_failures.is_empty() && unverified.is_empty() && unchecked.is_empty());
+    let missing_checks = missing_checks(old, new, &unverified, &policy.score, today);
+    let no_longer_checked = no_longer_checked(old, new, &policy.score, today);
+
+    let reject = !(new_failures.is_empty()
+        && unverified.is_empty()
+        && unchecked.is_empty()
+        && missing_checks.is_empty()
+        && no_longer_checked.is_empty()
+        && !removed_failure);
     Ok(Diff {
         schema: DIFF_SCHEMA_ID,
         verdict: if reject {
@@ -329,7 +482,10 @@ pub fn diff(
         new_failures,
         new_warnings,
         fixed,
+        gone,
         unverified,
         unchecked,
+        missing_checks,
+        no_longer_checked,
     })
 }

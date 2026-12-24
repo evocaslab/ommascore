@@ -6,7 +6,7 @@
   "docs/architecture/score/elements/records.yaml": "bc7b4be74e70bff3f73ac27c4e43737d94689c50d5ef42e99d32104ec37e0c21",
   "docs/architecture/score/elements/refuse.yaml": "4cfee639806b7d8282876efcea8f7e2444fd83ece74cd97beecfb51129e906a1",
   "docs/architecture/score/elements/reject.yaml": "6a390efb6ff136f37add92f770d4c36690578b0d799e97991f9ee85d2edb40e0",
-  "docs/architecture/score/elements/rules.yaml": "f75b407bd2d27874f50858c9f6e2c300ea76377e1565b9ab36fbf969440b1b20",
+  "docs/architecture/score/elements/rules.yaml": "d56d8c371c6023ab6f6f411ce23173bdffb2f68089c5ae3cfe32867c51041cda",
   "docs/architecture/score/elements/suppress.yaml": "502ddf7e3b14fd18c186dae50b0d7fea8f3c1f59435b29719b5a661890074cca",
   "docs/architecture/score/elements/undecidable.yaml": "ced0097c52cd26fc2c493618be9b97f2fe46e344fcbcabac1acfbe8a25c94227",
   "docs/architecture/score/relations/coverage--then--rules.yaml": "39547fd19686f3e4ca92a2d80e39fdad79af1c7afd49f265313f31789a4723ff",
@@ -20,6 +20,6 @@
   "docs/architecture/score/relations/suppress--then--health.yaml": "422aca89aab259658808c58b126bf551bcb832a188f76f712b12c8858d459162",
   "docs/architecture/score/views/score-tall.yaml": "656904f9de4dfd7b823a895c030ef05fd26af25ae4739708d3a009fbc7dfc8c0",
   "docs/architecture/score/views/score.yaml": "a1138f2c2dd309590b3e007e24b0799d28f99128b482316e9d857756976e606b",
-  "docs/site/diagrams/score-tall.svg": "907baf1414de29db95465dc218759c937f7a475c2527c8f2f6c947452ed1296d",
-  "docs/site/diagrams/score.svg": "b48449fe0a756d55e2dd10ab470eb234901f0aca75361d2f5285fe7c5a71e0ce"
+  "docs/site/diagrams/score-tall.svg": "7db393981dd153de86aada49c6c6ee12bd588e0cd1d7cd2712f360e2a0ceb01f",
+  "docs/site/diagrams/score.svg": "8e91ca20c9b73154f4bdc9051fc237ef565654db3e921e7f9ffcaa18adc4ed52"
 }

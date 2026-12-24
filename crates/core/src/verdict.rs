@@ -1,9 +1,9 @@
 //! One verdict, accept or reject, from a named and versioned policy file.
 //!
 //! A policy is a TOML file with a `[score]` table (how health is computed, see [`ScoreParams`]) and an `[accept]`
-//! table (rules that must all hold). The built-in policies are `strict@1` (the default), `standard@1`; each verdict
+//! table (rules that must all hold). The built-in policies are `strict@2` (the default), `strict@1`, `standard@1`; each verdict
 //! carries the policy name, version and the SHA-256 of the file text, so an old result can be re-judged and compared.
-//! A looser policy says so: "looser than default strict@1".
+//! A looser policy says so: "looser than default strict@2".
 
 use std::fmt;
 
@@ -13,14 +13,15 @@ use sha2::{Digest, Sha256};
 
 use crate::by_name::{self, Named};
 use crate::diff::without_version;
-use crate::health::{Health, MixedSubjects, ScoreParams, aggregate};
+use crate::health::{Health, MixedSubjects, ScoreParams, Weights, aggregate};
 use crate::record::{CheckResult, MAX_SUPPRESSION_DAYS, Outcome, Polarity};
 
 const STRICT_TOML: &str = include_str!("../policies/strict.toml");
+const STRICT_2_TOML: &str = include_str!("../policies/strict-2.toml");
 const STANDARD_TOML: &str = include_str!("../policies/standard.toml");
 
 /// The default policy name and version.
-pub const DEFAULT_POLICY: &str = "strict@1";
+pub const DEFAULT_POLICY: &str = "strict@2";
 
 /// "No active fail from this weight and confidence up."
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -107,6 +108,10 @@ pub struct AcceptRules {
     /// findings; none (the default) switches the rule off.
     #[serde(default)]
     pub min_checker_health: Option<u8>,
+    /// The lowest certainty (weighted mean confidence of the counted records) that accepts; none (the default)
+    /// switches the rule off.
+    #[serde(default)]
+    pub min_certainty: Option<u8>,
 }
 
 /// Why a policy file is not usable.
@@ -124,8 +129,14 @@ pub enum PolicyError {
     /// A `[score.suppression_days]` level above the 90 days of the standard.
     #[error("suppression_days {0} is above 90")]
     SuppressionDays(u8),
+    /// A `[score.weights]` key that names nothing or the same checker twice.
+    #[error("[score.weights]: {0}")]
+    Weights(String),
+    /// A file with `extends` must name itself.
+    #[error("policy file is invalid: a policy that extends another needs its own name and version")]
+    Unnamed,
     /// `name@version` names no built-in policy.
-    #[error("unknown policy {0:?}; built in: strict@1, standard@1")]
+    #[error("unknown policy {0:?}; built in: strict@2, strict@1, standard@1")]
     Unknown(String),
 }
 
@@ -145,8 +156,12 @@ pub struct Policy {
     pub name: String,
     /// The policy version (`1`).
     pub version: u32,
-    /// SHA-256 of the file text, lowercase hex.
+    /// SHA-256 of the file text, lowercase hex; with `extends`, of the base's text followed by the file's.
     pub hash: String,
+    /// The built-in policy this one `extends`, if any.
+    pub base: Option<String>,
+    /// What the file changes in its base, in key order; empty without a base.
+    pub changes: Vec<PolicyChange>,
     /// How health is computed.
     pub score: ScoreParams,
     /// The rules that must all hold.
@@ -154,12 +169,42 @@ pub struct Policy {
 }
 
 impl Policy {
-    /// Parse a policy file's text.
+    /// Parse a policy file's text. A file with `extends = "name@version"` holds only its own name and version and
+    /// the keys it changes in that built-in policy.
     ///
     /// # Errors
-    /// [`PolicyError`] for invalid TOML, a `warn_credit` outside 0..=1 or a threshold above 100.
+    /// [`PolicyError`] for invalid TOML, an unknown base, a `warn_credit` outside 0..=1 or a threshold above 100.
     pub fn parse(text: &str) -> Result<Self, PolicyError> {
-        let f: PolicyFile = toml::from_str(text).map_err(|e| PolicyError::Parse(e.to_string()))?;
+        let own: toml::Table = toml::from_str(text).map_err(|e| invalid(&e))?;
+        if own.contains_key("extends") {
+            return Self::extending(text, own);
+        }
+        // Read from the text, not the table: the error then names the line.
+        let file: PolicyFile = toml::from_str(text).map_err(|e| invalid(&e))?;
+        Self::checked(file, sha256_hex(&[text]))
+    }
+
+    /// The policy of a file that extends a built-in one.
+    fn extending(text: &str, mut own: toml::Table) -> Result<Self, PolicyError> {
+        let Some(toml::Value::String(id)) = own.remove("extends") else {
+            return Err(PolicyError::Parse("extends is not a text".to_owned()));
+        };
+        let base_text = builtin_text(&id)?;
+        if !(own.contains_key("name") && own.contains_key("version")) {
+            return Err(PolicyError::Unnamed);
+        }
+        let table: toml::Table = toml::from_str(base_text).map_err(|e| invalid(&e))?;
+        let mut merged = table.clone();
+        merge(&mut merged, &own);
+        let file = read_table(merged)?;
+        let mut policy = Self::checked(file, sha256_hex(&[base_text, text]))?;
+        policy.changes = changes(&table, &own, &Self::parse(base_text)?);
+        policy.base = Some(id);
+        Ok(policy)
+    }
+
+    /// Refuse a value out of range.
+    fn checked(f: PolicyFile, hash: String) -> Result<Self, PolicyError> {
         if !(0.0..=1.0).contains(&f.score.warn_credit) {
             return Err(PolicyError::WarnCredit(f.score.warn_credit.to_string()));
         }
@@ -176,6 +221,10 @@ impl Policy {
         if f.accept.min_checker_health.is_some_and(over) {
             return Err(PolicyError::Threshold("min_checker_health"));
         }
+        if f.accept.min_certainty.is_some_and(over) {
+            return Err(PolicyError::Threshold("min_certainty"));
+        }
+        check_weights(&f.score.weights)?;
         if let Some(days) = f
             .score
             .suppression_days
@@ -198,35 +247,26 @@ impl Policy {
         {
             return Err(PolicyError::Threshold("critical_cap"));
         }
-        let digest = Sha256::digest(text.as_bytes());
-        let hash = digest.iter().fold(String::with_capacity(64), |mut s, b| {
-            s.push(hex_digit(b >> 4));
-            s.push(hex_digit(b & 0x0f));
-            s
-        });
         Ok(Self {
             name: f.name,
             version: f.version,
             hash,
+            base: None,
+            changes: Vec::new(),
             score: f.score,
             accept: f.accept,
         })
     }
 
-    /// A built-in policy by `name@version` (`strict@1`, `standard@1`).
+    /// A built-in policy by `name@version` (`strict@2`, `strict@1`, `standard@1`).
     ///
     /// # Errors
     /// [`PolicyError::Unknown`] for any other name.
     pub fn builtin(id: &str) -> Result<Self, PolicyError> {
-        let text = match id {
-            "strict@1" => STRICT_TOML,
-            "standard@1" => STANDARD_TOML,
-            other => return Err(PolicyError::Unknown(other.to_owned())),
-        };
-        Self::parse(text)
+        Self::parse(builtin_text(id)?)
     }
 
-    /// The default policy, `strict@1`.
+    /// The default policy, `strict@2`.
     ///
     /// # Panics
     /// Never in practice: a unit test parses the same file.
@@ -236,7 +276,7 @@ impl Policy {
             clippy::expect_used,
             reason = "the built-in file is parsed by a unit test"
         )]
-        Self::builtin(DEFAULT_POLICY).expect("strict@1 is built in and valid")
+        Self::builtin(DEFAULT_POLICY).expect("strict@2 is built in and valid")
     }
 
     /// `name@version`.
@@ -253,15 +293,23 @@ impl Policy {
             version: self.version,
             hash: self.hash.clone(),
             looser_than_default: self.is_looser_than_default(),
+            base: self.base.clone(),
+            changes: self.changes.clone(),
         }
     }
 
     /// True when some setting of this policy, in `[accept]` or `[score]`, is looser than the default policy's:
-    /// it can accept, or score higher, what `strict@1` would not.
+    /// it can accept, or score higher, what `strict@2` would not.
     #[must_use]
     pub fn is_looser_than_default(&self) -> bool {
-        let default = Self::strict();
-        self.accept_is_looser(&default.accept) || self.score_is_looser(&default.score)
+        self.is_looser_than(&Self::strict())
+    }
+
+    /// True when some setting of this policy is looser than `base`'s: it can accept, or score higher, what `base`
+    /// would not.
+    #[must_use]
+    pub fn is_looser_than(&self, base: &Self) -> bool {
+        self.accept_is_looser(&base.accept) || self.score_is_looser(&base.score)
     }
 
     /// `[score]`: more credit for a warn, confidence weighting off, or a critical cap that is missing, higher or
@@ -277,7 +325,20 @@ impl Policy {
             }
             _ => false,
         };
+        // Any replaced weight: raising a pass lifts health, lowering a fail hides it.
+        // A level left out holds the 90 days of the standard.
+        let days = |p: &ScoreParams| {
+            p.suppression_days
+                .levels()
+                .map(|d| d.map_or(MAX_SUPPRESSION_DAYS, u16::from))
+        };
+        let holds_longer = days(mine)
+            .iter()
+            .zip(days(base))
+            .any(|(own, base)| *own > base);
         cap_looser
+            || holds_longer
+            || (!mine.weights.is_empty() && mine.weights != base.weights)
             || mine.warn_credit_permille() > base.warn_credit_permille()
             || (base.confidence_weighting && !mine.confidence_weighting)
     }
@@ -292,7 +353,15 @@ impl Policy {
             }
             _ => false,
         };
+        // An optional rule the base has: off, or more forgiving, is looser.
+        let higher =
+            |own: Option<u8>, base: Option<u8>| base.is_some_and(|b| own.is_none_or(|o| o > b));
+        let lower =
+            |own: Option<u8>, base: Option<u8>| base.is_some_and(|b| own.is_none_or(|o| o < b));
         fail_bound_looser
+            || higher(mine.max_suppressed_share, strict.max_suppressed_share)
+            || lower(mine.min_checker_health, strict.min_checker_health)
+            || lower(mine.min_certainty, strict.min_certainty)
             || mine.min_health < strict.min_health
             || mine.min_coverage < strict.min_coverage
             || (mine.required_members == RequiredMembers::Any
@@ -302,6 +371,137 @@ impl Policy {
             || (mine.unknown_health == UnknownHealth::Accept
                 && strict.unknown_health == UnknownHealth::Reject)
     }
+}
+
+/// The text of a built-in policy.
+fn builtin_text(id: &str) -> Result<&'static str, PolicyError> {
+    match id {
+        "strict@2" => Ok(STRICT_2_TOML),
+        "strict@1" => Ok(STRICT_TOML),
+        "standard@1" => Ok(STANDARD_TOML),
+        other => Err(PolicyError::Unknown(other.to_owned())),
+    }
+}
+
+fn invalid(error: &toml::de::Error) -> PolicyError {
+    PolicyError::Parse(error.to_string())
+}
+
+fn read_table(table: toml::Table) -> Result<PolicyFile, PolicyError> {
+    toml::Value::Table(table)
+        .try_into()
+        .map_err(|e| invalid(&e))
+}
+
+/// Put every key of `own` over `into`; tables are merged key by key, anything else replaces.
+fn merge(into: &mut toml::Table, own: &toml::Table) {
+    for (key, value) in own {
+        match (into.get_mut(key), value) {
+            (Some(toml::Value::Table(into)), toml::Value::Table(own)) => merge(into, own),
+            _ => {
+                into.insert(key.clone(), value.clone());
+            }
+        }
+    }
+}
+
+/// The keys of `table` that are not tables, as paths, in key order.
+fn leaves(table: &toml::Table) -> Vec<(Vec<String>, toml::Value)> {
+    let mut out = Vec::new();
+    for (key, value) in table {
+        match value {
+            toml::Value::Table(inner) => {
+                out.extend(leaves(inner).into_iter().map(|(mut path, v)| {
+                    path.insert(0, key.clone());
+                    (path, v)
+                }));
+            }
+            other => out.push((vec![key.clone()], other.clone())),
+        }
+    }
+    out
+}
+
+/// What each key of the file's `[score]` and `[accept]` changes in the base; a key set to the base's own value is
+/// left out. Each change is judged by itself: the base with only that key replaced.
+fn changes(base_table: &toml::Table, own: &toml::Table, base: &Policy) -> Vec<PolicyChange> {
+    let mut out = Vec::new();
+    for (path, value) in leaves(own) {
+        if !matches!(path.first().map(String::as_str), Some("score" | "accept")) {
+            continue;
+        }
+        let single = path
+            .iter()
+            .rev()
+            .fold(None, |inner: Option<toml::Table>, key| {
+                let entry = inner.map_or_else(|| value.clone(), toml::Value::Table);
+                Some(toml::Table::from_iter([(key.clone(), entry)]))
+            });
+        let mut table = base_table.clone();
+        merge(&mut table, &single.unwrap_or_default());
+        let only = read_table(table).and_then(|f| Policy::checked(f, String::new()));
+        if only
+            .as_ref()
+            .is_ok_and(|p| p.score == base.score && p.accept == base.accept)
+        {
+            continue;
+        }
+        let from = path.split_first().and_then(|(first, rest)| {
+            rest.iter()
+                .try_fold(base_table.get(first)?, |at, key| at.get(key))
+        });
+        out.push(PolicyChange {
+            key: path.join("."),
+            from: from.map_or(serde_json::Value::Null, json),
+            to: json(&value),
+            looser: only.map_or(true, |p| p.is_looser_than(base)),
+        });
+    }
+    out
+}
+
+/// A TOML value of a policy as JSON.
+fn json(value: &toml::Value) -> serde_json::Value {
+    serde_json::to_value(value).unwrap_or_default()
+}
+
+/// SHA-256 of the texts one after another, lowercase hex.
+fn sha256_hex(texts: &[&str]) -> String {
+    let mut sha = Sha256::new();
+    for text in texts {
+        sha.update(text.as_bytes());
+    }
+    sha.finalize()
+        .iter()
+        .fold(String::with_capacity(64), |mut s, b| {
+            s.push(hex_digit(b >> 4));
+            s.push(hex_digit(b & 0x0f));
+            s
+        })
+}
+
+/// Refuse a weight above 100, a blank key and two keys that name one checker.
+fn check_weights(weights: &Weights) -> Result<(), PolicyError> {
+    let all = weights.checks.iter().chain(&weights.checkers);
+    for (key, weight) in all {
+        if key.trim().is_empty() {
+            return Err(PolicyError::Weights("a key is blank".to_owned()));
+        }
+        if *weight > 100 {
+            return Err(PolicyError::Threshold("weights"));
+        }
+    }
+    let mut names: Vec<&str> = Vec::new();
+    for key in weights.checkers.keys() {
+        let name = without_version(key);
+        if names.contains(&name) {
+            return Err(PolicyError::Weights(format!(
+                "two keys name the checker {name:?}"
+            )));
+        }
+        names.push(name);
+    }
+    Ok(())
 }
 
 /// One lowercase hex digit of a nibble (0..=15).
@@ -327,10 +527,29 @@ pub struct PolicyRef {
     pub name: String,
     /// The policy version.
     pub version: u32,
-    /// SHA-256 of the policy file text.
+    /// SHA-256 of the policy file text; with a base, of the base's text followed by the file's.
     pub hash: String,
     /// The policy accepts something the default policy rejects.
     pub looser_than_default: bool,
+    /// The built-in policy the file extends; left out when it extends none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub base: Option<String>,
+    /// What the file changes in its base; left out when nothing.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<PolicyChange>,
+}
+
+/// One value a policy file changes in the built-in policy it extends.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct PolicyChange {
+    /// The key, as `accept.min_health`.
+    pub key: String,
+    /// The base's value; `null` when the base does not set the key.
+    pub from: serde_json::Value,
+    /// The value the file sets.
+    pub to: serde_json::Value,
+    /// This change by itself is looser than the base.
+    pub looser: bool,
 }
 
 /// The answer: accept or reject, with the rules and the health behind it.
@@ -433,17 +652,11 @@ fn checker_of(r: &CheckResult) -> Option<&str> {
     r.checker.as_deref().map(without_version)
 }
 
-/// A checker and the health of its own records.
-type CheckerHealth<'a> = (Option<&'a str>, u8);
+/// A checker and one number of its own records; none when that number is unknown.
+type CheckerNumber<'a> = (Option<&'a str>, Option<u8>);
 
-/// The checkers, in the order they first appear, whose own health is below `min`. Records without a checker are one
-/// group; a checker with no counted record has no health and is left to the other rules.
-fn checkers_below<'a>(
-    results: &'a [CheckResult],
-    params: &ScoreParams,
-    min: u8,
-    today: &str,
-) -> Vec<CheckerHealth<'a>> {
+/// The records grouped by checker, in the order the checkers first appear. Records without a checker are one group.
+fn by_checker(results: &[CheckResult]) -> Vec<(Option<&str>, Vec<CheckResult>)> {
     let mut names: Vec<Option<&str>> = Vec::new();
     for r in results {
         if !names.contains(&checker_of(r)) {
@@ -452,16 +665,70 @@ fn checkers_below<'a>(
     }
     names
         .into_iter()
-        .filter_map(|name| {
-            let own: Vec<CheckResult> = results
+        .map(|name| {
+            let own = results
                 .iter()
                 .filter(|r| checker_of(r) == name)
                 .cloned()
                 .collect();
-            let health = aggregate(&own, params, today).ok()?.value?;
-            (health < min).then_some((name, health))
+            (name, own)
         })
         .collect()
+}
+
+/// The checkers below the floor: those with a counted `fail` whose own health is below `min`, and those that have an
+/// `unknown` or `error` and no counted record at all (health unknown). Warnings and info alone never put a checker
+/// here.
+fn checkers_below<'a>(
+    results: &'a [CheckResult],
+    params: &ScoreParams,
+    min: u8,
+    today: &str,
+) -> Vec<CheckerNumber<'a>> {
+    by_checker(results)
+        .into_iter()
+        .filter_map(|(name, own)| {
+            let health = aggregate(&own, params, today).ok()?.value;
+            let live = |wanted: fn(Outcome) -> bool| {
+                own.iter()
+                    .any(|r| wanted(r.outcome) && !params.suppresses(r, today))
+            };
+            let below = match health {
+                None => live(|o| matches!(o, Outcome::Unknown | Outcome::Error)),
+                Some(h) => h < min && live(|o| o == Outcome::Fail),
+            };
+            below.then_some((name, health))
+        })
+        .collect()
+}
+
+/// The checkers whose own certainty, their warnings left out, is below `min`: an unsure warning alone does not reject.
+fn checkers_unsure<'a>(
+    results: &'a [CheckResult],
+    params: &ScoreParams,
+    min: u8,
+    today: &str,
+) -> Vec<CheckerNumber<'a>> {
+    by_checker(results)
+        .into_iter()
+        .filter_map(|(name, mut own)| {
+            own.retain(|r| r.outcome != Outcome::Warn);
+            let certainty = aggregate(&own, params, today).ok()?.certainty?;
+            (certainty < min).then_some((name, Some(certainty)))
+        })
+        .collect()
+}
+
+/// Each checker with its number, `unknown` for none.
+fn named_checkers(numbers: &[CheckerNumber<'_>]) -> String {
+    let named: Vec<String> = numbers
+        .iter()
+        .map(|(name, number)| {
+            let number = number.map_or_else(|| "unknown".to_owned(), |n| n.to_string());
+            format!("{} {number}", name.unwrap_or("(no checker)"))
+        })
+        .collect();
+    named.join(", ")
 }
 
 /// The records that count against `rule`: what a reader has to look at when it does not hold. The one place that
@@ -492,7 +759,7 @@ pub(crate) fn records_behind<'a>(
             "no_fail_at" => accept.no_fail_at.is_some_and(|b| {
                 r.outcome == Outcome::Fail
                     && live(r)
-                    && r.weight >= b.min_severity
+                    && policy.score.weight_of(r) >= b.min_severity
                     && r.confidence >= b.min_confidence
             }),
             "min_health" => live(r) && bad(r),
@@ -508,7 +775,14 @@ pub(crate) fn records_behind<'a>(
             // The records whose suppression holds: what a reader has to look at.
             "max_suppressed_share" => accept.max_suppressed_share.is_some() && !live(r),
             "min_checker_health" => {
-                live(r) && bad(r) && below.iter().any(|(name, _)| *name == checker_of(r))
+                live(r)
+                    && (bad(r) || matches!(r.outcome, Outcome::Unknown | Outcome::Error))
+                    && below.iter().any(|(name, _)| *name == checker_of(r))
+            }
+            "min_certainty" => {
+                live(r)
+                    && r.outcome.is_counted()
+                    && accept.min_certainty.is_some_and(|min| r.confidence < min)
             }
             _ => false,
         })
@@ -538,15 +812,32 @@ fn optional_rules(
         let below = checkers_below(results, &policy.score, min, today);
         let mut detail = format!("{} checker(s) below health {min}", below.len());
         if !below.is_empty() {
-            let named: Vec<String> = below
-                .iter()
-                .map(|(name, health)| format!("{} {health}", name.unwrap_or("(no checker)")))
-                .collect();
-            detail = format!("{detail}: {}", named.join(", "));
+            detail = format!("{detail}: {}", named_checkers(&below));
         }
         rules.push(RuleResult {
             rule: "min_checker_health",
             ok: below.is_empty(),
+            detail,
+        });
+    }
+    if let Some(min) = policy.accept.min_certainty {
+        // With no counted record the number is unknown: `unknown_health` decides, not this rule.
+        // The mean over everything, and each checker's own: sure passes of one tool do not carry an unsure one.
+        let (ok, detail) = match health.certainty {
+            Some(c) => {
+                let unsure = checkers_unsure(results, &policy.score, min, today);
+                let mut detail = format!("certainty {c} >= {min}");
+                if !unsure.is_empty() {
+                    let named = named_checkers(&unsure);
+                    detail = format!("{detail}; {} checker(s) below: {named}", unsure.len());
+                }
+                (c >= min && unsure.is_empty(), detail)
+            }
+            None => (true, "certainty unknown, see unknown_health".to_owned()),
+        };
+        rules.push(RuleResult {
+            rule: "min_certainty",
+            ok,
             detail,
         });
     }
@@ -625,11 +916,22 @@ pub fn verdict(
         .iter()
         .filter(|r| policy.score.suppresses(r, today))
         .count();
-    let bad = records_behind("suppressions", results, policy, today).len();
+    let behind = records_behind("suppressions", results, policy, today);
+    let bad = behind.len();
+    // With a reason but no start, a suppression never holds; "expired" alone would not say why.
+    let undated = behind
+        .iter()
+        .filter_map(|r| r.suppression.as_ref())
+        .filter(|s| s.added.is_none() && s.why.as_deref().is_some_and(|w| !w.trim().is_empty()))
+        .count();
+    let mut detail = format!("{valid} valid, {bad} expired or without a reason");
+    if undated > 0 {
+        detail = format!("{detail}; {undated} of them without an added date, so it cannot hold");
+    }
     rules.push(RuleResult {
         rule: "suppressions",
         ok: a.suppressions == SuppressionRule::Ignore || bad == 0,
-        detail: format!("{valid} valid, {bad} expired or without a reason"),
+        detail,
     });
 
     rules.push(RuleResult {
@@ -680,17 +982,18 @@ mod tests {
         let mut other = rec(Outcome::Pass, 50, 100);
         other.subject = "t".into();
         let rs = [rec(Outcome::Pass, 50, 100), other];
-        let e = super::verdict(&rs, &Policy::strict(), "2026-12-06").unwrap_err();
+        let e = super::verdict(&rs, &strict_1(), "2026-12-06").unwrap_err();
         assert_eq!((e.first.as_str(), e.other.as_str()), ("s", "t"));
     }
 
     #[test]
     fn the_built_in_policies_parse_and_strict_is_the_default() {
-        let s = Policy::builtin("strict@1").unwrap();
+        let s = Policy::builtin("strict@2").unwrap();
         assert_eq!(s, Policy::strict());
         assert_eq!(s.id(), DEFAULT_POLICY);
         assert_eq!(s.hash.len(), 64);
         assert!(!s.is_looser_than_default());
+        assert!(strict_1().is_looser_than_default());
         assert_eq!(
             Policy::builtin("nope@1"),
             Err(PolicyError::Unknown("nope@1".into()))
@@ -718,7 +1021,7 @@ mod tests {
         let v = verdict(&[rec(Outcome::Pass, 50, 100)], &standard, "2026-12-06");
         assert!(v.accept);
         assert!(
-            v.to_string().contains("looser than default strict@1"),
+            v.to_string().contains("looser than default strict@2"),
             "{v}"
         );
         let strict = verdict(
@@ -737,7 +1040,7 @@ mod tests {
             assert!(strict.contains(from), "{from}");
             Policy::parse(&strict.replace(from, to))
                 .unwrap()
-                .is_looser_than_default()
+                .is_looser_than(&strict_1())
         };
         assert!(looser("warn_credit = 0.5", "warn_credit = 0.9"));
         assert!(looser(
@@ -758,10 +1061,73 @@ mod tests {
     #[test]
     fn a_checker_that_did_not_run_rejects_under_strict() {
         let rs = [rec(Outcome::Pass, 50, 100), rec(Outcome::Error, 10, 100)];
-        let v = verdict(&rs, &Policy::strict(), "2026-12-06");
+        let v = verdict(&rs, &strict_1(), "2026-12-06");
         assert!(!v.accept);
         assert!(v.failed().any(|r| r.rule == "required_members"));
         assert_eq!(v.exit_code(), 1);
+    }
+
+    /// The policy the engine tests were written for.
+    fn strict_1() -> Policy {
+        Policy::builtin("strict@1").unwrap()
+    }
+
+    fn extending(rest: &str) -> Result<Policy, PolicyError> {
+        Policy::parse(&format!(
+            "name = \"mine\"\nversion = 1\nextends = \"strict@2\"\n{rest}"
+        ))
+    }
+
+    #[test]
+    fn a_policy_that_extends_changes_only_what_it_names() {
+        let same = extending("").unwrap();
+        assert_eq!(same.accept, Policy::strict().accept);
+        assert_eq!(same.score, Policy::strict().score);
+        assert_ne!(same.hash, Policy::strict().hash);
+        assert!(same.changes.is_empty() && !same.is_looser_than_default());
+        let p = extending(
+            "[accept]\nmin_health = 80\nmin_coverage = 90\nmin_checker_health = 90\n[score]\nsuppression_days = { high = 14 }\n",
+        )
+        .unwrap();
+        assert_eq!(p.base.as_deref(), Some("strict@2"));
+        assert_eq!(p.accept.min_health, 80);
+        assert_eq!(
+            p.score.suppression_days.levels().first(),
+            Policy::strict().score.suppression_days.levels().first()
+        );
+        let got: Vec<(&str, bool)> = p
+            .changes
+            .iter()
+            .map(|c| (c.key.as_str(), c.looser))
+            .collect();
+        assert_eq!(
+            got,
+            [
+                ("accept.min_coverage", false),
+                ("accept.min_health", true),
+                ("score.suppression_days.high", false),
+            ]
+        );
+        assert!(p.is_looser_than_default());
+    }
+
+    #[test]
+    fn a_policy_that_extends_is_refused_when_it_cannot_be_read() {
+        let typo = extending("[accept]\nmin_helth = 80\n").unwrap_err();
+        assert!(typo.to_string().contains("min_helth"), "{typo}");
+        extending("[nothing]\n").unwrap_err();
+        assert_eq!(
+            extending("[accept]\nmin_health = 101\n"),
+            Err(PolicyError::Threshold("min_health"))
+        );
+        assert_eq!(
+            Policy::parse("name = \"m\"\nversion = 1\nextends = \"strict@9\"\n"),
+            Err(PolicyError::Unknown("strict@9".to_owned()))
+        );
+        assert_eq!(
+            Policy::parse("extends = \"strict@2\"\n"),
+            Err(PolicyError::Unnamed)
+        );
     }
 
     /// `strict@1` with extra `[accept]` lines.
@@ -811,7 +1177,7 @@ mod tests {
             members(&v).detail,
             "0 checker(s) did not run; missing required: checker t, check z, check a"
         );
-        assert!(!policy.is_looser_than_default());
+        assert!(!policy.is_looser_than(&strict_1()));
     }
 
     #[test]
@@ -868,11 +1234,7 @@ mod tests {
 
     #[test]
     fn no_counted_result_rejects_under_strict() {
-        let v = verdict(
-            &[rec(Outcome::Info, 50, 100)],
-            &Policy::strict(),
-            "2026-12-06",
-        );
+        let v = verdict(&[rec(Outcome::Info, 50, 100)], &strict_1(), "2026-12-06");
         assert!(!v.accept);
         assert!(v.failed().any(|r| r.rule == "unknown_health"));
     }
@@ -892,11 +1254,11 @@ mod tests {
             rec(Outcome::Pass, 60, 100),
             f,
         ];
-        let v = verdict(&rs, &Policy::strict(), "2026-12-06");
+        let v = verdict(&rs, &strict_1(), "2026-12-06");
         assert!(v.failed().any(|r| r.rule == "no_fail_at"));
         assert!(v.failed().any(|r| r.rule == "suppressions"));
         // The same records with a suppression that still holds accept.
-        let v = verdict(&rs, &Policy::strict(), "2026-11-30");
+        let v = verdict(&rs, &strict_1(), "2026-11-30");
         assert!(v.accept, "{v}");
     }
 
@@ -927,11 +1289,11 @@ mod tests {
         assert!(!v.accept);
         let failed: Vec<_> = v.failed().map(|r| r.rule).collect();
         assert_eq!(failed, ["max_suppressed_share"]);
-        assert!(!capped.is_looser_than_default());
+        assert!(!capped.is_looser_than(&strict_1()));
         // 23 holds; the default policy has no such rule and accepts.
         let at = Policy::parse(&text.replace("= 22", "= 23")).unwrap();
         assert!(verdict(&rs, &at, "2026-12-06").accept);
-        let plain = verdict(&rs, &Policy::strict(), "2026-12-06");
+        let plain = verdict(&rs, &strict_1(), "2026-12-06");
         assert!(plain.accept && plain.rules.len() == 6);
         let over = text.replace("= 22", "= 101");
         assert_eq!(
@@ -944,21 +1306,28 @@ mod tests {
     fn a_checker_floor_is_not_diluted_by_another_checker() {
         let mut rs: Vec<CheckResult> = (0..200).map(|_| by("p", "noisy", Outcome::Pass)).collect();
         rs.push(by("w", "quiet 1.0", Outcome::Warn));
-        let plain = verdict(&rs, &Policy::strict(), "2026-12-06");
-        assert!(plain.accept, "{plain}");
         let policy = requiring("min_checker_health = 90");
+        assert!(
+            verdict(&rs, &policy, "2026-12-06").accept,
+            "a warning alone"
+        );
+        let mut low = by("f", "quiet 1.0", Outcome::Fail);
+        low.weight = 30;
+        rs.push(low);
+        let plain = verdict(&rs, &strict_1(), "2026-12-06");
+        assert!(plain.accept, "{plain}");
         let v = verdict(&rs, &policy, "2026-12-06");
         assert!(!v.accept);
         assert_eq!(
             v.rules.last().map(|r| r.detail.as_str()),
-            Some("1 checker(s) below health 90: quiet 50")
+            Some("1 checker(s) below health 90: quiet 31")
         );
         assert_eq!(
             records_behind("min_checker_health", &rs, &policy, "2026-12-06"),
-            [&rs[200]]
+            [&rs[200], &rs[201]]
         );
-        assert!(!policy.is_looser_than_default());
-        assert!(verdict(&rs, &requiring("min_checker_health = 50"), "2026-12-06").accept);
+        assert!(!policy.is_looser_than(&strict_1()));
+        assert!(verdict(&rs, &requiring("min_checker_health = 31"), "2026-12-06").accept);
         assert_eq!(
             Policy::parse(&format!("{STRICT_TOML}min_checker_health = 101\n")),
             Err(PolicyError::Threshold("min_checker_health"))
@@ -983,21 +1352,21 @@ mod tests {
             assert!(verdict(&suppressed(weight), &policy, "2026-12-15").accept);
             let v = verdict(&suppressed(weight), &policy, "2026-12-16");
             assert!(v.failed().any(|r| r.rule == "suppressions"), "{v}");
-            assert!(verdict(&suppressed(weight), &Policy::strict(), "2026-12-16").accept);
+            assert!(verdict(&suppressed(weight), &strict_1(), "2026-12-16").accept);
         }
         // A level left out keeps the 90 days.
         assert!(verdict(&suppressed(39), &policy, "2027-03-01").accept);
-        assert!(!policy.is_looser_than_default());
+        assert!(!policy.is_looser_than(&strict_1()));
         assert_eq!(with("low = 91"), Err(PolicyError::SuppressionDays(91)));
     }
 
     #[test]
     fn rejudging_with_the_same_policy_gives_the_same_answer_and_hash() {
         let rs = [rec(Outcome::Pass, 50, 100), rec(Outcome::Fail, 50, 100)];
-        let a = verdict(&rs, &Policy::strict(), "2026-12-06");
-        let b = verdict(&rs, &Policy::strict(), "2026-12-06");
+        let a = verdict(&rs, &strict_1(), "2026-12-06");
+        let b = verdict(&rs, &strict_1(), "2026-12-06");
         assert_eq!(a, b);
-        assert_eq!(a.policy.hash, Policy::strict().hash);
+        assert_eq!(a.policy.hash, strict_1().hash);
     }
 
     #[test]

@@ -20,23 +20,26 @@ function inlinePolicy(source) {
   const policy = { hash: "", looser: false };
   let table = policy;
   for (const line of source.split("\n").filter((l) => l !== "")) {
-    const header = /^\[([a-z_]+)(?:\.([a-z_]+))?\]$/.exec(line);
+    const header = /^\[([a-z_.]+)\]$/.exec(line);
     if (header) {
-      const [, name, sub] = header;
-      table = sub === undefined ? (policy[name] = {}) : (policy[name][sub] = {});
+      table = policy;
+      for (const name of header[1].split(".")) table = table[name] ??= {};
       continue;
     }
-    const [, key, value] = /^([a-z_]+) = (.*)$/.exec(line);
-    table[key] = JSON.parse(value);
+    const [, quoted, bare, value] = /^(?:"([^"]*)"|([A-Za-z0-9_-]+)) = (.*)$/.exec(line);
+    table[quoted ?? bare] = JSON.parse(value);
   }
   return policy;
 }
 
-const judge = (c) => report(c.results.map(readRecord), c.policy_text ? inlinePolicy(c.policy_text) : c.policy, c.today);
+const judge = (c) => {
+  const inline = c.policy_text && { ...inlinePolicy(c.policy_text), hash: createHash("sha256").update(c.policy_text).digest("hex") };
+  return report(c.results.map(readRecord), inline ?? c.policy, c.today);
+};
 
 test("the policies are the built-in files, by hash and by setting", () => {
   for (const [id, policy] of Object.entries(POLICIES)) {
-    const toml = read(`crates/core/policies/${policy.name}.toml`);
+    const toml = read(`crates/core/policies/${policy.name}${policy.version > 1 ? `-${policy.version}` : ""}.toml`);
     assert.equal(createHash("sha256").update(toml).digest("hex"), policy.hash, id);
     const settings = { ...policy.score, ...policy.accept };
     for (const [key, value] of Object.entries(settings)) {
@@ -61,18 +64,17 @@ test("every golden case", () => {
       continue;
     }
     const got = judge(c);
-    assert.deepEqual(
-      {
-        health: got.health,
-        uncapped: got.health_uncapped,
-        coverage: got.coverage,
-        capped: got.cap !== null,
-        accept: got.verdict === "accept",
-        failed_rules: got.failed.map((f) => f.rule),
-      },
-      c.expect,
-      file,
-    );
+    const answer = {
+      health: got.health,
+      uncapped: got.health_uncapped,
+      coverage: got.coverage,
+      capped: got.cap !== null,
+      accept: got.verdict === "accept",
+      failed_rules: got.failed.map((f) => f.rule),
+    };
+    // A case states certainty only when it is what the case shows.
+    if ("certainty" in c.expect) answer.certainty = got.certainty;
+    assert.deepEqual(answer, c.expect, file);
   }
 });
 
@@ -81,6 +83,8 @@ test("every report case, the whole report", () => {
   assert.ok(files.length >= 3);
   for (const file of files) {
     const c = JSON.parse(read(`golden/report/${file}`));
+    // The page offers the built-in policies only: it does not merge a file that `extends` one. Rust and Python do.
+    if (/^extends = /m.test(c.policy_text ?? "")) continue;
     assert.deepEqual(judge(c), c.report, file);
   }
 });
@@ -88,7 +92,7 @@ test("every report case, the whole report", () => {
 test("every example on the page can be judged", () => {
   assert.ok(EXAMPLES.length >= 4);
   for (const example of EXAMPLES) {
-    const got = report(example.records.map(readRecord), "strict@1", "2026-12-06");
+    const got = report(example.records.map(readRecord), "strict@2", "2026-12-06");
     assert.equal(got.verdict, example.strict, example.label);
   }
 });
@@ -103,7 +107,7 @@ test("the numbers written in the page's text are true", () => {
     .replaceAll("&lt;", "<")
     .replaceAll("&gt;", ">")
     .replaceAll("&amp;", "&");
-  const got = report(readLines(block), "strict@1", "2026-12-06");
+  const got = report(readLines(block), "strict@2", "2026-12-06");
   assert.equal(got.health, 76);
   assert.equal(got.verdict, "reject");
   assert.ok(html.includes(`give health ${got.health} and`));

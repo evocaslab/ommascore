@@ -30,7 +30,11 @@ pub fn convert(
         .filter(|l| l["type"].as_str() == Some("diagnostic"))
         .filter_map(|l| diagnostic(&maker, &l["fields"]))
         .collect();
-    if !lines.iter().any(|l| l["type"].as_str() == Some("summary")) {
+    if lines.iter().any(|l| l["type"].as_str() == Some("summary")) {
+        if !out.is_empty() {
+            out.extend(maker.run_finished("deny"));
+        }
+    } else {
         out.push(maker.about_run(
             "deny.run",
             Outcome::Error,

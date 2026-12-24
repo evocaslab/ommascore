@@ -11,7 +11,7 @@ inputs:
     description: An earlier run's records; then only what is new rejects (`ommascore diff`).
     default: ""
   policy:
-    description: A built-in policy, strict@1 (default) or standard@1.
+    description: A built-in policy, strict@2 (default), strict@1 or standard@1.
     default: ""
   policy-file:
     description: A policy file instead of a built-in policy.

@@ -3,11 +3,34 @@
 // No IO, no clock, no dependencies.
 
 export const POLICIES = {
+  "strict@2": {
+    name: "strict",
+    version: 2,
+    hash: "26348a2236bd3bebd1d2ea4e6e3fa881f7fa3096c20fbd6f78e064ef453e4a8c",
+    looser: false,
+    score: {
+      warn_credit: 0.5,
+      confidence_weighting: true,
+      critical_cap: { health_max: 49, min_severity: 90, min_confidence: 70 },
+      suppression_days: { critical: 7, high: 30, medium: 60, low: 90, info: 90 },
+    },
+    accept: {
+      no_fail_at: { min_severity: 40, min_confidence: 0 },
+      min_health: 90,
+      min_coverage: 80,
+      required_members: "all-ran",
+      suppressions: "unexpired",
+      unknown_health: "reject",
+      max_suppressed_share: 10,
+      min_checker_health: 90,
+      min_certainty: 70,
+    },
+  },
   "strict@1": {
     name: "strict",
     version: 1,
     hash: "fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5",
-    looser: false,
+    looser: true,
     score: {
       warn_credit: 0.5,
       confidence_weighting: true,
@@ -172,6 +195,30 @@ function suppressionDays(weight, days) {
   return Math.min(days?.[level] ?? MAX_SUPPRESSION_DAYS, MAX_SUPPRESSION_DAYS);
 }
 
+/** The weight a record is judged with: the policy's when `[score.weights]` names it, else the producer's. */
+export function weightOf(record, params) {
+  const own = (table, key) => (table !== undefined && Object.hasOwn(table, key) ? table[key] : undefined);
+  const byCheck = own(params?.weights?.checks, record.check);
+  if (byCheck !== undefined) return byCheck;
+  if (record.checker !== undefined) {
+    const name = withoutVersion(record.checker);
+    const found = Object.entries(params?.weights?.checkers ?? {}).find(([key]) => withoutVersion(key) === name);
+    if (found) return found[1];
+  }
+  return record.weight;
+}
+
+function replacedWeights(records, params) {
+  const seen = new Map();
+  for (const r of records) {
+    const to = weightOf(r, params);
+    if (to === r.weight) continue;
+    const entry = { check: r.check, ...(r.checker === undefined ? {} : { checker: r.checker }), from: r.weight, to };
+    seen.set(JSON.stringify(entry), entry);
+  }
+  return [...seen.values()];
+}
+
 export function isSuppressed(record, today, params) {
   const s = record.suppression;
   if (!s || s.why === undefined || isBlank(s.why)) return false;
@@ -179,7 +226,7 @@ export function isSuppressed(record, today, params) {
   const now = dayNumber(today);
   const added = s.added === undefined ? null : dayNumber(s.added);
   if (now === null || added === null) return false;
-  let last = added + suppressionDays(record.weight, params?.suppression_days);
+  let last = added + suppressionDays(weightOf(record, params), params?.suppression_days);
   if (s.until !== undefined) last = Math.min(last, dayNumber(s.until));
   return now >= added && now <= last;
 }
@@ -200,11 +247,14 @@ export function aggregate(records, params, today) {
   let capFails = 0;
   let suppressedCount = 0;
   let suppressedWeight = 0;
-  for (const r of records) {
+  let sure = 0;
+  let askable = 0;
+  for (const given of records) {
+    const r = { ...given, weight: weightOf(given, params) };
     if (isSuppressed(r, today, params)) {
       suppressedCount += 1;
-      if (counted(r)) suppressedWeight += Math.max(r.weight, 1) * (params.confidence_weighting ? r.confidence : 100);
-      else if (unchecked(r)) suppressedWeight += Math.max(r.weight, 1) * 100;
+      // At full confidence: a finding nobody judges must not shrink by calling itself unsure.
+      if (counted(r) || unchecked(r)) suppressedWeight += Math.max(r.weight, 1) * 100;
       continue;
     }
     if (counted(r)) {
@@ -213,6 +263,9 @@ export function aggregate(records, params, today) {
       num += w * credit;
       den += w * 1000;
       checkedWeight += w;
+      // Certainty reads `confidence` whether or not health does.
+      sure += Math.max(r.weight, 1) * r.confidence;
+      askable += Math.max(r.weight, 1) * 100;
       if (cap && r.outcome === "fail" && r.weight >= cap.min_severity && r.confidence >= cap.min_confidence) {
         capFails += 1;
       }
@@ -232,6 +285,7 @@ export function aggregate(records, params, today) {
     uncapped,
     coverage,
     partial: coverage !== null && coverage < 50,
+    certainty: askable > 0 ? roundHalfUp(100 * sure, askable) : null,
     cap: capped ? { rule: "critical-cap", fails: capFails, health_max: cap.health_max } : null,
   };
 }
@@ -251,15 +305,30 @@ function missingRequired(records, accept) {
 
 const checkerOf = (r) => (r.checker === undefined ? null : withoutVersion(r.checker));
 
-/** The checkers, in order of first appearance, whose own health is below `min`. */
+/** The records grouped by checker, in order of first appearance. */
+const byChecker = (records) =>
+  [...new Set(records.map(checkerOf))].map((name) => ({ name, own: records.filter((r) => checkerOf(r) === name) }));
+
+/** The checkers with a counted fail whose own health is below `min`, and those that only could not check. */
 function checkersBelow(records, params, min, today) {
-  return [...new Set(records.map(checkerOf))]
-    .map((name) => {
-      const own = records.filter((r) => checkerOf(r) === name);
-      return { name, health: aggregate(own, params, today).health };
+  return byChecker(records)
+    .map(({ name, own }) => {
+      const health = aggregate(own, params, today).health;
+      const live = own.filter((r) => !isSuppressed(r, today, params));
+      const below = health === null ? live.some(unchecked) : health < min && live.some((r) => r.outcome === "fail");
+      return { name, value: health, below };
     })
-    .filter((c) => c.health !== null && c.health < min);
+    .filter((c) => c.below);
 }
+
+/** The checkers whose own certainty, their warnings left out, is below `min`. */
+function checkersUnsure(records, params, min, today) {
+  return byChecker(records)
+    .map(({ name, own }) => ({ name, value: aggregate(own.filter((r) => r.outcome !== "warn"), params, today).certainty }))
+    .filter((c) => c.value !== null && c.value < min);
+}
+
+const namedCheckers = (checkers) => checkers.map((c) => `${c.name ?? "(no checker)"} ${c.value ?? "unknown"}`).join(", ");
 
 function recordsBehind(rule, records, policy, today) {
   const accept = policy.accept;
@@ -273,7 +342,7 @@ function recordsBehind(rule, records, policy, today) {
     no_fail_at: (r) =>
       r.outcome === "fail" &&
       live(r) &&
-      r.weight >= accept.no_fail_at.min_severity &&
+      weightOf(r, policy.score) >= accept.no_fail_at.min_severity &&
       r.confidence >= accept.no_fail_at.min_confidence,
     min_health: (r) => live(r) && bad(r),
     min_coverage: (r) => live(r) && unchecked(r),
@@ -283,7 +352,9 @@ function recordsBehind(rule, records, policy, today) {
       missing.checkers.some((name) => ofChecker(r, name)),
     suppressions: (r) => r.suppression !== undefined && live(r) && bad(r),
     unknown_health: () => true,
-    min_checker_health: (r) => live(r) && bad(r) && below.includes(checkerOf(r)),
+    max_suppressed_share: (r) => !live(r),
+    min_checker_health: (r) => live(r) && (bad(r) || unchecked(r)) && below.includes(checkerOf(r)),
+    min_certainty: (r) => live(r) && counted(r) && r.confidence < accept.min_certainty,
   };
   return records.filter(filters[rule]);
 }
@@ -327,37 +398,64 @@ export function report(records, chosen, today) {
     `${errors} checker(s) did not run` + (missing.length > 0 ? `; missing required: ${missing.join(", ")}` : ""),
   );
   const valid = records.filter((r) => isSuppressed(r, today, policy.score)).length;
-  const expired = behind("suppressions").length;
+  const lapsed = behind("suppressions");
+  const expired = lapsed.length;
+  const undated = lapsed.filter((r) => !r.suppression.added && (r.suppression.why ?? "").trim() !== "").length;
   rule(
     "suppressions",
     a.suppressions === "ignore" || expired === 0,
-    `${valid} valid, ${expired} expired or without a reason`,
+    `${valid} valid, ${expired} expired or without a reason` +
+      (undated > 0 ? `; ${undated} of them without an added date, so it cannot hold` : ""),
   );
   const known = health.health !== null;
   rule("unknown_health", known || a.unknown_health === "accept", known ? "health known" : "no counted result");
+  if (a.max_suppressed_share !== undefined) {
+    const share = health.suppressedWeightShare;
+    rule(
+      "max_suppressed_share",
+      share <= a.max_suppressed_share,
+      `${share} % of the weight is suppressed (${health.suppressedCount} record(s)) <= ${a.max_suppressed_share}`,
+    );
+  }
   if (a.min_checker_health !== undefined) {
     const min = a.min_checker_health;
     const below = checkersBelow(records, policy.score, min, today);
-    const named = below.map((c) => `${c.name ?? "(no checker)"} ${c.health}`).join(", ");
     rule(
       "min_checker_health",
       below.length === 0,
-      `${below.length} checker(s) below health ${min}` + (below.length > 0 ? `: ${named}` : ""),
+      `${below.length} checker(s) below health ${min}` + (below.length > 0 ? `: ${namedCheckers(below)}` : ""),
     );
   }
+  if (a.min_certainty !== undefined) {
+    if (health.certainty === null) rule("min_certainty", true, "certainty unknown, see unknown_health");
+    else {
+      const unsure = checkersUnsure(records, policy.score, a.min_certainty, today);
+      const named = unsure.length > 0 ? `; ${unsure.length} checker(s) below: ${namedCheckers(unsure)}` : "";
+      rule(
+        "min_certainty",
+        health.certainty >= a.min_certainty && unsure.length === 0,
+        `certainty ${health.certainty} >= ${a.min_certainty}${named}`,
+      );
+    }
+  }
+  const replaced = replacedWeights(records, policy.score);
+  const weights = policy.score.weights;
+  const reweighed = [weights?.checks, weights?.checkers].some((table) => Object.keys(table ?? {}).length > 0);
   return {
     schema: "verdict-report/1",
     verdict: rules.every((r) => r.ok) ? "accept" : "reject",
     subject: records.length > 0 ? records[0].subject : null,
     today,
-    policy: { name: policy.name, version: policy.version, hash: policy.hash, looser_than_default: policy.looser },
+    policy: { name: policy.name, version: policy.version, hash: policy.hash, looser_than_default: policy.looser || reweighed },
     health: health.health,
     health_uncapped: health.uncapped,
     coverage: health.coverage,
     partial: health.partial,
+    certainty: health.certainty,
     cap: health.cap,
     suppressed_count: health.suppressedCount,
     suppressed_weight_share: health.suppressedWeightShare,
+    ...(replaced.length > 0 ? { replaced_weights: replaced } : {}),
     rules,
     failed: rules
       .filter((r) => !r.ok)

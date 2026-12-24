@@ -43,12 +43,30 @@ export interface PolicyRef {
   version: number;
   hash: string;
   looser_than_default: boolean;
+  /** The built-in policy the file extends; absent when it extends none. */
+  base?: string | null;
+  /** What the file changes in its base; absent when nothing. */
+  changes?: PolicyChange[];
+}
+
+export interface PolicyChange {
+  key: string;
+  from: unknown;
+  to: unknown;
+  looser: boolean;
 }
 
 export interface CapApplied {
   rule: string;
   fails: number;
   health_max: number;
+}
+
+export interface ReplacedWeight {
+  check: string;
+  checker?: string | null;
+  from: number;
+  to: number;
 }
 
 export interface RuleResult {
@@ -81,9 +99,12 @@ export interface Report {
   health_uncapped: number | null;
   coverage: number | null;
   partial: boolean;
+  // Absent in a report of 0.3.0, like the two `suppressed_` fields.
+  certainty?: number | null;
   cap: CapApplied | null;
-  suppressed_count: number;
-  suppressed_weight_share: number;
+  suppressed_count?: number;
+  suppressed_weight_share?: number;
+  replaced_weights?: ReplacedWeight[];
   rules: RuleResult[];
   failed: FailedRule[];
   parts?: PartHealth[] | null;

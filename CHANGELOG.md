@@ -5,8 +5,46 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** `strict@2` is now the default policy, in the command, the GitHub Action, the Rust crate
+  (`Policy::strict`) and the Python binding. It adds `min_certainty = 70`, `min_checker_health = 90`,
+  `max_suppressed_share = 10` and shorter suppression lifetimes to `strict@1`; a set that was accepted can be rejected.
+  `strict@1` is now marked looser than default in every report.
+  **Migration:** name `strict@1` (`--policy strict@1`, `policy: strict@1` in the Action,
+  `Policy::builtin("strict@1")`) to keep the old verdict of `verdict`; its text and hash are unchanged.
+  Under `strict@2` the floor per checker is for a checker with a `fail`, or one with only `unknown` and `error`
+  records: one `fail` of a findings-only tool rejects, its warnings do not. The minimum certainty holds for each
+  checker too.
+- **Breaking:** `diff` calls a finding `fixed` only when something states a pass; a finding whose check ran again
+  without one, and an `unknown` that vanished, are listed in `gone`; a `gone` `fail` of a checker that also reports
+  passes rejects. A check that passed, failed, warned or could not run and now only says `n-a` or `info` is listed in
+  `no_longer_checked` and rejects, unless suppressed with a reason.
+- **Breaking:** `diff` rejects a check that passed in the old run and has no record now (`missing_checks`, below).
+  `diff` does not read the accept rules, so these rejections apply under every policy, `strict@1` included. To keep the
+  old result, stay on 0.3.0, or replace the baseline after a review.
+- The share of suppressed weight (`suppressed_weight_share`, new below) counts each suppressed record at confidence 100.
+- `ommascore-import --clean-pass` also writes the `<tool>.run` pass next to the findings of a finished run.
+- A `verdict-report/1` or `diff-report/1` written by 0.3.0 still validates: the fields added since are optional in the
+  schemas. They are always written, except `gone` and `no_longer_checked`, which are left out when empty.
+
 ### Added
 
+- The `suppressions` rule says when a skip cannot hold because it has no `added` date.
+- `ommascore explain-rule [ID]` prints one accept rule: what it checks, why, a passing and a failing example and how to
+  change it, from [crates/core/rules.md](crates/core/rules.md). The crate gains `rules`.
+- A policy file may `extends = "strict@2"` (or another built-in) and hold only what it changes; the report's `policy`
+  then names the `base` and each of the `changes`, with whether it is looser. `Policy` and `PolicyRef` gain `base` and
+  `changes` (public API change).
+- `verdict-report/1` gains `certainty`, how sure the checkers were (the weighted mean `confidence` of the counted
+  records, `null` when there are none), and a policy may set `[accept] min_certainty = N`. `Health` and `Report` gain a
+  field and `AcceptRules` a member (public API change). `strict@1` and `standard@1` do not have the rule.
+- `diff` lists `missing_checks`, checks that passed in the old run and have no record at all in the new one, and
+  rejects on them. A run that accepted before can reject now: a removed, renamed or silently skipped check is one.
+  `Diff` gains a field (public API change).
+- A policy may replace the producer's weights per check or per checker, `[score.weights.checks]` and
+  `[score.weights.checkers]`; the report lists them in `replaced_weights`, and such a policy is looser than default.
+  `ScoreParams` gains `weights` and is no longer `Copy` (public API change).
 - A policy may set `[accept] min_checker_health = N`, a health floor per checker, so another checker's passes cannot
   dilute its findings, and `[score.suppression_days]`, shorter suppression lifetimes by severity. Both are absent from
   `strict@1` and `standard@1`. `AcceptRules`, `ScoreParams` and `PolicyError` gain members (public API change).

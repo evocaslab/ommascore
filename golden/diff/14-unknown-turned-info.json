@@ -1,0 +1,16 @@
+{
+  "name": "a check that could not run now only informs: reject",
+  "policy": "strict@2",
+  "today": "2026-12-06",
+  "old": [
+    {"subject": "repo:x", "check": "t.case_0", "outcome": "pass", "weight": 60, "confidence": 100, "checker": "junit"},
+    {"subject": "repo:x", "check": "t.case_1", "outcome": "pass", "weight": 60, "confidence": 100, "checker": "junit"},
+    {"subject": "repo:x", "check": "t.slow", "outcome": "unknown", "weight": 60, "confidence": 100, "checker": "junit"}
+  ],
+  "new": [
+    {"subject": "repo:x", "check": "t.case_0", "outcome": "pass", "weight": 60, "confidence": 100, "checker": "junit"},
+    {"subject": "repo:x", "check": "t.case_1", "outcome": "pass", "weight": 60, "confidence": 100, "checker": "junit"},
+    {"subject": "repo:x", "check": "t.slow", "outcome": "info", "weight": 60, "confidence": 100, "checker": "junit"}
+  ],
+  "report": {"schema":"diff-report/1","verdict":"reject","subject":"repo:x","today":"2026-12-06","policy":{"name":"strict","version":2,"hash":"26348a2236bd3bebd1d2ea4e6e3fa881f7fa3096c20fbd6f78e064ef453e4a8c","looser_than_default":false},"health":{"old":100,"new":100},"coverage":{"old":67,"new":100},"new_failures":[],"new_warnings":[],"fixed":[],"unverified":[],"unchecked":[],"missing_checks":[],"no_longer_checked":[{"subject":"repo:x","check":"t.slow","checker":"junit","outcome":"info","weight":60,"confidence":100}]}
+}

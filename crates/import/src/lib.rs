@@ -59,7 +59,8 @@ pub fn convert(
     convert_with(format, input, subject, false)
 }
 
-/// [`convert`], with `clean_pass`: a run that finished, looked at something and found nothing becomes one `pass`
+/// [`convert`], with `clean_pass`: a run that finished and looked at something adds a `<tool>.run` `pass`, alone when
+/// it found nothing, else next to its findings. Without it such a run that found nothing is one `unknown`, not a `pass`
 /// (check `clippy.run`, `semgrep.run` or `deny.run`) instead of one `unknown`. Never for a run that did not finish,
 /// a tool that reported an error, a semgrep run that scanned no file, or a `JUnit` report with no test.
 ///

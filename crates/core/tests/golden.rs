@@ -35,6 +35,8 @@ enum Expect {
         health: Option<u8>,
         uncapped: Option<u8>,
         coverage: Option<u8>,
+        /// Checked when the case states it.
+        certainty: Option<u8>,
         capped: bool,
         accept: bool,
         failed_rules: Vec<String>,
@@ -113,11 +115,15 @@ fn every_golden_case_gives_the_expected_health_and_verdict() {
                 health,
                 uncapped,
                 coverage,
+                certainty,
                 capped,
                 accept,
                 failed_rules,
             } => {
                 let (h, v) = judge(&case).unwrap_or_else(|e| panic!("{ctx}: {e}"));
+                if certainty.is_some() {
+                    assert_eq!(h.certainty, *certainty, "certainty: {ctx}");
+                }
                 assert_eq!(h.value, *health, "health: {ctx}");
                 assert_eq!(h.uncapped, *uncapped, "uncapped: {ctx}");
                 assert_eq!(h.coverage, *coverage, "coverage: {ctx}");
@@ -307,7 +313,9 @@ fn the_committed_schema_is_current() {
 #[derive(Deserialize)]
 struct ReportCase {
     name: String,
-    policy: String,
+    /// A built-in name, or else `policy_text`.
+    policy: Option<String>,
+    policy_text: Option<String>,
     today: String,
     results: Vec<serde_json::Value>,
     report: serde_json::Value,
@@ -323,7 +331,12 @@ fn every_report_case_gives_exactly_the_expected_report() {
             .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let ctx = format!("{} ({})", path.display(), case.name);
         let results: Vec<CheckResult> = case.results.iter().map(|r| read(r).unwrap()).collect();
-        let policy = Policy::builtin(&case.policy).unwrap();
+        let policy = match (&case.policy, &case.policy_text) {
+            (Some(name), None) => Policy::builtin(name),
+            (None, Some(text)) => Policy::parse(text),
+            _ => panic!("one of policy and policy_text: {ctx}"),
+        }
+        .unwrap();
         let got = serde_json::to_value(report(&results, &policy, &case.today).unwrap()).unwrap();
         assert_eq!(got, case.report, "{ctx}");
         assert!(validator.is_valid(&case.report), "schema: {ctx}");
