@@ -45,6 +45,7 @@
         <li class="level-2"><a href="#suppressions">Suppressions</a></li>
         <li class="level-2"><a href="#health-and-coverage">Health and coverage</a></li>
         <li class="level-3"><a href="#example">Example</a></li>
+        <li class="level-2"><a href="#health-per-area">Health per area</a></li>
         <li class="level-2"><a href="#policies">Policies</a></li>
         <li class="level-3"><a href="#a-policy-that-extends-a-built-in-one">A policy that extends a built-in one</a></li>
         <li class="level-3"><a href="#strict2">strict@2</a></li>
@@ -402,9 +403,34 @@ cap is reported as uncapped health.</p>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span></code></pre></div>
 <p>The three passes give 18000, the fail adds 4000 to the total: 18000 / 22000 = 81.8, so health is 82.</p>
+<h2 id="health-per-area"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-page"/></svg>Health per area</h2>
+<p>One number can hide a weak area behind a strong one. A policy may say which <strong>area</strong> (a free name such as <code>security</code>,
+<code>tests</code> or <code>style</code>) each record belongs to, in an optional <code>[areas]</code> table:</p>
+<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-7"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-7">[areas.checks]             # optional; check id, matched as written
+"leaked-key" = "security"
+[areas.checkers]           # optional; checker name, compared without a trailing version
+"linter" = "style"</code></pre></div>
+<p>A record whose <code>check</code> is named is in that area; else one whose <code>checker</code> is named is in that one; else it is given no
+area. Nothing is inferred from a name, a <code>part</code> or an outcome: <code>part</code> says where in the subject a record is, not what
+it is about. A blank key or area, or two checker keys that name one checker, make the file invalid. The built-in
+policies have no <code>[areas]</code>. The table changes no number of the whole set, no rule and no verdict, so it never makes a
+policy looser than default, and it is not listed in the <code>changes</code> of a file that extends another
+(<a href="https://github.com/evocaslab/ommascore/blob/main/docs/decisions/0008-areas-in-policy.md">decision 0008</a>).</p>
+<p>With a non-empty table the report has <code>areas</code>, one entry per area in the order of first appearance:</p>
+<ul>
+<li><code>area</code>: the name, or <code>null</code> for the records given no area;</li>
+<li><code>health</code>, <code>coverage</code> and <code>partial</code>: computed from the area's records as the whole set's are, with the same <code>[score]</code>
+table (weights, suppressions and critical cap included);</li>
+<li><code>records</code>: how many records are in the area, counted or not. Every record is in exactly one entry.</li>
+</ul>
+<p><code>weakest_area</code> names the area held worst. Ranked are the named areas with a known health or coverage: unknown health
+first, as unknown is never green, then the lowest health, then the lowest coverage, then the first to appear. An area
+with nothing to weigh (only <code>info</code>, <code>n-a</code> or suppressed records) and the records given no area are not ranked. With
+nothing to rank <code>weakest_area</code> is left out, and without <code>[areas]</code> both keys are. A command that prints text names the
+weakest area.</p>
 <h2 id="policies"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-list"/></svg>Policies</h2>
-<p>A policy is a TOML file with a name, a version, a <code>[score]</code> table (how health is computed) and an <code>[accept]</code> table
-(rules that must all hold). A policy is named <code>name@version</code>; a published version never changes. A verdict records the
+<p>A policy is a TOML file with a name, a version, a <code>[score]</code> table (how health is computed), an <code>[accept]</code> table
+(rules that must all hold) and, optionally, <a href="#health-per-area"><code>[areas]</code></a>. A policy is named <code>name@version</code>; a published version never changes. A verdict records the
 name, the version and the SHA-256 of the file text, so an old result can be judged again and compared. An unknown key,
 a <code>warn_credit</code> outside 0 to 1 or a threshold above 100 makes the file invalid.</p>
 <div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
@@ -465,7 +491,7 @@ reject. Unknown certainty is left to the other rules, as unknown health is by <c
 <code>; K checker(s) below: name certainty, ...</code>, or <code>certainty unknown, see unknown_health</code>, and its records in <code>failed</code> are the counted records without an active
 suppression whose <code>confidence</code> is below <code>N</code>. Without it there is no such rule.</p>
 <p><strong>Weights.</strong> A producer sets <code>weight</code>, but only the consumer knows what matters to it. A policy may replace weights:</p>
-<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-7"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-7">[score.weights.checks]     # optional; check id, matched as written
+<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-8"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-8">[score.weights.checks]     # optional; check id, matched as written
 "secrets" = 100
 [score.weights.checkers]   # optional; checker name, compared without a trailing version
 "linter" = 10</code></pre></div>
@@ -498,7 +524,7 @@ at every severity. <code>required_checkers</code> and <code>required_checks</cod
 <a href="https://github.com/evocaslab/ommascore/blob/main/crates/core/rules.md">the rule entries</a>; <code>ommascore explain-rule &lt;id&gt;</code> prints one.</p>
 <h3 id="a-policy-that-extends-a-built-in-one">A policy that extends a built-in one</h3>
 <p>A policy file may change single values of a built-in policy instead of copying it:</p>
-<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-8"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-8">name = "project"
+<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-9"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-9">name = "project"
 version = 1
 extends = "strict@2"
 
@@ -527,7 +553,7 @@ numbers are <strong>judgments, not measurements</strong> (<a href="https://githu
 a project must run: <strong>set <code>required_checkers</code> (or <code>required_checks</code>) in a policy file of your own</strong>, else a checker that
 is removed goes unnoticed by a single verdict. The SHA-256 of this text, with a final newline, is the <code>policy.hash</code> of
 <a href="https://github.com/evocaslab/ommascore/blob/main/golden/report/06-strict-2.json"><code>golden/report/06-strict-2.json</code></a>:</p>
-<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-9"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-9"><span class="c1"># strict@2: the default when no policy is named (the strictest policy is the default).</span>
+<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-10"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-10"><span class="c1"># strict@2: the default when no policy is named (the strictest policy is the default).</span>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"strict"</span>
 <span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">2</span>
 
@@ -552,7 +578,7 @@ is removed goes unnoticed by a single verdict. The SHA-256 of this text, with a 
 <p>The default until <code>strict@2</code>; now opt-in and looser than default. Its text never changes, so its first line still
 calls it the default. SHA-256 <code>fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5</code> of this text, with a
 final newline:</p>
-<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-10"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-10"><span class="c1"># strict@1: the default when no policy is named (the strictest policy is the default).</span>
+<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-11"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-11"><span class="c1"># strict@1: the default when no policy is named (the strictest policy is the default).</span>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"strict"</span>
 <span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
 
@@ -571,7 +597,7 @@ final newline:</p>
 <h3 id="standard1"><code>standard@1</code></h3>
 <p>Opt-in, looser than <code>strict@1</code> on three rules. SHA-256
 <code>8a88a048cb65962a6741b25ffa9738fe15095cc2d763ccda819fa49ebe2148e9</code>:</p>
-<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-11"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-11"><span class="c1"># standard@1: opt-in. A first scan of an old repo, a lab target. Looser than strict@1 on three rules.</span>
+<div class="code"><div class="code-bar"><span>TOML</span><ui-copy data-target="#code-12"><button type="button" aria-label="Copy the TOML code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-12"><span class="c1"># standard@1: opt-in. A first scan of an old repo, a lab target. Looser than strict@1 on three rules.</span>
 <span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"standard"</span>
 <span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="mi">1</span>
 
@@ -642,6 +668,8 @@ the table above, each with <code>ok</code> and a <code>detail</code> text for pe
 </table></div>
 <p>A list may be empty when a rule fails for want of records. An undecidable set has no report.</p>
 <p>A command that implements the verdict exits 0 for accept, 1 for reject and 2 for undecidable.</p>
+<p>With a policy that has <code>[areas]</code> it also holds <code>areas</code> and, when an area can be ranked, <code>weakest_area</code>
+(<a href="#health-per-area">Health per area</a>).</p>
 <p>A report may also hold <code>parts</code>, only when asked for: health, coverage and <code>partial</code> of the records of each part (<code>kind</code>
 and <code>id</code>, in the order they first appear; <code>null</code> for both for the records without a part). <code>parent</code> rolls nothing up
 (<a href="https://github.com/evocaslab/ommascore/blob/main/docs/decisions/0005-no-part-parent-rollup.md">decision 0005</a>), and the parts do not change the verdict.</p>
@@ -655,7 +683,7 @@ no fix.</li>
 <li>Give records back one at a time, ordered by <code>impact</code> from the smallest, and of equal impact the later record first;
 a record stays given back when the set is still accepted.</li>
 </ol>
-<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-12"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-12">impact = max(weight, 1) * c * (1000 - credit)
+<div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-13"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-13">impact = max(weight, 1) * c * (1000 - credit)
 c      = confidence, or 100 for unknown and error and when confidence_weighting is false
 credit = round(1000 * warn_credit) for a warn without an active suppression, else 0</code></pre></div>
 <p>No record of the result can be left out. When <code>min_health</code> is the only rule that fails it is also the smallest such

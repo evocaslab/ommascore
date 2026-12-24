@@ -256,6 +256,103 @@ impl ScoreParams {
     }
 }
 
+/// `[areas]` of a policy: which area (security, tests, style) a record belongs to, by check id or by checker
+/// (compared without a trailing version). A check entry wins. It changes no number of the whole set and no verdict.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Areas {
+    /// Check id to area name.
+    #[serde(default)]
+    pub checks: BTreeMap<String, String>,
+    /// Checker name to area name.
+    #[serde(default)]
+    pub checkers: BTreeMap<String, String>,
+}
+
+impl Areas {
+    /// True when the table names no area.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.checks.is_empty() && self.checkers.is_empty()
+    }
+
+    /// The area of `r`; none when the table names neither its check nor its checker. Nothing is guessed.
+    #[must_use]
+    pub fn of(&self, r: &CheckResult) -> Option<&str> {
+        if let Some(area) = self.checks.get(&r.check) {
+            return Some(area);
+        }
+        let checker = without_version(r.checker.as_deref()?);
+        self.checkers
+            .iter()
+            .find(|(name, _)| without_version(name) == checker)
+            .map(|(_, area)| area.as_str())
+    }
+}
+
+/// The health of one area of a subject; `area` is none for the records given no area.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct AreaHealth {
+    /// The area name; none means no area given.
+    pub area: Option<String>,
+    /// Health 0-100 after the cap; none means unknown, never green.
+    pub health: Option<u8>,
+    /// The share (percent) of the weight that was really checked; none when there was nothing to weigh.
+    pub coverage: Option<u8>,
+    /// Coverage is under 50 %.
+    pub partial: bool,
+    /// How many records are in the area, counted or not.
+    pub records: usize,
+}
+
+/// [`aggregate`] for each area, areas in the order they first appear; none when `areas` names nothing.
+///
+/// # Errors
+/// [`MixedSubjects`] when the records name more than one subject.
+pub fn by_area(
+    results: &[CheckResult],
+    areas: &Areas,
+    params: &ScoreParams,
+    today: &str,
+) -> Result<Vec<AreaHealth>, MixedSubjects> {
+    one_subject(results)?;
+    if areas.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut groups: Vec<(Option<&str>, Vec<CheckResult>)> = Vec::new();
+    for r in results {
+        let key = areas.of(r);
+        match groups.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, group)) => group.push(r.clone()),
+            None => groups.push((key, vec![r.clone()])),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(key, group)| {
+            let h = aggregate(&group, params, today)?;
+            Ok(AreaHealth {
+                area: key.map(str::to_owned),
+                health: h.value,
+                coverage: h.coverage,
+                partial: h.partial,
+                records: group.len(),
+            })
+        })
+        .collect()
+}
+
+/// The named area that is held worst: unknown health first (never green), then the lowest health, then the lowest
+/// coverage, then the first to appear. An area with nothing to weigh (only `info`, `n-a` or suppressed records) and
+/// the records given no area are not ranked.
+#[must_use]
+pub fn weakest_area(areas: &[AreaHealth]) -> Option<&AreaHealth> {
+    areas
+        .iter()
+        .filter(|a| a.area.is_some() && (a.health.is_some() || a.coverage.is_some()))
+        .min_by_key(|a| (a.health, a.coverage))
+}
+
 /// The records are about more than one subject, so there is no one health value for them.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("records of different subjects ({first:?} and {other:?}): judge one subject at a time")]
@@ -667,6 +764,32 @@ mod tests {
         let rs = [rec(Outcome::Pass, 50, 100), fail];
         assert_eq!(aggregate(&rs, &PARAMS, "2026-12-06").value, Some(100));
         assert_eq!(aggregate(&rs, &PARAMS, "2027-01-01").value, Some(50));
+    }
+
+    fn area(name: Option<&str>, health: Option<u8>, coverage: Option<u8>) -> AreaHealth {
+        AreaHealth {
+            area: name.map(str::to_owned),
+            health,
+            coverage,
+            partial: false,
+            records: 1,
+        }
+    }
+
+    #[test]
+    fn the_weakest_area_is_unknown_before_low_and_never_the_unnamed_or_the_empty_one() {
+        let low = area(Some("low"), Some(10), Some(100));
+        let unrun = area(Some("unrun"), None, Some(0));
+        let empty = area(Some("empty"), None, None);
+        let unnamed = area(None, Some(0), Some(100));
+        let pick = |all: &[AreaHealth]| weakest_area(all).and_then(|a| a.area.clone());
+        let all = [empty.clone(), unnamed.clone(), low.clone(), unrun];
+        assert_eq!(pick(&all).as_deref(), Some("unrun"));
+        let thin = area(Some("thin"), Some(10), Some(40));
+        assert_eq!(pick(&[low.clone(), thin]).as_deref(), Some("thin"));
+        let twin = area(Some("twin"), Some(10), Some(100));
+        assert_eq!(pick(&[low, twin]).as_deref(), Some("low"));
+        assert_eq!(pick(&[empty, unnamed]), None);
     }
 
     #[test]

@@ -7,11 +7,12 @@
 use std::fmt::Write as _;
 use std::io::{Read, Write};
 
-use ommascore_core::render::{badge, explain, fix_hint, markdown, sarif};
+use ommascore_core::render::{area_line, badge, explain, fix_hint, markdown, sarif};
 use ommascore_core::rules::{rule_doc, rule_docs};
 use ommascore_core::{
-    CheckResult, PartHealth, by_part, by_subject, check_result_2_schema, check_result_schema, diff,
-    diff_report_schema, minimal_fix, report, verdict, verdict_report_schema,
+    CheckResult, PartHealth, by_area, by_part, by_subject, check_result_2_schema,
+    check_result_schema, diff, diff_report_schema, minimal_fix, report, verdict,
+    verdict_report_schema, weakest_area,
 };
 
 use crate::input::{By, Format, Options, records};
@@ -23,6 +24,7 @@ const USAGE: &str = "usage:
       prints one line, or with --json one verdict-report/1 object with the records behind each failed rule;
       --by part adds the health of each part; --by subject judges every subject of a mixed file, one line each;
       exit 0 accept, 1 reject, 2 undecidable (nothing on stdout)
+      a policy file with [areas] adds the health of each area and names the weakest one
   ommascore verdict --format line|json|explain|markdown|sarif|badge ...
       the same verdict as: one line, a verdict-report/1 object, a plain-text explanation (why, and what would change
       it), a Markdown summary for a pull request, a SARIF 2.1.0 log of the failures, or a shields.io badge endpoint
@@ -195,6 +197,14 @@ fn judge(results: &[CheckResult], o: &Options) -> Result<Done, String> {
     }
     let v = verdict(results, &o.policy, &o.today).map_err(|e| e.to_string())?;
     let mut text = v.to_string();
+    let areas =
+        by_area(results, &o.policy.areas, &o.policy.score, &o.today).map_err(|e| e.to_string())?;
+    for area in &areas {
+        write!(text, "\n  {}", area_line(area)).map_err(|e| e.to_string())?;
+    }
+    if let Some(name) = weakest_area(&areas).and_then(|a| a.area.as_ref()) {
+        write!(text, "\n  weakest area: {name}").map_err(|e| e.to_string())?;
+    }
     for part in parts.iter().flatten() {
         write!(text, "\n  {}", part_line(part)).map_err(|e| e.to_string())?;
     }
@@ -453,6 +463,41 @@ mod tests {
         let grouped = go(&["verdict", "--by", "subject", "--today", "2026-12-06"], "");
         assert_eq!(grouped, whole);
         assert_eq!(grouped.0, 1, "{}", grouped.1);
+    }
+
+    #[test]
+    fn a_policy_with_areas_adds_each_area_and_names_the_weakest() {
+        let records = concat!(
+            r#"{"subject":"r","check":"a","checker":"ruff 1.0","outcome":"pass","weight":10,"confidence":100}"#,
+            "\n",
+            r#"{"subject":"r","check":"b","checker":"gitleaks","outcome":"fail","weight":30,"confidence":100}"#,
+            "\n",
+            r#"{"subject":"r","check":"c","outcome":"pass","weight":60,"confidence":100}"#,
+        );
+        let policy = "name = \"p\"\nversion = 1\nextends = \"strict@2\"\n\n\
+                      [areas.checkers]\nruff = \"style\"\ngitleaks = \"security\"\n";
+        let read = |_: &str| -> std::io::Result<String> { Ok(policy.to_owned()) };
+        let args = [
+            "verdict",
+            "--policy-file",
+            "p.toml",
+            "--today",
+            "2026-12-06",
+        ]
+        .map(str::to_owned);
+        let done = verdict_command(&args, &read, &mut records.as_bytes()).unwrap();
+        let lines: Vec<&str> = done.text.lines().skip(1).collect();
+        assert_eq!(
+            lines,
+            [
+                "  area style: health 100; coverage 100 %; 1 record(s)",
+                "  area security: health 0; coverage 100 %; 1 record(s)",
+                "  no area given: health 100; coverage 100 %; 1 record(s)",
+                "  weakest area: security",
+            ],
+            "{}",
+            done.text
+        );
     }
 
     #[test]

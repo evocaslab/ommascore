@@ -1,5 +1,55 @@
 {
   "$defs": {
+    "AreaHealth": {
+      "description": "The health of one area of a subject; `area` is none for the records given no area.",
+      "properties": {
+        "area": {
+          "description": "The area name; none means no area given.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "coverage": {
+          "description": "The share (percent) of the weight that was really checked; none when there was nothing to weigh.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "health": {
+          "description": "Health 0-100 after the cap; none means unknown, never green.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "partial": {
+          "description": "Coverage is under 50 %.",
+          "type": "boolean"
+        },
+        "records": {
+          "description": "How many records are in the area, counted or not.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "area",
+        "health",
+        "coverage",
+        "partial",
+        "records"
+      ],
+      "type": "object"
+    },
     "CapApplied": {
       "description": "The cap, when it lowered the number.",
       "properties": {
@@ -577,6 +627,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "One verdict as data (`verdict-report/1`).",
   "properties": {
+    "areas": {
+      "description": "Health of each area, the records given no area among them; present only when the policy has `[areas]`.",
+      "items": {
+        "$ref": "#/$defs/AreaHealth"
+      },
+      "type": "array"
+    },
     "cap": {
       "anyOf": [
         {
@@ -699,6 +756,13 @@
     "verdict": {
       "$ref": "#/$defs/Decision",
       "description": "Accept or reject."
+    },
+    "weakest_area": {
+      "description": "The named area held worst; present only when some named area has something to weigh.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [

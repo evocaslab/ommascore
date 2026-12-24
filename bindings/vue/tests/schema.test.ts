@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import schema from "../../../schema/verdict-report-1.schema.json";
 import type {
+  AreaHealth,
   CapApplied,
   CheckResult,
   Decision,
@@ -42,9 +43,12 @@ const report: Keys<Report> = {
   rules: true,
   failed: true,
   parts: true,
+  areas: true,
+  weakest_area: true,
 };
 
 const objects: {
+  AreaHealth: Keys<AreaHealth>;
   CapApplied: Keys<CapApplied>;
   CheckResult: Keys<CheckResult>;
   FailedRule: Keys<FailedRule>;
@@ -56,6 +60,7 @@ const objects: {
   RuleResult: Keys<RuleResult>;
   Suppression: Keys<Suppression>;
 } = {
+  AreaHealth: { area: true, health: true, coverage: true, partial: true, records: true },
   CapApplied: { rule: true, fails: true, health_max: true },
   CheckResult: {
     schema: true,

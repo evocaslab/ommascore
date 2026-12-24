@@ -95,6 +95,15 @@ export interface PartHealth {
   partial: boolean;
 }
 
+export interface AreaHealth {
+  /** Null for the records given no area. */
+  area: string | null;
+  health: number | null;
+  coverage: number | null;
+  partial: boolean;
+  records: number;
+}
+
 export interface Report {
   schema: "verdict-report/1";
   verdict: Decision;
@@ -114,4 +123,7 @@ export interface Report {
   rules: RuleResult[];
   failed: FailedRule[];
   parts?: PartHealth[] | null;
+  /** Present only when the policy has `[areas]`. */
+  areas?: AreaHealth[];
+  weakest_area?: string | null;
 }
