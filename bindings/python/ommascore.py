@@ -555,6 +555,11 @@ class SuppressionDays:
     low: int | None = None
     info: int | None = None
 
+    def limits(self) -> tuple[int, ...]:
+        """Give the days of each level, critical first; a level left out holds the 90 days of the standard."""
+        levels = (self.critical, self.high, self.medium, self.low, self.info)
+        return tuple(MAX_SUPPRESSION_DAYS if days is None else days for days in levels)
+
     def for_weight(self, weight: int) -> int:
         bands = ((90, self.critical), (70, self.high), (40, self.medium), (1, self.low), (0, self.info))
         days = next((days for lowest, days in bands if weight >= lowest), None)
@@ -886,13 +891,8 @@ def _score_is_looser(mine: ScoreParams, base: ScoreParams) -> bool:
     )
     # Any replaced weight: raising a pass lifts health, lowering a fail hides it.
     weights = (mine.check_weights, mine.checker_weights)
-    days = ("critical", "high", "medium", "low", "info")
-    held = [(getattr(mine.suppression_days, d), getattr(base.suppression_days, d)) for d in days]
-    # A level left out holds the 90 days of the standard.
-    holds_longer = any(
-        (MAX_SUPPRESSION_DAYS if own is None else own) > (MAX_SUPPRESSION_DAYS if other is None else other)
-        for own, other in held
-    )
+    held = zip(mine.suppression_days.limits(), base.suppression_days.limits(), strict=True)
+    holds_longer = any(own > other for own, other in held)
     return (
         cap_looser
         or holds_longer
