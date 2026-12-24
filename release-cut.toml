@@ -1,0 +1,3 @@
+# Settings of HQ's release command; every key is optional.
+# The Action's default release is a copy of the workspace version, so the release commit changes it too.
+after-bump = ["scripts/release/bump_action.sh"]
