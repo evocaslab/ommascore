@@ -1,0 +1,11 @@
+{
+  "name": "the warn is taken out before the error, though the error is the less sure one: it must still be fixed",
+  "policy": "strict@2",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "checker": "t1", "outcome": "pass", "weight": 100, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "checker": "t1", "outcome": "error", "weight": 10, "confidence": 5 },
+    { "subject": "repo:x", "check": "c", "checker": "t2", "outcome": "warn", "weight": 20, "confidence": 10 }
+  ],
+  "fix": [1]
+}

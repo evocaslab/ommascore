@@ -5,6 +5,21 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **`diff` verdict change: an old suppressed `unknown` or `error` no longer hides a new one.** When the old run's record
+  was under an active suppression and the new run has it without one, it is now listed in `unchecked` and `diff`
+  rejects, where it accepted before (Rust and Python).
+- The minimal fix (`explain`, Rust and Python) finds a fix, without a record too many, in cases where `min_certainty`
+  and a low `confidence` of a `warn`, `unknown` or `error` made it say there is none. It changes no score or verdict.
+- `ommascore-import`: a cargo-deny diagnostic without a `severity` is an `error` record instead of being dropped, so
+  the import can now report an error where it passed.
+- `ommascore-import --clean-pass`: a cargo-deny or semgrep run with a finding it could not read gets no `.run` pass.
+- `verdict --by subject` no longer puts the subject before `--format sarif`, `badge`, `markdown` or `explain` output,
+  which broke the JSON and the Markdown; a badge names the subject in its `label`.
+- The Vue component shows `unknown`, not `% ()`, for a report without the suppressed numbers.
+- The "Try it" page: `isSuppressed` treats a `null` `until` as none, and a bad date as holding nothing.
+
 ### Added
 
 - `scripts/install.sh` installs the release binaries on Linux and macOS without Rust.

@@ -1,0 +1,12 @@
+{
+  "name": "the warn is needed only while the unsure unknown is fixed: once that is given back, so is the warn",
+  "policy": "strict@2",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "checker": "u", "outcome": "pass", "weight": 100, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "checker": "t", "outcome": "fail", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "c", "checker": "t", "outcome": "warn", "weight": 8, "confidence": 100 },
+    { "subject": "repo:x", "check": "d", "checker": "t", "outcome": "unknown", "weight": 18, "confidence": 0 }
+  ],
+  "fix": [1]
+}

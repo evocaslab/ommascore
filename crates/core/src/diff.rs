@@ -266,7 +266,8 @@ fn not_run_again(finding: &CheckResult, new: &[CheckResult]) -> bool {
     failed_to_run || !ran
 }
 
-/// The new `unknown` and `error` records beyond those the old run already had for the same identity and outcome.
+/// The new `unknown` and `error` records beyond those the old run already had for the same identity and outcome. An
+/// old one under an active suppression was set aside then, so it covers no new one.
 fn newly_unchecked(
     old: &[CheckResult],
     new: &[CheckResult],
@@ -277,10 +278,12 @@ fn newly_unchecked(
     new.iter()
         .filter(|n| is_unchecked(n) && !score.suppresses(n, today))
         .filter(|n| {
-            let found = old
-                .iter()
-                .zip(taken.iter_mut())
-                .find(|(o, taken)| !**taken && o.outcome == n.outcome && key(o) == key(n));
+            let found = old.iter().zip(taken.iter_mut()).find(|(o, taken)| {
+                !**taken
+                    && o.outcome == n.outcome
+                    && key(o) == key(n)
+                    && !score.suppresses(o, today)
+            });
             match found {
                 Some((_, taken)) => {
                     *taken = true;

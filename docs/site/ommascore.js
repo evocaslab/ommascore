@@ -250,7 +250,11 @@ export function isSuppressed(record, today, params) {
   const added = s.added === undefined ? null : dayNumber(s.added);
   if (now === null || added === null) return false;
   let last = added + suppressionDays(weightOf(record, params), params?.suppression_days);
-  if (s.until !== undefined) last = Math.min(last, dayNumber(s.until));
+  if (s.until !== undefined && s.until !== null) {
+    const until = dayNumber(s.until);
+    if (until === null) return false;
+    last = Math.min(last, until);
+  }
   return now >= added && now <= last;
 }
 

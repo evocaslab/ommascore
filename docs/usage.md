@@ -66,8 +66,8 @@ cargo run -q -p ommascore -- verdict --format badge results.jsonl     # a shield
 `explain` is `verdict --format explain`; on a reject it ends with the minimal fix, the records to make pass for an
 accept. The SARIF log holds one result per record behind each failed rule and the
 verdict in the run properties; an accept has no results, so read `properties.verdict`, never an empty list alone. The
-badge is grey when health is unknown, never green. They are pure functions of the report in
-`ommascore_core::render`. `--json` equals `--format json`; `diff` takes only a line or `--json`.
+badge is grey when health is unknown, never green; under `--by subject` its `label` names the subject. They are pure
+functions of the report in `ommascore_core::render`. `--json` equals `--format json`; `diff` takes only a line or `--json`.
 
 ## Conformance kit
 

@@ -11,7 +11,7 @@ use std::path::Path;
 use ommascore_core::render::{area_line, badge, explain, fix_hint, markdown, sarif};
 use ommascore_core::rules::{rule_doc, rule_docs};
 use ommascore_core::{
-    CheckResult, PartHealth, by_area, by_part, by_subject, check_result_2_schema,
+    CheckResult, PartHealth, Report, by_area, by_part, by_subject, check_result_2_schema,
     check_result_schema, diff, diff_report_schema, minimal_fix, report, verdict,
     verdict_report_schema, weakest_area,
 };
@@ -172,7 +172,8 @@ fn verdict_command(
         if !all.text.is_empty() {
             all.text.push('\n');
         }
-        if let Some(first) = group.first().filter(|_| !o.json) {
+        // A prefix would break the other formats: they name the subject themselves, a badge in its label.
+        if let Some(first) = group.first().filter(|_| o.format == Format::Line) {
             all.text.push_str(&first.subject);
             all.text.push_str(": ");
         }
@@ -180,6 +181,21 @@ fn verdict_command(
         all.code = all.code.max(one.code);
     }
     Ok(all)
+}
+
+/// The badge endpoint as JSON; under `--by subject` its label names the subject, or several badges look the same.
+fn badge_json(r: &Report, by_subject: bool) -> serde_json::Result<String> {
+    let badge = badge(r);
+    match r.subject.as_deref().filter(|_| by_subject) {
+        Some(subject) => {
+            let mut value = serde_json::to_value(&badge)?;
+            if let Some(label) = value.get_mut("label") {
+                *label = format!("{} {subject}", badge.label).into();
+            }
+            serde_json::to_string(&value)
+        }
+        None => serde_json::to_string(&badge),
+    }
 }
 
 /// The verdict on the records of one subject, as a line or a JSON report.
@@ -203,7 +219,7 @@ fn judge(results: &[CheckResult], o: &Options) -> Result<Done, String> {
             Format::Explain => Ok(explain(&r).trim_end().to_owned()),
             Format::Markdown => Ok(markdown(&r).trim_end().to_owned()),
             Format::Sarif => serde_json::to_string(&sarif(&r)),
-            Format::Badge => serde_json::to_string(&badge(&r)),
+            Format::Badge => badge_json(&r, o.by == Some(By::Subject)),
             Format::Json | Format::Line => serde_json::to_string(&r),
         }
         .map_err(|e| format!("report: {e}"))?;
