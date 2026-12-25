@@ -1,0 +1,246 @@
+# Using ommascore
+
+What comes after the [Quick start](../README.md#quick-start): the policy, the output forms, the importers,
+the bindings and the badge. The rules themselves are in the [specification](spec.md).
+
+## Name what must run
+
+A scanner that was dropped sends no record, so a policy file can name what must be there, in `[accept]`. This reads the
+hook and CI files of a repository (pre-commit, lefthook, husky, GitHub, GitLab and CircleCI) and prints such a file, with
+what it could not recognise as comments:
+
+```bash
+ommascore propose-required . > ommascore.toml   # then check each name and: verdict --policy-file ommascore.toml
+```
+
+The names must equal the `checker` field of your records, so check them before use. By hand:
+
+```toml
+required_checkers = ["ruff", "gitleaks"]  # compared without a trailing version
+required_checks = ["tests"]               # check ids
+```
+
+`required_members` then rejects when one of them has no `pass`, `good`, `warn` or `fail` record, also with
+`required_members = "any"`. Details: [docs/spec.md](spec.md#policies).
+
+To change a few values of a built-in policy without copying it, a file can extend it; the report names the base and
+each change, and whether it is looser ([rules](spec.md#a-policy-that-extends-a-built-in-one)):
+
+```toml
+name = "project"
+version = 1
+extends = "strict@2"
+
+[accept]
+required_checkers = ["ruff", "gitleaks"]
+```
+
+## Machine-readable output
+
+`verdict --json` prints one JSON object (`verdict-report/1`) instead of the line, with the same exit code:
+
+```bash
+echo '{"subject":"r","check":"c","outcome":"fail","weight":80,"confidence":100}' | cargo run -q -p ommascore -- verdict --json
+```
+
+It holds `verdict` (`accept` or `reject`), `subject`, `today`, the `policy` (name, version, SHA-256, looser than
+default), `health`, `health_uncapped`, `coverage`, `partial`, `cap`, `suppressed_count` and `suppressed_weight_share` (the share of the
+weight that active suppressions leave out of health: suppressing findings raises health, this shows it), every rule in
+`rules`, and in `failed` each rule that did not hold with the records behind it. A policy may add
+`max_suppressed_share = N` to `[accept]` to reject above that share, `min_checker_health = N` to ask that health of each
+checker on its own, and `[score.suppression_days]` to end suppressions of serious findings sooner than 90 days
+([docs/spec.md](spec.md#policies)). Unknown health or coverage is `null`, never 0 or 100. Nothing is printed
+when it cannot decide (exit 2). Schema: [schema/verdict-report-1.schema.json](../schema/verdict-report-1.schema.json).
+
+## Explain, SARIF, Markdown and badge
+
+The same verdict in other forms, with the same exit code (`verdict --format line|json|explain|markdown|sarif|badge`):
+
+```bash
+cargo run -q -p ommascore -- explain results.jsonl                  # why, the records behind it, what would change it
+cargo run -q -p ommascore -- verdict --format markdown results.jsonl  # a pull request comment
+cargo run -q -p ommascore -- verdict --format sarif results.jsonl     # SARIF 2.1.0 of the failures, for code scanning
+cargo run -q -p ommascore -- verdict --format badge results.jsonl     # a shields.io endpoint, e.g. "accept 92"
+```
+
+`explain` is `verdict --format explain`; on a reject it ends with the minimal fix, the records to make pass for an
+accept. The SARIF log holds one result per record behind each failed rule and the
+verdict in the run properties; an accept has no results, so read `properties.verdict`, never an empty list alone. The
+badge is grey when health is unknown, never green. They are pure functions of the report in
+`ommascore_core::render`. `--json` equals `--format json`; `diff` takes only a line or `--json`.
+
+## Conformance kit
+
+A third party checks an implementation against the golden cases with `conformance/run.py` and an adapter, see
+[docs/conformance.md](conformance.md):
+
+```bash
+cargo build -p ommascore
+conformance/run.py --adapter "conformance/adapter_cli.py target/debug/ommascore"   # conformance: 42/42 golden cases pass
+```
+
+## Per part and per subject
+
+A record may name its `part` (a crate, a package, a directory, a service, a file):
+
+```bash
+cargo run -q -p ommascore -- verdict --by part results.jsonl
+```
+
+prints the verdict line, then the health and coverage of each part; with `--json` they are in `parts`. The verdict stays
+one for the whole subject. `verdict --by subject` takes a file with several subjects and judges each one (one line, or
+with `--json` one report per line); it exits 1 when any of them is rejected.
+
+## Health per area
+
+One total can hide a weak area. A policy file may name the area of a check or a checker; the output then lists health
+and coverage per area and names the weakest ([rules](spec.md#health-per-area)):
+
+```toml
+name = "project"
+version = 1
+extends = "strict@2"
+
+[areas.checkers]
+"ruff" = "style"
+"pytest" = "tests"
+"gitleaks" = "security"
+```
+
+```bash
+cargo run -q -p ommascore -- verdict --policy-file project.toml results.jsonl
+```
+
+Records the table does not name are counted under "no area given". With `--json` the report has `areas` and
+`weakest_area`. The areas change no verdict.
+
+## What changed since the last run
+
+Known debt should not block a pipeline, and anything new should. Keep the records of a good run as the baseline:
+
+```bash
+cargo run -q -p ommascore -- diff baseline.jsonl results.jsonl
+```
+
+It prints the new failures and warnings, how many old findings are fixed, and the health and coverage of both runs, and
+exits 0 (nothing new), 1 (a new failure, or something that is no longer checked) or 2 (undecidable: no new records, two
+subjects, bad input). `--json` prints a `diff-report/1` object
+([schema](../schema/diff-report-1.schema.json)). A finding is matched by `check` and `part`, not by its evidence. A finding
+that is gone is fixed only if something states a pass, and `gone` if its check ran again without one; else it is
+`unverified` and rejects. A `gone` failure of a tool that also reports passes rejects too, as do a check that passed
+before and has no record now (`missing_checks`) and a result that turned into `n-a` or `info` without a reason
+(`no_longer_checked`). The full rules:
+[specification](spec.md#comparing-two-runs-diff-report1).
+
+## Example: test-selection quality
+
+A repo that skips tests can report each week how the skips turned out, one record per skip: a confirmed miss caps
+health at 49, an unaudited skip lowers coverage. Records and the mapping:
+[examples/selection-quality/](../examples/selection-quality/README.md).
+
+## Import from SARIF
+
+Most code scanners write SARIF. `ommascore-sarif` turns such a log into records; a run that did not finish or found
+nothing is never read as a pass:
+
+```bash
+cargo run -q -p ommascore-sarif -- --subject r crates/sarif/tests/fixtures/ruff.sarif | cargo run -q -p ommascore -- verdict
+```
+
+The mapping and the options: [crates/sarif/README.md](../crates/sarif/README.md).
+
+### Other formats
+
+`ommascore-import --format junit|clippy-json|semgrep-json|cargo-deny` does the same for JUnit XML, `cargo clippy
+--message-format=json`, `semgrep --json` and `cargo deny --format json check`:
+
+```bash
+cargo run -q -p ommascore-import -- --format junit --subject r crates/import/tests/fixtures/junit.xml | cargo run -q -p ommascore -- verdict
+```
+
+The mapping: [crates/import/README.md](../crates/import/README.md).
+
+## Suppressions
+
+`suppression` holds `who`, `why`, `added`, `until`, `where` (`file:<path>`, `inline:<path:line>` or
+`baseline:<file>`) and `state` (`active`, `expired`, `unused`, `no-reason`), all optional. A suppressed record leaves
+health and the verdict only while the suppression holds:
+
+- it has a non-blank `why` and an `added` date that is not after `today`;
+- `today` is not after `until`, and not more than 90 days after `added` (a missing or later `until` is cut to that);
+- its `state` is absent or `active`. A stored `active` never overrides the dates.
+
+Otherwise the record counts as its outcome, and a bad one fails the `suppressions` rule of `strict@1`.
+
+## Use as a dependency
+
+By git tag:
+
+```toml
+ommascore-core = { git = "https://github.com/evocaslab/ommascore", tag = "v0.4.0" }
+```
+
+The command:
+
+```bash
+cargo install --locked --git https://github.com/evocaslab/ommascore ommascore
+```
+
+## Use from Python
+
+[`bindings/python/ommascore.py`](../bindings/python/ommascore.py) is the standard in one file: standard library only,
+Python 3.14+, no compiled code. Copy it into your checker (vendor it) and keep the licence note in its docstring. It
+gives the numbers, the report and the refusals of the Rust crate; the tests compare the two.
+
+```python
+from ommascore import OmmaScoreError, Outcome, Policy, Record, report
+
+record = Record(subject="repo", check="readme", outcome=Outcome.FAIL, weight=80, confidence=100)
+print(record.to_json_line())  # validated; the input of `ommascore verdict`
+result = report([record], Policy.builtin(), today="2026-12-06")  # strict@2; a `verdict-report/1` dict
+print(result["verdict"], result["health"])  # reject 0
+```
+
+Read records with `parse_records(text)`, get a `Verdict` with `verdict(records, policy, today)` (`str()` is the line
+the command prints) and read a policy file with `Policy.parse(path.read_bytes().decode())`. Everything it cannot
+decide raises `OmmaScoreError`. It refuses a few inputs that the Rust types also read; its docstring lists them.
+
+## Show a report in Vue
+
+[`bindings/vue/`](../bindings/vue/README.md) is a Vue 3 component, `OmmaVerdict`, that shows the verdict, health,
+coverage and rules of one `verdict-report/1` (WCAG 2.2 AA). It is not published to a registry yet.
+
+```vue
+<OmmaVerdict :report="report" />
+```
+
+## Use with AI agents
+
+[`skills/ommascore/SKILL.md`](../skills/ommascore/SKILL.md) tells a coding agent how to write records, run `verdict` and
+read the result. It runs no scripts and needs the `ommascore` command (0.1.0 or newer) on `PATH`.
+
+```bash
+npx skills add evocaslab/ommascore
+```
+
+Or copy the folder `skills/ommascore/` into your agent's skills folder (Claude Code: `.claude/skills/`).
+
+The machine-readable contract is the record schema ([schema/check-result-1.schema.json](../schema/check-result-1.schema.json),
+also `ommascore schema`; version 2, with `finding`, `location`, `fix` and
+`url`: [schema/check-result-2.schema.json](../schema/check-result-2.schema.json)), the [report schema](../schema/verdict-report-1.schema.json) of `verdict --json`, and the exit
+codes of `verdict`: 0 accept, 1 reject, 2 undecidable.
+
+## Badge
+
+A project that uses the record format, the severity bands or the verdict rules may show it:
+
+![uses OmmaScore](../brand/badges/uses-ommascore.svg)
+
+```markdown
+[![uses OmmaScore](https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg)](https://docs.evocaslab.com/ommascore/)
+```
+
+## Upgrading
+
+`v0.1.1` is the first public tag; pin a tag, not a `rev`. See [CHANGELOG.md](../CHANGELOG.md): `weight` replaces `severity`
+(still read as an alias, never written).
