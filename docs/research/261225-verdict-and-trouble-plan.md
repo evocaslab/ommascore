@@ -240,6 +240,12 @@ Choices the script (`scripts/research/`) makes where the text above is silent or
   variant keeps the sets whose case was reverted within 7 days.
 - **Binding.** Records are judged by the binding of commit `5343496`, not by today's.
 
+## Deviations
+
+- **One repository left out of the sample** (2026-12-25, before any revert or check result was read). The local privacy
+  check of this repository flags its public name, so it cannot be committed: 312 repositories instead of the 313 that
+  `select` kept. The frozen `repos.json` is the sample; a new `select` would include the repository again.
+
 ## Proposals about policies
 
 Results of this study may support a written proposal, never a change to a published policy. It can speak about
