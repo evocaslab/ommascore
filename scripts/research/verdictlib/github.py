@@ -9,8 +9,9 @@ from typing import Final, Protocol
 
 from verdictlib import jsonio
 
-_GRAPHQL_FLOOR: Final = 100
-_CORE_FLOOR: Final = 50
+# Left for everything else that uses the same account.
+_GRAPHQL_FLOOR: Final = 1500
+_CORE_FLOOR: Final = 1500
 _TRIES: Final = 3
 _MAX_SEARCH_WAIT: Final = 120.0
 
