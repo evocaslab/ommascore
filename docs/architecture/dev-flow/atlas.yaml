@@ -5,6 +5,7 @@
 # Checked again on 2026-12-21 (scan.yml is skipped until OMMASCAN_CI is set, then fails if the scanner is missing;
 # no tier or step changed).
 # Reviewed 2026-12-23: the `backlog` file hook went with the copied scripts; no tier changed.
+# 2026-12-25: release-build.yml builds the archives for release.yml and runs alone as a dry run on pull requests.
 format: atlas/0
 workspace: dev-flow
 title: "ommascore dev flow: tiers and release check"

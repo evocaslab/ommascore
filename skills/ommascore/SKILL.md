@@ -43,6 +43,9 @@ compatibility: Needs the ommascore command, 0.1.0 or newer, on PATH.
    --subject NAME [FILE]` prints records (exit 2 and nothing on stdout when the input is not that format); SARIF has
    `ommascore-sarif`. A run that did not finish becomes an `error` record and a run that found nothing an `unknown`
    one, never a pass: only a JUnit test that ran and passed is a `pass`.
+10. A line that ends in `no required checks listed` means a dropped scanner would go unnoticed. To propose the list,
+    run `ommascore propose-required DIR` (version 0.5.0 or newer; exit 2 when it finds no hook or CI file) and give
+    the person the printed policy file to check; the names must equal the `checker` field of the records.
 
 ## Rules
 

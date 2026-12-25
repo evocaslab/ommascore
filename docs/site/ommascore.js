@@ -514,6 +514,7 @@ export function report(records, chosen, today) {
     cap: health.cap,
     suppressed_count: health.suppressedCount,
     suppressed_weight_share: health.suppressedWeightShare,
+    required_listed: (a.required_checkers?.length ?? 0) + (a.required_checks?.length ?? 0) > 0,
     ...(replaced.length > 0 ? { replaced_weights: replaced } : {}),
     rules,
     failed: rules
