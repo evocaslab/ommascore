@@ -1463,19 +1463,10 @@ def _apply(records: Sequence[Record], fixed: set[int]) -> list[Record]:
     ]
 
 
-def minimal_fix(records: Sequence[Record], policy: Policy, today: str) -> list[int] | None:
-    """Give the positions of the records to turn into a `pass` so that `policy` accepts.
-
-    Empty when it already does, none when fixing records cannot get there. No record of the answer can be left out; it
-    is also the smallest such set when health is the only rule that fails, in general that is not promised.
-    """
-    if verdict(records, policy, today).accept:
-        return []
-    fixed = {index for index, record in enumerate(records) if record.outcome in _FIXABLE}
-    if not verdict(_apply(records, fixed), policy, today).accept:
-        return None
+def _give_back(records: Sequence[Record], policy: Policy, today: str, fixed: set[int]) -> set[int]:
+    """One pass, the smallest impact first: stop fixing each record the set still accepts without."""
     order = sorted(fixed, key=lambda index: (_impact(records[index], policy.score, today), -index))
-    # Give back in growing steps: fixing more never turns an accept into a reject.
+    # Growing steps: a step that holds keeps the set accepted, so a large set costs few verdicts.
     start, step = 0, 1
     while start < len(order):
         take = min(step, len(order) - start)
@@ -1486,7 +1477,34 @@ def minimal_fix(records: Sequence[Record], policy: Policy, today: str) -> list[i
             start += 1
         else:
             step = take // 2
-    return sorted(fixed)
+    return fixed
+
+
+def minimal_fix(records: Sequence[Record], policy: Policy, today: str) -> list[int] | None:
+    """Give the positions of the records to turn into a `pass` so that `policy` accepts.
+
+    Empty when it already does, none when fixing records cannot get there. No record of the answer can be left out; it
+    is also the smallest such set when health is the only rule that fails, in general that is not promised. When fixing
+    everything still rejects under `min_certainty`, the start leaves out the unsure `warn`, `unknown` and `error`
+    records.
+    """
+    if verdict(records, policy, today).accept:
+        return []
+    minimum = policy.accept.min_certainty
+    fixed = {index for index, record in enumerate(records) if record.outcome in _FIXABLE}
+    if not verdict(_apply(records, fixed), policy, today).accept:
+        if minimum is None:
+            return None
+        # A record that says little, turned into a pass, can pull certainty under the minimum: leave those.
+        fixed = {i for i in fixed if records[i].outcome == Outcome.FAIL or records[i].confidence >= minimum}
+        if not verdict(_apply(records, fixed), policy, today).accept:
+            return None
+    # Without `min_certainty` one pass is enough; with it, giving one record back can free another.
+    while True:
+        kept = _give_back(records, policy, today, fixed)
+        if minimum is None or kept == fixed:
+            return sorted(kept)
+        fixed = kept
 
 
 def report(records: Sequence[Record], policy: Policy, today: str) -> dict[str, object]:

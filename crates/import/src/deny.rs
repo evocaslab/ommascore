@@ -33,7 +33,8 @@ pub fn convert(
         .filter_map(|l| diagnostic(&maker, &l["fields"]))
         .collect();
     if lines.iter().any(|l| l["type"].as_str() == Some("summary")) {
-        if !out.is_empty() {
+        // A diagnostic that could not be read is an error: no pass next to it, as its check may not have been seen.
+        if !out.is_empty() && out.iter().all(|r| r.outcome != Outcome::Error) {
             out.extend(maker.run_finished("deny"));
         }
     } else {
@@ -57,11 +58,11 @@ pub fn convert(
 fn diagnostic(maker: &Maker<'_>, fields: &Value) -> Option<CheckResult> {
     let check = str_of(fields, "code").unwrap_or("deny.diagnostic");
     let text = fields["message"].as_str().unwrap_or_default();
-    let (outcome, weight) = match fields["severity"].as_str()? {
-        "error" => (Outcome::Fail, 80),
-        "warning" => (Outcome::Warn, 40),
-        "note" => (Outcome::Info, 0),
-        "help" => return None,
+    let (outcome, weight) = match fields["severity"].as_str() {
+        Some("error") => (Outcome::Fail, 80),
+        Some("warning") => (Outcome::Warn, 40),
+        Some("note") => (Outcome::Info, 0),
+        Some("help") => return None,
         other => {
             let why = format!("unreadable: unknown severity {other:?}: {text}");
             return Some(maker.about_run(check, Outcome::Error, &why));

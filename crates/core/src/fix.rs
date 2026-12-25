@@ -3,6 +3,9 @@
 //! Start with every fixable record (`fail`, `warn`, `unknown`, `error`) fixed, then give records back one by one, the
 //! smallest impact first, while the set still accepts. No record of the result can be given back, and when health is
 //! the only rule that fails it is also the smallest such set; in general "smallest" is not promised.
+//!
+//! When fixing everything still rejects under `min_certainty`, the start leaves out the unsure `warn`, `unknown` and
+//! `error` records. `None` then means that neither start accepts, not that every subset was tried.
 
 use std::cmp::Reverse;
 
@@ -49,6 +52,39 @@ fn apply(results: &[CheckResult], fixed: &[bool]) -> Vec<CheckResult> {
         .collect()
 }
 
+/// One pass over `order`: stop fixing each record the set still accepts without. True when any was given back.
+///
+/// The steps grow while they hold (a step that holds keeps the set accepted), so a large set costs few verdicts.
+fn give_back(
+    results: &[CheckResult],
+    policy: &Policy,
+    today: &str,
+    order: &[usize],
+    fixed: &mut Vec<bool>,
+) -> Result<bool, MixedSubjects> {
+    let (mut next, mut step, mut given) = (0, 1, false);
+    while let Some(rest) = order.get(next..).filter(|rest| !rest.is_empty()) {
+        let take = step.min(rest.len());
+        let mut fewer = fixed.clone();
+        for &i in rest.iter().take(take) {
+            if let Some(slot) = fewer.get_mut(i) {
+                *slot = false;
+            }
+        }
+        if verdict(&apply(results, &fewer), policy, today)?.accept {
+            *fixed = fewer;
+            next += take;
+            step *= 2;
+            given = true;
+        } else if take == 1 {
+            next += 1;
+        } else {
+            step = take / 2;
+        }
+    }
+    Ok(given)
+}
+
 /// The positions (input order) of the records to fix so that `policy` accepts: empty when it already does, `None` when
 /// fixing records cannot get there (a required checker that sent nothing, no records).
 ///
@@ -63,38 +99,35 @@ pub fn minimal_fix(
     if verdict(results, policy, today)?.accept {
         return Ok(Some(Vec::new()));
     }
+    let min_certainty = policy.accept.min_certainty;
     let mut fixed: Vec<bool> = results.iter().map(fixable).collect();
     if !verdict(&apply(results, &fixed), policy, today)?.accept {
-        return Ok(None);
+        let Some(min) = min_certainty else {
+            return Ok(None);
+        };
+        // A record that says little, turned into a pass, can pull certainty under the minimum: leave those. A `fail`
+        // already counts its confidence, so fixing it changes no certainty.
+        for (fix, r) in fixed.iter_mut().zip(results) {
+            *fix &= r.outcome == Outcome::Fail || r.confidence >= min;
+        }
+        if !verdict(&apply(results, &fixed), policy, today)?.accept {
+            return Ok(None);
+        }
     }
-    let mut order: Vec<usize> = (0..results.len())
-        .filter(|i| results.get(*i).is_some_and(fixable))
-        .collect();
+    let mut order: Vec<usize> = (0..results.len()).collect();
     order.sort_by_key(|&i| {
         (
             results.get(i).map(|r| impact(r, &policy.score, today)),
             Reverse(i),
         )
     });
-    // Give back in growing steps: fixing more never turns an accept into a reject, so a step that holds is the same as
-    // its records one by one, and a large set costs few verdicts.
-    let (mut next, mut step) = (0, 1);
-    while let Some(rest) = order.get(next..).filter(|rest| !rest.is_empty()) {
-        let take = step.min(rest.len());
-        let mut fewer = fixed.clone();
-        for &i in rest.iter().take(take) {
-            if let Some(slot) = fewer.get_mut(i) {
-                *slot = false;
-            }
-        }
-        if verdict(&apply(results, &fewer), policy, today)?.accept {
-            fixed = fewer;
-            next += take;
-            step *= 2;
-        } else if take == 1 {
-            next += 1;
-        } else {
-            step = take / 2;
+    // Without `min_certainty`, fixing more never turns an accept into a reject and one pass is enough. With it, giving
+    // one record back can free another, so pass again until nothing moves.
+    loop {
+        order.retain(|&i| fixed.get(i) == Some(&true));
+        let given = give_back(results, policy, today, &order, &mut fixed)?;
+        if !given || min_certainty.is_none() {
+            break;
         }
     }
     Ok(Some(

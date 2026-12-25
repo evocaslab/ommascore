@@ -492,10 +492,12 @@ For a rejected set an implementation may say which records to fix. Fixing a reco
 without a suppression, weight and confidence kept; only `fail`, `warn`, `unknown` and `error` records can be fixed.
 
 1. A set that is accepted needs nothing: the fix is empty.
-2. Fix every fixable record. If that is still rejected (a required checker or check sent nothing, no records), there is
-   no fix.
+2. Fix every fixable record. If that is still rejected and the policy has `min_certainty`, take out of the fix every
+   `warn`, `unknown` and `error` whose `confidence` is below it, as such a record turned into a `pass` lowers certainty.
+   If it is still rejected (a required checker or check sent nothing, no records), there is no fix.
 3. Give records back one at a time, ordered by `impact` from the smallest, and of equal impact the later record first;
-   a record stays given back when the set is still accepted.
+   a record stays given back when the set is still accepted. With `min_certainty`, giving one record back can free
+   another, so repeat this step until a pass gives nothing back.
 
 ```text
 impact = max(weight, 1) * c * (1000 - credit)
@@ -615,6 +617,8 @@ file names its records, policy, day and numbers:
 | `fix/02-the-heaviest-warnings.json` | the heaviest warnings, to reach `min_health` |
 | `fix/03-nothing-to-fix.json` | no fix when a required checker sent nothing |
 | `fix/04-the-broken-checker.json` | an `error` must be fixed, an `unknown` may stay |
+| `fix/05-an-unsure-warn-stays.json` | an unsure `warn` is left out, as fixed it would fail `min_certainty` |
+| `fix/06-given-back-on-a-second-pass.json` | giving back an unsure `unknown` frees a `warn` |
 | `report/01-accept.json` | a whole accepting report |
 | `report/02-reject.json` | a whole rejecting report |
 | `report/03-unknown.json` | a report with unknown health |

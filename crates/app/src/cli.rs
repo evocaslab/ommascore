@@ -172,7 +172,8 @@ fn verdict_command(
         if !all.text.is_empty() {
             all.text.push('\n');
         }
-        if let Some(first) = group.first().filter(|_| !o.json) {
+        // Every other format names the subject itself, and a prefix would break its JSON or Markdown.
+        if let Some(first) = group.first().filter(|_| o.format == Format::Line) {
             all.text.push_str(&first.subject);
             all.text.push_str(": ");
         }

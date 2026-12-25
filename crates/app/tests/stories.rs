@@ -219,6 +219,26 @@ fn cli_judges_each_subject_on_its_own() {
 }
 
 #[test]
+fn cli_by_subject_puts_no_subject_prefix_before_a_structured_format() {
+    for (format, start) in [("badge", "{"), ("sarif", "{"), ("markdown", "### ")] {
+        let (_, out, err) = run(
+            &[
+                "verdict", "--by", "subject", "--format", format, "--today", TODAY,
+            ],
+            PASS,
+        );
+        assert!(out.starts_with(start), "{format}: {out}{err}");
+    }
+    let (_, out, err) = run(
+        &[
+            "verdict", "--by", "subject", "--format", "explain", "--today", TODAY,
+        ],
+        PASS,
+    );
+    assert!(out.starts_with("r: accept"), "{out}{err}");
+}
+
+#[test]
 fn cli_prints_the_record_schema() {
     let (code, out, err) = run(&["schema"], "");
     assert_eq!(code, 0, "{err}");

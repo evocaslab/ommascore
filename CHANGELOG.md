@@ -5,6 +5,17 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The minimal fix (`explain`, Rust and Python) no longer says there is none, or names a record too many, when
+  `min_certainty` is set and a `warn`, `unknown` or `error` has a low `confidence`. No score or verdict changes.
+- `ommascore-import`: a cargo-deny diagnostic without a `severity` is an `error` record instead of being dropped.
+- `ommascore-import --clean-pass`: a cargo-deny or semgrep run with a finding it could not read gets no `.run` pass.
+- `verdict --by subject` no longer puts the subject before `--format sarif`, `badge`, `markdown` or `explain` output,
+  which broke the JSON and the Markdown.
+- The Vue component shows `unknown`, not `% ()`, for a report without the suppressed numbers.
+- The "Try it" page: `isSuppressed` treats a `null` `until` as none, and a bad date as holding nothing.
+
 ### Added
 
 - `scripts/install.sh` installs the release binaries on Linux and macOS without Rust.
