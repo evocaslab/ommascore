@@ -494,9 +494,9 @@ without a suppression, weight and confidence kept; only `fail`, `warn`, `unknown
 1. A set that is accepted needs nothing: the fix is empty.
 2. Fix every fixable record. If that is still rejected and the policy has `min_certainty`, take out of the fix the
    `warn`, `unknown` and `error` records whose `confidence` is below it, as such a record turned into a `pass` lowers
-   certainty: one at a time, the lowest `confidence` first and of equal `confidence` the later record first, until the
-   set is accepted. If it never is (a required checker or check sent nothing, no records), there is no fix. Not every
-   subset is tried.
+   certainty: one at a time until the set is accepted, every `warn` first, then every `unknown`, then every `error`; of
+   one outcome the lowest `confidence` first and of equal `confidence` the later record first. If the set is never
+   accepted (a required checker or check sent nothing, no records), there is no fix. Not every subset is tried.
 3. Give records back one at a time, ordered by `impact` from the smallest, and of equal impact the later record first;
    a record stays given back when the set is still accepted. With `min_certainty`, giving one record back can free
    another, so repeat this step until a pass gives nothing back.
@@ -622,6 +622,7 @@ file names its records, policy, day and numbers:
 | `fix/05-an-unsure-warn-stays.json` | an unsure `warn` is left out, as fixed it would fail `min_certainty` |
 | `fix/06-given-back-on-a-second-pass.json` | giving back an unsure `unknown` frees a `warn` |
 | `fix/07-only-the-error-is-fixed.json` | only the unsure `warn` is left out: the unsure `error` must be fixed |
+| `fix/08-the-warn-leaves-before-the-error.json` | a `warn` is left out before an `error` of lower confidence |
 | `report/01-accept.json` | a whole accepting report |
 | `report/02-reject.json` | a whole rejecting report |
 | `report/03-unknown.json` | a report with unknown health |

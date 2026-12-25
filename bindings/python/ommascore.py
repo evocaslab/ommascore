@@ -1485,11 +1485,13 @@ def _drop_unsure(
 ) -> set[int] | None:
     """Stop fixing unsure `warn`, `unknown` and `error` records one at a time until the set accepts.
 
-    A record that says little, turned into a `pass`, can pull certainty under the minimum. The lowest confidence goes
-    first, of equal confidence the later record. None when the set never accepts.
+    A record that says little, turned into a `pass`, can pull certainty under the minimum. Warns go first, then
+    unknowns, then errors (the kind most likely to need its fix goes last); of one kind the lowest confidence first,
+    then the later record. None when the set never accepts.
     """
+    rank = {Outcome.WARN: 0, Outcome.UNKNOWN: 1}
     unsure = [i for i in fixed if records[i].outcome != Outcome.FAIL and records[i].confidence < minimum]
-    for index in sorted(unsure, key=lambda i: (records[i].confidence, -i)):
+    for index in sorted(unsure, key=lambda i: (rank.get(records[i].outcome, 2), records[i].confidence, -i)):
         fixed = fixed - {index}
         if verdict(_apply(records, fixed), policy, today).accept:
             return fixed

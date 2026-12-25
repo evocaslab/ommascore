@@ -683,9 +683,9 @@ without a suppression, weight and confidence kept; only <code>fail</code>, <code
 <li>A set that is accepted needs nothing: the fix is empty.</li>
 <li>Fix every fixable record. If that is still rejected and the policy has <code>min_certainty</code>, take out of the fix the
 <code>warn</code>, <code>unknown</code> and <code>error</code> records whose <code>confidence</code> is below it, as such a record turned into a <code>pass</code> lowers
-certainty: one at a time, the lowest <code>confidence</code> first and of equal <code>confidence</code> the later record first, until the
-set is accepted. If it never is (a required checker or check sent nothing, no records), there is no fix. Not every
-subset is tried.</li>
+certainty: one at a time until the set is accepted, every <code>warn</code> first, then every <code>unknown</code>, then every <code>error</code>; of
+one outcome the lowest <code>confidence</code> first and of equal <code>confidence</code> the later record first. If the set is never
+accepted (a required checker or check sent nothing, no records), there is no fix. Not every subset is tried.</li>
 <li>Give records back one at a time, ordered by <code>impact</code> from the smallest, and of equal impact the later record first;
 a record stays given back when the set is still accepted. With <code>min_certainty</code>, giving one record back can free
 another, so repeat this step until a pass gives nothing back.</li>
@@ -987,6 +987,10 @@ file names its records, policy, day and numbers:</p>
 <tr>
 <td><code>fix/07-only-the-error-is-fixed.json</code></td>
 <td>only the unsure <code>warn</code> is left out: the unsure <code>error</code> must be fixed</td>
+</tr>
+<tr>
+<td><code>fix/08-the-warn-leaves-before-the-error.json</code></td>
+<td>a <code>warn</code> is left out before an <code>error</code> of lower confidence</td>
 </tr>
 <tr>
 <td><code>report/01-accept.json</code></td>

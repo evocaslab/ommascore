@@ -53,9 +53,19 @@ fn apply(results: &[CheckResult], fixed: &[bool]) -> Vec<CheckResult> {
         .collect()
 }
 
+/// The order in which unsure records leave the fix.
+const fn drop_rank(outcome: Outcome) -> u8 {
+    match outcome {
+        Outcome::Warn => 0,
+        Outcome::Unknown => 1,
+        _ => 2,
+    }
+}
+
 /// A record that says little, turned into a pass, can pull certainty under `min`: stop fixing such records one at a
-/// time, the lowest confidence first and of equal confidence the later one, until the set accepts. False when it never
-/// does. A `fail` already counts its confidence, so fixing it changes no certainty.
+/// time until the set accepts. Warns go first, then unknowns, then errors (the kind most likely to need its fix goes
+/// last); of one kind the lowest confidence first, then the later record. False when the set never accepts. A `fail`
+/// already counts its confidence, so fixing it changes no certainty.
 fn drop_unsure(
     results: &[CheckResult],
     policy: &Policy,
@@ -63,14 +73,14 @@ fn drop_unsure(
     min: u8,
     fixed: &mut [bool],
 ) -> Result<bool, MixedSubjects> {
-    let mut unsure: Vec<(u8, Reverse<usize>)> = results
+    let mut unsure: Vec<(u8, u8, Reverse<usize>)> = results
         .iter()
         .enumerate()
         .filter(|(_, r)| fixable(r) && r.outcome != Outcome::Fail && r.confidence < min)
-        .map(|(i, r)| (r.confidence, Reverse(i)))
+        .map(|(i, r)| (drop_rank(r.outcome), r.confidence, Reverse(i)))
         .collect();
     unsure.sort_unstable();
-    for (_, Reverse(i)) in unsure {
+    for (_, _, Reverse(i)) in unsure {
         if let Some(slot) = fixed.get_mut(i) {
             *slot = false;
         }
