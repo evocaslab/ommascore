@@ -14,6 +14,10 @@ _GRAPHQL_FLOOR: Final = 1500
 _CORE_FLOOR: Final = 1500
 _TRIES: Final = 3
 _MAX_SEARCH_WAIT: Final = 120.0
+# GitHub also limits bursts (the "secondary" limit): space the queries, and wait that limit out.
+_PACE: Final = 1.0
+_BURST_WAIT: Final = 120.0
+_BURST_WAITS: Final = 5
 
 
 class GithubError(RuntimeError):
@@ -68,8 +72,15 @@ class GhClient:
         for name, value in variables.items():
             arguments.extend(["-f", f"{name}={value}"])
         failure = ""
-        for _ in range(_TRIES):
+        tries = waits = 0
+        while tries < _TRIES:
+            time.sleep(_PACE)
             code, out, err = _gh(arguments)
+            if "secondary rate limit" in f"{out} {err}".lower() and waits < _BURST_WAITS:
+                waits += 1
+                time.sleep(_BURST_WAIT)
+                continue
+            tries += 1
             if _limited(err) and not out.startswith("{"):
                 raise RateLimitedError(err.strip())
             if not out.startswith("{"):
@@ -80,7 +91,7 @@ class GhClient:
             messages = "; ".join(str(e.get("message")) for e in errors)
             refused = str(answer.get("message", ""))
             if any(e.get("type") == "RATE_LIMITED" for e in errors) or _limited(messages) or _limited(refused):
-                raise RateLimitedError(messages)
+                raise RateLimitedError(messages or refused)
             if answer.get("data") is not None and all(e.get("type") == "NOT_FOUND" for e in errors):
                 data = jsonio.obj(answer["data"])
                 self._note(data.get("rateLimit"))
