@@ -11,7 +11,8 @@ Usage: scripts/docs/site.py build      write the pages of docs/site/
        scripts/docs/site.py diagrams   render the Atlas diagrams (needs evocaslab-atlas; ATLAS_BIN names it)
 
 Every page is committed. The menu, the icons and the page frame are written here once; a page's own text comes from a
-file in docs/site-src/, from sections of README.md or from a method document, so the site cannot drift from them.
+file in docs/site-src/, from sections of README.md and docs/usage.md or from a method document, so the site cannot
+drift from them.
 """
 
 import hashlib
@@ -98,6 +99,9 @@ class Page:
     script: str = ""
     lead: str = ""
     diagram: Diagram | None = None
+    # A second document whose sections follow those of `source`.
+    more: str = ""
+    more_sections: tuple[str, ...] = ()
 
 
 SCORE: Final = Diagram(
@@ -145,14 +149,15 @@ PAGES: Final = (
         "OmmaScore: get started",
         "Run the command, read its output, import SARIF and use OmmaScore from Rust or an agent.",
         "README.md",
-        sections=(
-            "Quick start",
+        sections=("Quick start", "Install"),
+        lead="# Get started",
+        more="docs/usage.md",
+        more_sections=(
             "Machine-readable output",
             "Import from SARIF",
             "Use as a dependency",
             "Use with AI agents",
         ),
-        lead="# Get started",
     ),
 )
 
@@ -185,15 +190,16 @@ def slug(heading: str) -> str:
     return re.sub(r"[^\w\- ]", "", heading.strip().lower()).replace(" ", "-")
 
 
-def readme_sections(text: str, names: Sequence[str]) -> str:
-    """The named `##` sections of the README, in that order; a missing one stops the build."""
+def sections_of(source: str, names: Sequence[str]) -> str:
+    """The named `##` sections of a document, in that order; a missing one stops the build."""
+    text = (ROOT / source).read_text(encoding="utf-8")
     parts = dict[str, str]()
     for block in re.split(r"(?m)^(?=## )", text):
         heading, _, _ = block.partition("\n")
         parts[heading.removeprefix("## ").strip()] = block
     missing = [name for name in names if name not in parts]
     if missing:
-        message = f"README.md has no section: {', '.join(missing)}"
+        message = f"{source} has no section: {', '.join(missing)}"
         raise typer.BadParameter(message)
     return "".join(parts[name] for name in names)
 
@@ -355,8 +361,10 @@ def body(page: Page) -> str:
         text = written_blocks(anchors(text))
         return re.sub(r"\{\{icon:([a-z]+)\}\}", lambda found: icon(found[1]), text)
     if page.sections:
-        text = f"{page.lead}\n\n{readme_sections(text, page.sections)}"
+        text = f"{page.lead}\n\n{sections_of(page.source, page.sections)}"
     html = markdown(text, page.source)
+    if page.more:
+        html += markdown(sections_of(page.more, page.more_sections), page.more)
     if page.diagram:
         html = html.replace("</h1>\n", f"</h1>\n{figure(page.diagram)}", 1)
     return html
@@ -382,8 +390,9 @@ def render(page: Page) -> str:
     script = f'\n    <script type="module" src="{page.script}"></script>' if page.script else ""
     content = numbered(body(page)).rstrip()
     canonical = PUBLISHED if page.file == "index.html" else f"{PUBLISHED}{page.file}"
+    written_from = " and ".join(filter(None, (page.source, page.more)))
     return f"""<!doctype html>
-<!-- Written by scripts/docs/site.py from {page.source}; change that file and run `just docs-site`. -->
+<!-- Written by scripts/docs/site.py from {written_from}; change that and run `just docs-site`. -->
 <html lang="en">
   <head>
     <meta charset="utf-8">
