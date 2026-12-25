@@ -228,6 +228,9 @@ fn cli_by_subject_puts_no_subject_prefix_before_a_structured_format() {
             PASS,
         );
         assert!(out.starts_with(start), "{format}: {out}{err}");
+        if format == "badge" {
+            assert!(out.contains(r#""label":"ommascore r""#), "{out}");
+        }
     }
     let (_, out, err) = run(
         &[

@@ -1480,13 +1480,28 @@ def _give_back(records: Sequence[Record], policy: Policy, today: str, fixed: set
     return fixed
 
 
+def _drop_unsure(
+    records: Sequence[Record], policy: Policy, today: str, minimum: int, fixed: set[int]
+) -> set[int] | None:
+    """Stop fixing unsure `warn`, `unknown` and `error` records one at a time until the set accepts.
+
+    A record that says little, turned into a `pass`, can pull certainty under the minimum. The lowest confidence goes
+    first, of equal confidence the later record. None when the set never accepts.
+    """
+    unsure = [i for i in fixed if records[i].outcome != Outcome.FAIL and records[i].confidence < minimum]
+    for index in sorted(unsure, key=lambda i: (records[i].confidence, -i)):
+        fixed = fixed - {index}
+        if verdict(_apply(records, fixed), policy, today).accept:
+            return fixed
+    return None
+
+
 def minimal_fix(records: Sequence[Record], policy: Policy, today: str) -> list[int] | None:
     """Give the positions of the records to turn into a `pass` so that `policy` accepts.
 
-    Empty when it already does, none when fixing records cannot get there. No record of the answer can be left out; it
+    Empty when it already does, none when no tried set of fixes gets there. No record of the answer can be left out; it
     is also the smallest such set when health is the only rule that fails, in general that is not promised. When fixing
-    everything still rejects under `min_certainty`, the start leaves out the unsure `warn`, `unknown` and `error`
-    records.
+    everything still rejects under `min_certainty`, unsure records are first taken out of the start.
     """
     if verdict(records, policy, today).accept:
         return []
@@ -1495,10 +1510,10 @@ def minimal_fix(records: Sequence[Record], policy: Policy, today: str) -> list[i
     if not verdict(_apply(records, fixed), policy, today).accept:
         if minimum is None:
             return None
-        # A record that says little, turned into a pass, can pull certainty under the minimum: leave those.
-        fixed = {i for i in fixed if records[i].outcome == Outcome.FAIL or records[i].confidence >= minimum}
-        if not verdict(_apply(records, fixed), policy, today).accept:
+        dropped = _drop_unsure(records, policy, today, minimum, fixed)
+        if dropped is None:
             return None
+        fixed = dropped
     # Without `min_certainty` one pass is enough; with it, giving one record back can free another.
     while True:
         kept = _give_back(records, policy, today, fixed)
@@ -1605,7 +1620,7 @@ def _not_run_again(finding: Record, new: Sequence[Record]) -> bool:
 
 def _newly_unchecked(old: Sequence[Record], new: Sequence[Record], params: ScoreParams, today: str) -> list[Record]:
     """Give the new `unknown` and `error` records beyond those the old run had for the same identity and outcome."""
-    left = [(_key(r), r.outcome) for r in old]
+    left = [(_key(r), r.outcome) for r in old if not params.suppresses(r, today)]
     fresh: list[Record] = []
     for record in new:
         if record.outcome not in _UNCHECKED or params.suppresses(record, today):

@@ -4,8 +4,9 @@
 //! smallest impact first, while the set still accepts. No record of the result can be given back, and when health is
 //! the only rule that fails it is also the smallest such set; in general "smallest" is not promised.
 //!
-//! When fixing everything still rejects under `min_certainty`, the start leaves out the unsure `warn`, `unknown` and
-//! `error` records. `None` then means that neither start accepts, not that every subset was tried.
+//! When fixing everything still rejects under `min_certainty`, the unsure `warn`, `unknown` and `error` records are
+//! taken out of the start one at a time until it accepts. `None` then means that no start tried accepts, not that every
+//! subset was tried.
 
 use std::cmp::Reverse;
 
@@ -50,6 +51,34 @@ fn apply(results: &[CheckResult], fixed: &[bool]) -> Vec<CheckResult> {
             r
         })
         .collect()
+}
+
+/// A record that says little, turned into a pass, can pull certainty under `min`: stop fixing such records one at a
+/// time, the lowest confidence first and of equal confidence the later one, until the set accepts. False when it never
+/// does. A `fail` already counts its confidence, so fixing it changes no certainty.
+fn drop_unsure(
+    results: &[CheckResult],
+    policy: &Policy,
+    today: &str,
+    min: u8,
+    fixed: &mut [bool],
+) -> Result<bool, MixedSubjects> {
+    let mut unsure: Vec<(u8, Reverse<usize>)> = results
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| fixable(r) && r.outcome != Outcome::Fail && r.confidence < min)
+        .map(|(i, r)| (r.confidence, Reverse(i)))
+        .collect();
+    unsure.sort_unstable();
+    for (_, Reverse(i)) in unsure {
+        if let Some(slot) = fixed.get_mut(i) {
+            *slot = false;
+        }
+        if verdict(&apply(results, fixed), policy, today)?.accept {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// One pass over `order`: stop fixing each record the set still accepts without. True when any was given back.
@@ -105,12 +134,7 @@ pub fn minimal_fix(
         let Some(min) = min_certainty else {
             return Ok(None);
         };
-        // A record that says little, turned into a pass, can pull certainty under the minimum: leave those. A `fail`
-        // already counts its confidence, so fixing it changes no certainty.
-        for (fix, r) in fixed.iter_mut().zip(results) {
-            *fix &= r.outcome == Outcome::Fail || r.confidence >= min;
-        }
-        if !verdict(&apply(results, &fixed), policy, today)?.accept {
+        if !drop_unsure(results, policy, today, min, &mut fixed)? {
             return Ok(None);
         }
     }

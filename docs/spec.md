@@ -492,9 +492,11 @@ For a rejected set an implementation may say which records to fix. Fixing a reco
 without a suppression, weight and confidence kept; only `fail`, `warn`, `unknown` and `error` records can be fixed.
 
 1. A set that is accepted needs nothing: the fix is empty.
-2. Fix every fixable record. If that is still rejected and the policy has `min_certainty`, take out of the fix every
-   `warn`, `unknown` and `error` whose `confidence` is below it, as such a record turned into a `pass` lowers certainty.
-   If it is still rejected (a required checker or check sent nothing, no records), there is no fix.
+2. Fix every fixable record. If that is still rejected and the policy has `min_certainty`, take out of the fix the
+   `warn`, `unknown` and `error` records whose `confidence` is below it, as such a record turned into a `pass` lowers
+   certainty: one at a time, the lowest `confidence` first and of equal `confidence` the later record first, until the
+   set is accepted. If it never is (a required checker or check sent nothing, no records), there is no fix. Not every
+   subset is tried.
 3. Give records back one at a time, ordered by `impact` from the smallest, and of equal impact the later record first;
    a record stays given back when the set is still accepted. With `min_certainty`, giving one record back can free
    another, so repeat this step until a pass gives nothing back.
@@ -530,7 +532,7 @@ suppression are not reported.
 | `fixed` | an old finding with no partner whose check now passes | no |
 | `gone` | an old finding with no partner whose check ran again without stating a pass, and an old `unknown` or `error` with no record now | for a `fail` of a checker that also reports passes |
 | `unverified` | any other old finding with no partner | yes |
-| `unchecked` | an `unknown` or `error` the old run did not have (same check, part and outcome) | yes |
+| `unchecked` | an `unknown` or `error` the old run did not have without an active suppression (same check, part and outcome) | yes |
 | `missing_checks` | an old `pass` or `good` whose check has no record at all in the new run | yes |
 | `no_longer_checked` | an `n-a` or `info` that is all the new run says about an old `pass`, `good`, `fail`, `warn`, `unknown` or `error`, without an active suppression | yes |
 
@@ -619,6 +621,7 @@ file names its records, policy, day and numbers:
 | `fix/04-the-broken-checker.json` | an `error` must be fixed, an `unknown` may stay |
 | `fix/05-an-unsure-warn-stays.json` | an unsure `warn` is left out, as fixed it would fail `min_certainty` |
 | `fix/06-given-back-on-a-second-pass.json` | giving back an unsure `unknown` frees a `warn` |
+| `fix/07-only-the-error-is-fixed.json` | only the unsure `warn` is left out: the unsure `error` must be fixed |
 | `report/01-accept.json` | a whole accepting report |
 | `report/02-reject.json` | a whole rejecting report |
 | `report/03-unknown.json` | a report with unknown health |
@@ -647,3 +650,4 @@ file names its records, policy, day and numbers:
 | `diff/15-swapped-finding.json` | one finding fixed and another added is seen by the `finding` id |
 | `diff/16-finding-that-moved.json` | the same `finding` id on another line is one finding |
 | `diff/17-finding-id-new-since-the-baseline.json` | a baseline without ids pairs with a finding that has one |
+| `diff/18-suppressed-unknown-hides-nothing.json` | an `unknown` suppressed in the old run is new without the suppression |
