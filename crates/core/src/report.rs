@@ -71,6 +71,11 @@ pub struct Report {
     // Optional in the schema only, so a report of 0.3.0 still validates; always written.
     #[schemars(skip_serializing_if = "Option::is_none")]
     pub suppressed_weight_share: u8,
+    /// Whether the policy lists anything that must run (`required_checkers` or `required_checks`). False means a check
+    /// that never ran leaves no trace in this verdict.
+    // Optional in the schema only, so a report of 0.4.0 still validates; always written.
+    #[schemars(skip_serializing_if = "Option::is_none")]
+    pub required_listed: bool,
     /// The weights the policy put in place of the producer's; left out when none.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub replaced_weights: Vec<ReplacedWeight>,
@@ -141,6 +146,7 @@ pub fn report(
         cap: v.health.cap,
         suppressed_count: v.health.suppressed_count,
         suppressed_weight_share: v.health.suppressed_weight_share,
+        required_listed: v.required_listed,
         replaced_weights: policy.score.replaced_weights(results),
         rules: v.rules,
         failed,

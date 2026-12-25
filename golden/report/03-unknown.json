@@ -31,6 +31,7 @@
     "cap": null,
     "suppressed_count": 0,
     "suppressed_weight_share": 0,
+    "required_listed": false,
     "rules": [
       {
         "rule": "no_fail_at",

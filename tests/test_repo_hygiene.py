@@ -13,6 +13,7 @@ _WORKFLOWS: Final[tuple[str, ...]] = (
     "workflows/autofix.yml",
     "workflows/dev-flow.yml",
     "workflows/pages.yml",
+    "workflows/release-build.yml",
     "workflows/release.yml",
     "workflows/scan.yml",
 )

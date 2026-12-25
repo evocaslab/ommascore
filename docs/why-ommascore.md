@@ -51,15 +51,17 @@ OmmaScore is one pure, deterministic judge placed after all the tools:
 - **Silent omission, on a single run.** A scanner that is dropped writes no record. `diff` against an earlier run
   rejects a check that passed there and is gone; a lone `verdict` only notices what the policy lists in
   `required_checkers` or `required_checks`, and no built-in policy can know what a project must run. A first run has
-  nothing to compare with.
+  nothing to compare with. The verdict says `no required checks listed` when the policy names none, and
+  `ommascore propose-required` reads the hook and CI files to propose the list.
 - **One number across domains.** Health is one number per subject, and the verdict reads that number. A policy with
   [`[areas]`](spec.md#health-per-area) lists health and coverage per area next to it and names the weakest, but someone
   has to write that table: the built-in policies have none, a record the table does not name is only counted as "no area
   given", and no rule sets a minimum per area. A `part` is reported next to the total too, but parts do not roll up into
-  their parent. The floor per checker does not catch a checker that pads its own findings with its own easy passes, and a checker that could not check anything
+  their parent. The floor per checker does not catch a checker that pads its own findings with its own easy passes, and a
+  checker that could not check anything
   passes it with one trivial `pass` or `warn` of weight 1 next to its `unknown` records.
-- **Adoption cost.** The record schema is custom, so every tool needs an importer or a small adapter. Today the
-  command line is installed from Rust (and git), not from a package manager.
+- **Adoption cost.** The record schema is custom, so every tool needs an importer or a small adapter. The command
+  line is installed by a script or from Rust, not from a package manager.
 
 ## Comparison with other scoring systems
 

@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use crate::health::AreaHealth;
 use crate::record::CheckResult;
 use crate::report::{Decision, FailedRule, Report};
+use crate::verdict::NO_REQUIRED_LIST;
 
 /// The SARIF version `sarif()` writes.
 pub const SARIF_VERSION: &str = "2.1.0";
@@ -178,6 +179,9 @@ fn headline(r: &Report) -> String {
     }
     if let Some(weakest) = &r.weakest_area {
         put!(text, "; weakest area {weakest}");
+    }
+    if !r.required_listed {
+        put!(text, "; {NO_REQUIRED_LIST}");
     }
     if let Some(base) = &r.policy.base {
         put!(text, "; extends {base}");
