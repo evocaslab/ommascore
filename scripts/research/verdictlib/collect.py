@@ -175,15 +175,32 @@ def load_repos(out: Path) -> dict[str, Repo]:
 # Searches
 
 
+def _shrinking[T](ask: Callable[[int], T], size: int) -> tuple[T, int]:
+    """Ask for `size` things; when GitHub fails (a heavy query times out), ask again for half as many."""
+    while True:
+        try:
+            return ask(size), size
+        except RateLimitedError, UnavailableError:
+            raise
+        except GithubError:
+            if size == 1:
+                raise
+            size //= 2
+
+
 def _search_page(client: Client, query: str, after: str | None) -> dict[str, object]:
     variables = {"q": query}
     declared, used = _cursor(variables, after)
-    text = (
-        f"query($q: String!{declared}) {{ search(query: $q, type: ISSUE, first: {_PAGE}{used}) {{"
-        f" issueCount pageInfo {{ hasNextPage endCursor }} nodes {{ ... on PullRequest {{ {_PR_FIELDS} body url }} }}"
-        f" }} {_RATE} }}"
-    )
-    return jsonio.obj(client.graphql(text, variables)["search"])
+
+    def ask(size: int) -> dict[str, object]:
+        text = (
+            f"query($q: String!{declared}) {{ search(query: $q, type: ISSUE, first: {size}{used}) {{"
+            " issueCount pageInfo { hasNextPage endCursor }"
+            f" nodes {{ ... on PullRequest {{ {_PR_FIELDS} body url }} }} }} {_RATE} }}"
+        )
+        return jsonio.obj(client.graphql(text, variables)["search"])
+
+    return _shrinking(ask, _PAGE)[0]
 
 
 def search_prs(client: Client, query: str, start: datetime, end: datetime) -> list[dict[str, object]]:
@@ -312,13 +329,19 @@ def _batched(client: Client, repo: str, parts: Sequence[str]) -> list[object]:
     """Ask for `parts` of one repository, 40 a query; a part that is not there is null."""
     owner, name = repo.split("/")
     out: list[object] = []
-    for start in range(0, len(parts), _PR_BATCH):
-        batch = parts[start : start + _PR_BATCH]
+    size = _PR_BATCH
+
+    def ask(count: int) -> list[object]:
+        batch = parts[len(out) : len(out) + count]
         asked = " ".join(f"a{i}: {part}" for i, part in enumerate(batch))
         query = f"query($o: String!, $n: String!) {{ repository(owner: $o, name: $n) {{ {asked} }} {_RATE} }}"
         answer = client.graphql(query, {"o": owner, "n": name})["repository"]
         found = {} if answer is None else jsonio.obj(answer)
-        out.extend(found.get(f"a{i}") for i in range(len(batch)))
+        return [found.get(f"a{i}") for i in range(len(batch))]
+
+    while len(out) < len(parts):
+        got, size = _shrinking(ask, size)
+        out.extend(got)
     return out
 
 
