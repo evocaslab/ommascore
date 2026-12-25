@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/generated/banner-dark.svg">
+  <img alt="ommascore" src="brand/generated/banner.svg" width="96">
+</picture>
+
 # ommascore
 
 OmmaScore is a checking score: an open standard for quality assurance.
