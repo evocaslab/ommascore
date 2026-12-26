@@ -1,3 +1,5 @@
+<img alt="ommascore" src="https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/generated/banner.svg" width="96">
+
 # ommascore-rules
 
 What a checker needs around its own rules, by [the shape of a checker's rules](../../docs/rule-shape.md): a catalogue,
