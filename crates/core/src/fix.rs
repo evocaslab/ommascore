@@ -64,8 +64,9 @@ const fn drop_rank(outcome: Outcome) -> u8 {
 
 /// A record that says little, turned into a pass, can pull certainty under `min`: stop fixing such records one at a
 /// time until the set accepts. Warns go first, then unknowns, then errors (the kind most likely to need its fix goes
-/// last); of one kind the lowest confidence first, then the later record. False when the set never accepts. A `fail`
-/// already counts its confidence, so fixing it changes no certainty.
+/// last); of one kind the lowest confidence first, then the later record. False when the set never accepts. An active
+/// `fail` already counts its confidence, so fixing it changes no certainty; a suppressed one is not counted until it
+/// is fixed.
 fn drop_unsure(
     results: &[CheckResult],
     policy: &Policy,
@@ -76,7 +77,10 @@ fn drop_unsure(
     let mut unsure: Vec<(u8, u8, Reverse<usize>)> = results
         .iter()
         .enumerate()
-        .filter(|(_, r)| fixable(r) && r.outcome != Outcome::Fail && r.confidence < min)
+        .filter(|(_, r)| {
+            let counted_already = r.outcome == Outcome::Fail && !policy.score.suppresses(r, today);
+            fixable(r) && !counted_already && r.confidence < min
+        })
         .map(|(i, r)| (drop_rank(r.outcome), r.confidence, Reverse(i)))
         .collect();
     unsure.sort_unstable();

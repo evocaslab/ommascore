@@ -408,3 +408,21 @@ def test_the_hash_covers_the_text_as_given() -> None:
         assert policy.hash != builtin.hash
         assert policy.score == builtin.score
         assert policy.accept == builtin.accept
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        'required_checkers = ["clippy"]',
+        'required_checks = ["sec"]',
+    ],
+)
+def test_dropping_a_requirement_is_looser(rule: str) -> None:
+    head = 'name = "p"\nversion = 1\nextends = "strict@2"\n[accept]\n'
+    base = Policy.parse(f"{head}{rule}\n")
+    assert Policy.builtin("strict@2").is_looser_than(base)
+
+
+def test_dropping_a_weight_is_looser() -> None:
+    head = 'name = "p"\nversion = 1\nextends = "strict@2"\n[score.weights.checks]\n'
+    assert Policy.builtin("strict@2").is_looser_than(Policy.parse(f'{head}"a" = 90\n'))

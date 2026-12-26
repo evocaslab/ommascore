@@ -152,6 +152,23 @@ In [docs/usage.md](docs/usage.md):
 - the [conformance kit](docs/usage.md#conformance-kit), the [badge](docs/usage.md#badge) and
   [upgrading](docs/usage.md#upgrading).
 
+## Use with AI agents
+
+[`skills/ommascore/SKILL.md`](skills/ommascore/SKILL.md) tells a coding agent how to write records, run `verdict` and
+read the result. It needs the `ommascore` command (0.1.0 or newer) on `PATH`.
+
+```bash
+npx skills add evocaslab/ommascore
+```
+
+The `--json` report, the record schemas and the exit codes: [docs/usage.md](docs/usage.md#use-with-ai-agents).
+
+## How this is built
+
+Most of this code and documentation is written by AI coding agents (Claude Code and others) under the maintainer's
+direction. Changes pass the repository's automated checks before they land: tests, lints, secret and dependency scans.
+Not every line is reviewed by a person. The working rules are in [AGENTS.md](AGENTS.md).
+
 ## Develop
 
 `just q-check` is the full gate. The other recipes, releases and the CI workflows:

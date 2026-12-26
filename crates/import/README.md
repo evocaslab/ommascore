@@ -1,3 +1,5 @@
+<img alt="ommascore" src="https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/generated/banner.svg" width="96">
+
 # ommascore-import
 
 Turns the output of four tools into [OmmaScore](https://github.com/evocaslab/ommascore) `check-result/1` records, one

@@ -353,7 +353,7 @@ impl Policy {
             .any(|(own, base)| *own > base);
         cap_looser
             || holds_longer
-            || (!mine.weights.is_empty() && mine.weights != base.weights)
+            || mine.weights != base.weights
             || mine.warn_credit_permille() > base.warn_credit_permille()
             || (base.confidence_weighting && !mine.confidence_weighting)
     }
@@ -373,7 +373,20 @@ impl Policy {
             |own: Option<u8>, base: Option<u8>| base.is_some_and(|b| own.is_none_or(|o| o > b));
         let lower =
             |own: Option<u8>, base: Option<u8>| base.is_some_and(|b| own.is_none_or(|o| o < b));
+        // A checker is required whatever its version; a check by its id.
+        let checker_dropped = strict.required_checkers.iter().any(|needed| {
+            !mine
+                .required_checkers
+                .iter()
+                .any(|own| without_version(own) == without_version(needed))
+        });
+        let check_dropped = strict
+            .required_checks
+            .iter()
+            .any(|needed| !mine.required_checks.contains(needed));
         fail_bound_looser
+            || checker_dropped
+            || check_dropped
             || higher(mine.max_suppressed_share, strict.max_suppressed_share)
             || lower(mine.min_checker_health, strict.min_checker_health)
             || lower(mine.min_certainty, strict.min_certainty)
@@ -731,7 +744,8 @@ fn checkers_below<'a>(
                     .any(|r| wanted(r.outcome) && !params.suppresses(r, today))
             };
             let below = match health {
-                None => live(|o| matches!(o, Outcome::Unknown | Outcome::Error)),
+                // A floor of 0 never rejects.
+                None => min > 0 && live(|o| matches!(o, Outcome::Unknown | Outcome::Error)),
                 Some(h) => h < min && live(|o| o == Outcome::Fail),
             };
             below.then_some((name, health))
@@ -1445,5 +1459,23 @@ mod tests {
             Policy::parse(&text),
             Err(PolicyError::Threshold("min_health"))
         );
+    }
+
+    #[test]
+    fn dropping_a_requirement_or_a_weight_is_looser() {
+        let weighted =
+            STRICT_TOML.replace("[accept]", "[score.weights.checks]\n\"a\" = 90\n\n[accept]");
+        let bases = [
+            requiring(r#"required_checkers = ["clippy"]"#),
+            requiring(r#"required_checks = ["sec"]"#),
+            Policy::parse(&weighted).unwrap(),
+        ];
+        let plain = requiring("");
+        for base in &bases {
+            assert!(plain.is_looser_than(base));
+        }
+        // a checker's version is not part of the requirement
+        let versioned = requiring(r#"required_checkers = ["clippy 1.0"]"#);
+        assert!(!versioned.is_looser_than(&bases[0]));
     }
 }

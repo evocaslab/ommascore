@@ -137,7 +137,9 @@ impl<'a> Run<'a> {
             return out;
         };
         out.extend(results.iter().map(|result| self.result(result)));
-        let passes = if listed_rules_pass && tool_ok {
+        // A result that could not be read may belong to any rule, so no rule is known to be quiet.
+        let all_read = out.iter().all(|r| r.outcome != Outcome::Error);
+        let passes = if listed_rules_pass && all_read {
             self.quiet_rules(results)
         } else {
             Vec::new()

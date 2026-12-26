@@ -1,3 +1,5 @@
+<img alt="ommascore" src="https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/generated/banner.svg" width="96">
+
 # ommascore-core
 
 [OmmaScore](https://github.com/evocaslab/ommascore) is a checking score: an open standard for quality assurance. This
