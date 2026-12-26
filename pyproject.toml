@@ -59,11 +59,15 @@ addopts = "--strict-markers --strict-config --durations=10 --durations-min=1.0"
 # Package tests, plus tests of the repo scripts (scripts/) in tests/ (the gate-integrity test sits beside its script).
 testpaths = ["packages/*/tests", "tests", "scripts/quality"]
 # Tests import the repo scripts (scripts/docs) and the Python binding (bindings/python) as modules.
-pythonpath = ["scripts/docs", "bindings/python"]
+pythonpath = ["scripts/docs", "scripts/research", "bindings/python"]
 # An xfail that passes is a failure: no stale expected failures.
 xfail_strict = true
 # Warnings are errors; ignore a third-party one only by exact message and module, with a reason.
 filterwarnings = ["error"]
+
+# The edit loop's checker (`just q-fast`) finds the modules of scripts/research.
+[tool.ty.environment]
+extra-paths = ["scripts/research"]
 
 # Coverage of the full suite (`just q-check`). Reports land in .quality/.
 [tool.coverage.run]
@@ -184,7 +188,7 @@ runtime-evaluated-decorators = [
 ]
 
 [tool.basedpyright]
-extraPaths = ["scripts/docs", "bindings/python"]
+extraPaths = ["scripts/docs", "scripts/research", "bindings/python"]
 # Rules: Use all in "error" level.
 #   Please change non-critical rules to "warning" or disable them explicitly below.
 typeCheckingMode = "all"
