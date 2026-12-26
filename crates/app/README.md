@@ -1,3 +1,5 @@
+<img alt="ommascore" src="https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/generated/banner.svg" width="96">
+
 # ommascore
 
 The command line of [OmmaScore](https://github.com/evocaslab/ommascore), a checking score: give it `check-result/1`
