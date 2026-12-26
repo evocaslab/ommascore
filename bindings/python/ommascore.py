@@ -988,7 +988,7 @@ def _score_is_looser(mine: ScoreParams, base: ScoreParams) -> bool:
     return (
         cap_looser
         or holds_longer
-        or (any(weights) and weights != (base.check_weights, base.checker_weights))
+        or weights != (base.check_weights, base.checker_weights)
         or mine.warn_credit_permille() > base.warn_credit_permille()
         or (base.confidence_weighting and not mine.confidence_weighting)
     )
@@ -1007,8 +1007,14 @@ def _accept_is_looser(mine: AcceptRules, strict: AcceptRules) -> bool:
         (mine.min_certainty, strict.min_certainty),
     )
     lower_floor = any(base is not None and (own is None or own < base) for own, base in floors)
+    # A checker is required whatever its version; a check by its id.
+    own_checkers = {_without_version(name) for name in mine.required_checkers}
+    checker_dropped = any(_without_version(name) not in own_checkers for name in strict.required_checkers)
+    check_dropped = any(check not in mine.required_checks for check in strict.required_checks)
     return (
         bound_looser
+        or checker_dropped
+        or check_dropped
         or looser_share
         or lower_floor
         or mine.min_health < strict.min_health
@@ -1278,7 +1284,8 @@ def _checkers_below(
         health = aggregate(own, params, today).value
         live = [record.outcome for record in own if not params.suppresses(record, today)]
         if health is None:
-            if any(outcome in _UNCHECKED for outcome in live):
+            # A floor of 0 never rejects.
+            if minimum > 0 and any(outcome in _UNCHECKED for outcome in live):
                 below.append((name, health))
         elif health < minimum and Outcome.FAIL in live:
             below.append((name, health))
@@ -1490,7 +1497,13 @@ def _drop_unsure(
     then the later record. None when the set never accepts.
     """
     rank = {Outcome.WARN: 0, Outcome.UNKNOWN: 1}
-    unsure = [i for i in fixed if records[i].outcome != Outcome.FAIL and records[i].confidence < minimum]
+    # An active fail already counts its confidence; a suppressed one is not counted until it is fixed.
+    unsure = [
+        i
+        for i in fixed
+        if (records[i].outcome != Outcome.FAIL or policy.score.suppresses(records[i], today))
+        and records[i].confidence < minimum
+    ]
     for index in sorted(unsure, key=lambda i: (rank.get(records[i].outcome, 2), records[i].confidence, -i)):
         fixed = fixed - {index}
         if verdict(_apply(records, fixed), policy, today).accept:

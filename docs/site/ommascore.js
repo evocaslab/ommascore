@@ -342,7 +342,8 @@ function checkersBelow(records, params, min, today) {
     .map(({ name, own }) => {
       const health = aggregate(own, params, today).health;
       const live = own.filter((r) => !isSuppressed(r, today, params));
-      const below = health === null ? live.some(unchecked) : health < min && live.some((r) => r.outcome === "fail");
+      // A floor of 0 never rejects.
+      const below = health === null ? min > 0 && live.some(unchecked) : health < min && live.some((r) => r.outcome === "fail");
       return { name, value: health, below };
     })
     .filter((c) => c.below);

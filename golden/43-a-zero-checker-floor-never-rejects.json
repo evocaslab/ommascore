@@ -1,0 +1,10 @@
+{
+  "name": "min_checker_health = 0 never rejects, a checker with nothing but unknown records included",
+  "policy_text": "name = \"no-floor\"\nversion = 1\n\n[score]\nwarn_credit = 0.5\nconfidence_weighting = true\n\n[accept]\nmin_health = 90\nmin_coverage = 80\nrequired_members = \"all-ran\"\nsuppressions = \"unexpired\"\nunknown_health = \"reject\"\nmin_checker_health = 0\n",
+  "today": "2026-12-06",
+  "results": [
+    {"subject": "repo:x", "check": "t", "outcome": "pass", "weight": 90, "confidence": 100, "checker": "pytest"},
+    {"subject": "repo:x", "check": "clippy.no-findings", "outcome": "unknown", "weight": 10, "confidence": 100, "checker": "clippy"}
+  ],
+  "expect": {"health": 100, "uncapped": 100, "coverage": 90, "certainty": 100, "capped": false, "accept": true, "failed_rules": []}
+}
