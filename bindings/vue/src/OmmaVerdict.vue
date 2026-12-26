@@ -58,7 +58,13 @@ function measure(record: CheckResult): string {
       <dt>{{ text.certainty }}</dt>
       <dd data-field="certainty">{{ report.certainty ?? text.unknown }}</dd>
       <dt>{{ text.suppressed }}</dt>
-      <dd data-field="suppressed">{{ report.suppressed_weight_share }} % ({{ report.suppressed_count }})</dd>
+      <dd data-field="suppressed">
+        {{
+          report.suppressed_weight_share === undefined || report.suppressed_count === undefined
+            ? text.unknown
+            : `${report.suppressed_weight_share} % (${report.suppressed_count})`
+        }}
+      </dd>
       <dt>{{ text.policy }}</dt>
       <dd data-field="policy">
         {{ report.policy.name }}@{{ report.policy.version }}

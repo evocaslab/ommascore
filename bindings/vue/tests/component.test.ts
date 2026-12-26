@@ -44,6 +44,13 @@ describe("other values", () => {
     expect(view.get("h2").text()).toBe("No subject");
   });
 
+  it("shows unknown for a report that has no suppressed numbers", () => {
+    const report = { ...base };
+    delete report.suppressed_count;
+    delete report.suppressed_weight_share;
+    expect(show(report).get('[data-field="suppressed"]').text()).toBe("unknown");
+  });
+
   it("says why health is capped, that coverage is partial and the policy looser", () => {
     const view = show({
       ...base,

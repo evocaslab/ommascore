@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- Written by scripts/docs/site.py from docs/spec.md; change that file and run `just docs-site`. -->
+<!-- Written by scripts/docs/site.py from docs/spec.md; change that and run `just docs-site`. -->
 <html lang="en">
   <head>
     <meta charset="utf-8">
@@ -520,6 +520,8 @@ that is told no policy uses it. A policy is <strong>looser than default</strong>
 critical cap, a suppression that holds longer, any replaced weight), and its verdict says so. <code>strict@1</code>, which was the
 default before, is therefore looser than default: it lacks the three optional rules and holds a suppression for 90 days
 at every severity. <code>required_checkers</code> and <code>required_checks</code> are never looser, as no built-in policy sets them.</p>
+<p>A verdict made with a policy that names nothing in either list says so: its line holds <code>no required checks listed</code>, so
+do its text forms, and the report has <code>required_listed: false</code>. The statement changes no rule and no verdict.</p>
 <p>Each accept rule, with why it is there, an example that passes and one that fails and how to change it, is in
 <a href="https://github.com/evocaslab/ommascore/blob/main/crates/core/rules.md">the rule entries</a>; <code>ommascore explain-rule &lt;id&gt;</code> prints one.</p>
 <h3 id="a-policy-that-extends-a-built-in-one">A policy that extends a built-in one</h3>
@@ -617,7 +619,8 @@ final newline:</p>
 <p>The verdict as data, described by <a href="https://github.com/evocaslab/ommascore/blob/main/schema/verdict-report-1.schema.json">verdict-report-1.schema.json</a>: <code>schema</code>,
 <code>verdict</code> (<code>accept</code> or <code>reject</code>), <code>subject</code> (<code>null</code> for an empty set), <code>today</code>, <code>policy</code> (<code>name</code>, <code>version</code>, <code>hash</code>,
 <code>looser_than_default</code>), <code>health</code>, <code>health_uncapped</code>, <code>coverage</code>, <code>partial</code>, <code>certainty</code>, <code>cap</code> (<code>null</code>, or the rule, the number of
-critical fails and <code>health_max</code>), <code>suppressed_count</code>, <code>suppressed_weight_share</code>, <code>rules</code> (every rule in the order of
+critical fails and <code>health_max</code>), <code>suppressed_count</code>, <code>suppressed_weight_share</code>, <code>required_listed</code> (whether the
+policy names a check or checker that must run; absent in a report of 0.4.0 or older), <code>rules</code> (every rule in the order of
 the table above, each with <code>ok</code> and a <code>detail</code> text for people) and <code>failed</code>.</p>
 <p><code>failed</code> lists the rules that did not hold, each with the records behind it, in input order:</p>
 <div class="scroll" tabindex="0" role="group" aria-label="Table"><table>
@@ -678,10 +681,14 @@ and <code>id</code>, in the order they first appear; <code>null</code> for both 
 without a suppression, weight and confidence kept; only <code>fail</code>, <code>warn</code>, <code>unknown</code> and <code>error</code> records can be fixed.</p>
 <ol>
 <li>A set that is accepted needs nothing: the fix is empty.</li>
-<li>Fix every fixable record. If that is still rejected (a required checker or check sent nothing, no records), there is
-no fix.</li>
+<li>Fix every fixable record. If that is still rejected and the policy has <code>min_certainty</code>, take out of the fix the
+<code>warn</code>, <code>unknown</code> and <code>error</code> records whose <code>confidence</code> is below it, as such a record turned into a <code>pass</code> lowers
+certainty: one at a time until the set is accepted, every <code>warn</code> first, then every <code>unknown</code>, then every <code>error</code>; of
+one outcome the lowest <code>confidence</code> first and of equal <code>confidence</code> the later record first. If the set is never
+accepted (a required checker or check sent nothing, no records), there is no fix. Not every subset is tried.</li>
 <li>Give records back one at a time, ordered by <code>impact</code> from the smallest, and of equal impact the later record first;
-a record stays given back when the set is still accepted.</li>
+a record stays given back when the set is still accepted. With <code>min_certainty</code>, giving one record back can free
+another, so repeat this step until a pass gives nothing back.</li>
 </ol>
 <div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-13"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-13">impact = max(weight, 1) * c * (1000 - credit)
 c      = confidence, or 100 for unknown and error and when confidence_weighting is false
@@ -736,7 +743,7 @@ suppression are not reported.</p>
 </tr>
 <tr>
 <td><code>unchecked</code></td>
-<td>an <code>unknown</code> or <code>error</code> the old run did not have (same check, part and outcome)</td>
+<td>an <code>unknown</code> or <code>error</code> the old run did not have without an active suppression (same check, part and outcome)</td>
 <td>yes</td>
 </tr>
 <tr>
@@ -970,6 +977,22 @@ file names its records, policy, day and numbers:</p>
 <td>an <code>error</code> must be fixed, an <code>unknown</code> may stay</td>
 </tr>
 <tr>
+<td><code>fix/05-an-unsure-warn-stays.json</code></td>
+<td>an unsure <code>warn</code> is left out, as fixed it would fail <code>min_certainty</code></td>
+</tr>
+<tr>
+<td><code>fix/06-given-back-on-a-second-pass.json</code></td>
+<td>giving back an unsure <code>unknown</code> frees a <code>warn</code></td>
+</tr>
+<tr>
+<td><code>fix/07-only-the-error-is-fixed.json</code></td>
+<td>only the unsure <code>warn</code> is left out: the unsure <code>error</code> must be fixed</td>
+</tr>
+<tr>
+<td><code>fix/08-the-warn-leaves-before-the-error.json</code></td>
+<td>a <code>warn</code> is left out before an <code>error</code> of lower confidence</td>
+</tr>
+<tr>
 <td><code>report/01-accept.json</code></td>
 <td>a whole accepting report</td>
 </tr>
@@ -1080,6 +1103,10 @@ file names its records, policy, day and numbers:</p>
 <tr>
 <td><code>diff/17-finding-id-new-since-the-baseline.json</code></td>
 <td>a baseline without ids pairs with a finding that has one</td>
+</tr>
+<tr>
+<td><code>diff/18-suppressed-unknown-hides-nothing.json</code></td>
+<td>an <code>unknown</code> suppressed in the old run is new without the suppression</td>
 </tr>
 </tbody>
 </table></div>

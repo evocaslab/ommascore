@@ -406,6 +406,31 @@ fn one_warning_next_to_tests_is_accepted_and_one_low_failure_is_not() {
 }
 
 #[test]
+fn deny_diagnostic_without_a_severity_is_an_error_not_dropped() {
+    let input = r#"{"type":"diagnostic","fields":{"code":"banned","message":"m"}}
+{"type":"summary","fields":{}}"#;
+    let records = clean(Format::CargoDeny, input);
+    assert_eq!(outcomes(&records), [("banned", Outcome::Error)]);
+    assert!(!accepted(&records));
+}
+
+#[test]
+fn a_run_with_an_unreadable_result_adds_no_pass() {
+    let semgrep =
+        r#"{"results":[{"extra":{"severity":"INFO"}}],"errors":[],"paths":{"scanned":["a"]}}"#;
+    assert_eq!(
+        outcomes(&clean(Format::SemgrepJson, semgrep)),
+        [("semgrep.unreadable-result", Outcome::Error)]
+    );
+    let deny = r#"{"type":"diagnostic","fields":{"code":"c","message":"m","severity":"odd"}}
+{"type":"summary","fields":{}}"#;
+    assert_eq!(
+        outcomes(&clean(Format::CargoDeny, deny)),
+        [("c", Outcome::Error)]
+    );
+}
+
+#[test]
 fn a_run_that_broke_or_looked_at_nothing_adds_no_pass_to_its_findings() {
     for input in [
         r#"{"results":[{"check_id":"x","extra":{"severity":"INFO"}}],"errors":[{"type":"t"}],"paths":{"scanned":["a"]}}"#,

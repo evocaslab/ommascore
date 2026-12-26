@@ -39,6 +39,7 @@ const report: Keys<Report> = {
   cap: true,
   suppressed_count: true,
   suppressed_weight_share: true,
+  required_listed: true,
   replaced_weights: true,
   rules: true,
   failed: true,

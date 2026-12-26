@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { POLICIES, readLines, readRecord, report } from "../site/ommascore.js";
+import { POLICIES, isSuppressed, readLines, readRecord, report } from "../site/ommascore.js";
 import { EXAMPLES } from "../site/examples.js";
 
 const root = new URL("../../", import.meta.url);
@@ -116,6 +116,13 @@ test("the numbers written in the page's text are true", () => {
     const row = new RegExp(`<th scope="row">${id}[\\s\\S]*?</tr>`).exec(html)[0];
     for (const n of [noFail.min_severity, health, coverage]) assert.ok(row.includes(`>${n} `) || row.includes(`>${n}<`), `${id}: ${n}`);
   }
+});
+
+test("a suppression given without the reader: a null end is no end, a bad end holds nothing", () => {
+  const record = (more) => ({ check: "c", weight: 50, suppression: { why: "w", added: "2026-12-01", ...more } });
+  assert.equal(isSuppressed(record({ until: null }), "2026-12-06", POLICIES["strict@1"].score), true);
+  const old = { check: "c", weight: 50, suppression: { why: "w", added: "1969-12-01", until: "never" } };
+  assert.equal(isSuppressed(old, "1969-12-10", POLICIES["strict@1"].score), false);
 });
 
 test("what the schema refuses is refused", () => {

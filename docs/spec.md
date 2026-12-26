@@ -336,6 +336,9 @@ critical cap, a suppression that holds longer, any replaced weight), and its ver
 default before, is therefore looser than default: it lacks the three optional rules and holds a suppression for 90 days
 at every severity. `required_checkers` and `required_checks` are never looser, as no built-in policy sets them.
 
+A verdict made with a policy that names nothing in either list says so: its line holds `no required checks listed`, so
+do its text forms, and the report has `required_listed: false`. The statement changes no rule and no verdict.
+
 Each accept rule, with why it is there, an example that passes and one that fails and how to change it, is in
 [the rule entries](../crates/core/rules.md); `ommascore explain-rule <id>` prints one.
 
@@ -454,7 +457,8 @@ unknown_health = "reject"
 The verdict as data, described by [verdict-report-1.schema.json](../schema/verdict-report-1.schema.json): `schema`,
 `verdict` (`accept` or `reject`), `subject` (`null` for an empty set), `today`, `policy` (`name`, `version`, `hash`,
 `looser_than_default`), `health`, `health_uncapped`, `coverage`, `partial`, `certainty`, `cap` (`null`, or the rule, the number of
-critical fails and `health_max`), `suppressed_count`, `suppressed_weight_share`, `rules` (every rule in the order of
+critical fails and `health_max`), `suppressed_count`, `suppressed_weight_share`, `required_listed` (whether the
+policy names a check or checker that must run; absent in a report of 0.4.0 or older), `rules` (every rule in the order of
 the table above, each with `ok` and a `detail` text for people) and `failed`.
 
 `failed` lists the rules that did not hold, each with the records behind it, in input order:
@@ -488,10 +492,14 @@ For a rejected set an implementation may say which records to fix. Fixing a reco
 without a suppression, weight and confidence kept; only `fail`, `warn`, `unknown` and `error` records can be fixed.
 
 1. A set that is accepted needs nothing: the fix is empty.
-2. Fix every fixable record. If that is still rejected (a required checker or check sent nothing, no records), there is
-   no fix.
+2. Fix every fixable record. If that is still rejected and the policy has `min_certainty`, take out of the fix the
+   `warn`, `unknown` and `error` records whose `confidence` is below it, as such a record turned into a `pass` lowers
+   certainty: one at a time until the set is accepted, every `warn` first, then every `unknown`, then every `error`; of
+   one outcome the lowest `confidence` first and of equal `confidence` the later record first. If the set is never
+   accepted (a required checker or check sent nothing, no records), there is no fix. Not every subset is tried.
 3. Give records back one at a time, ordered by `impact` from the smallest, and of equal impact the later record first;
-   a record stays given back when the set is still accepted.
+   a record stays given back when the set is still accepted. With `min_certainty`, giving one record back can free
+   another, so repeat this step until a pass gives nothing back.
 
 ```text
 impact = max(weight, 1) * c * (1000 - credit)
@@ -524,7 +532,7 @@ suppression are not reported.
 | `fixed` | an old finding with no partner whose check now passes | no |
 | `gone` | an old finding with no partner whose check ran again without stating a pass, and an old `unknown` or `error` with no record now | for a `fail` of a checker that also reports passes |
 | `unverified` | any other old finding with no partner | yes |
-| `unchecked` | an `unknown` or `error` the old run did not have (same check, part and outcome) | yes |
+| `unchecked` | an `unknown` or `error` the old run did not have without an active suppression (same check, part and outcome) | yes |
 | `missing_checks` | an old `pass` or `good` whose check has no record at all in the new run | yes |
 | `no_longer_checked` | an `n-a` or `info` that is all the new run says about an old `pass`, `good`, `fail`, `warn`, `unknown` or `error`, without an active suppression | yes |
 
@@ -611,6 +619,10 @@ file names its records, policy, day and numbers:
 | `fix/02-the-heaviest-warnings.json` | the heaviest warnings, to reach `min_health` |
 | `fix/03-nothing-to-fix.json` | no fix when a required checker sent nothing |
 | `fix/04-the-broken-checker.json` | an `error` must be fixed, an `unknown` may stay |
+| `fix/05-an-unsure-warn-stays.json` | an unsure `warn` is left out, as fixed it would fail `min_certainty` |
+| `fix/06-given-back-on-a-second-pass.json` | giving back an unsure `unknown` frees a `warn` |
+| `fix/07-only-the-error-is-fixed.json` | only the unsure `warn` is left out: the unsure `error` must be fixed |
+| `fix/08-the-warn-leaves-before-the-error.json` | a `warn` is left out before an `error` of lower confidence |
 | `report/01-accept.json` | a whole accepting report |
 | `report/02-reject.json` | a whole rejecting report |
 | `report/03-unknown.json` | a report with unknown health |
@@ -639,3 +651,4 @@ file names its records, policy, day and numbers:
 | `diff/15-swapped-finding.json` | one finding fixed and another added is seen by the `finding` id |
 | `diff/16-finding-that-moved.json` | the same `finding` id on another line is one finding |
 | `diff/17-finding-id-new-since-the-baseline.json` | a baseline without ids pairs with a finding that has one |
+| `diff/18-suppressed-unknown-hides-nothing.json` | an `unknown` suppressed in the old run is new without the suppression |

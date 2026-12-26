@@ -9,7 +9,8 @@ echo '{"subject":"r","check":"c","outcome":"fail","weight":80,"confidence":100}'
 ```
 
 It exits 0 (accept), 1 (reject) or 2 (undecidable). `verdict --json` prints the report as data; `schema` prints the
-JSON Schemas. Everything else is in the
+JSON Schemas; `propose-required [DIR]` proposes the `required_checkers` list from hook and CI files. Without Rust,
+install with `scripts/install.sh` of the repository. Everything else is in the
 [repository README](https://github.com/evocaslab/ommascore#readme).
 
 Licence: MIT or Apache-2.0.

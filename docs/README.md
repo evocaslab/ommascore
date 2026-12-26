@@ -2,6 +2,7 @@
 
 | Where | What |
 | --- | --- |
+| [usage.md](usage.md) | the policy, output forms, importers, bindings and badge, after the Quick start |
 | [rule-shape.md](rule-shape.md) | how a checker names, documents, skips and reports its rules |
 | [checkers.md](checkers.md) | which public checkers emit `check-result/1`, and why not the others |
 | [backlog/](backlog/README.md) | where to report a bug or ask for a feature |

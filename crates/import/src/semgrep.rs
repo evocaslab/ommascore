@@ -41,13 +41,13 @@ pub fn convert(
             maker.about_run("semgrep.error", Outcome::Error, &format!("{what}: {text}"))
         })
         .collect();
-    let clean_run = out.is_empty();
     out.extend(results.iter().map(|r| finding(&maker, r)));
     // A pass needs proof that something was scanned; a run that looked at no file stays unknown.
     let scanned = log["paths"]["scanned"]
         .as_array()
         .is_some_and(|files| !files.is_empty());
-    if clean_run && scanned && !out.is_empty() {
+    // A tool error or an unreadable result is an error record: no pass next to it.
+    if scanned && !out.is_empty() && out.iter().all(|r| r.outcome != Outcome::Error) {
         out.extend(maker.run_finished("semgrep"));
     }
     if out.is_empty() {

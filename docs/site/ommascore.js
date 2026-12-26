@@ -250,7 +250,11 @@ export function isSuppressed(record, today, params) {
   const added = s.added === undefined ? null : dayNumber(s.added);
   if (now === null || added === null) return false;
   let last = added + suppressionDays(weightOf(record, params), params?.suppression_days);
-  if (s.until !== undefined) last = Math.min(last, dayNumber(s.until));
+  if (s.until !== undefined && s.until !== null) {
+    const until = dayNumber(s.until);
+    if (until === null) return false;
+    last = Math.min(last, until);
+  }
   return now >= added && now <= last;
 }
 
@@ -514,6 +518,7 @@ export function report(records, chosen, today) {
     cap: health.cap,
     suppressed_count: health.suppressedCount,
     suppressed_weight_share: health.suppressedWeightShare,
+    required_listed: (a.required_checkers?.length ?? 0) + (a.required_checks?.length ?? 0) > 0,
     ...(replaced.length > 0 ? { replaced_weights: replaced } : {}),
     rules,
     failed: rules
