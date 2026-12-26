@@ -1464,7 +1464,7 @@ mod tests {
     #[test]
     fn dropping_a_requirement_or_a_weight_is_looser() {
         let weighted =
-            STRICT_TOML.replace("[accept]", "[score.check_weights]\n\"a\" = 90\n\n[accept]");
+            STRICT_TOML.replace("[accept]", "[score.weights.checks]\n\"a\" = 90\n\n[accept]");
         let bases = [
             requiring(r#"required_checkers = ["clippy"]"#),
             requiring(r#"required_checks = ["sec"]"#),

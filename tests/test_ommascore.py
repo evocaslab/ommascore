@@ -424,5 +424,5 @@ def test_dropping_a_requirement_is_looser(rule: str) -> None:
 
 
 def test_dropping_a_weight_is_looser() -> None:
-    head = 'name = "p"\nversion = 1\nextends = "strict@2"\n[score.check_weights]\n'
+    head = 'name = "p"\nversion = 1\nextends = "strict@2"\n[score.weights.checks]\n'
     assert Policy.builtin("strict@2").is_looser_than(Policy.parse(f'{head}"a" = 90\n'))
