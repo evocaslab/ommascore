@@ -465,3 +465,10 @@ fn record_2_puts_the_line_in_location_and_keeps_the_advice() {
         (&None, &None, &None)
     );
 }
+
+#[test]
+fn junit_blank_message_leaves_the_element_text_as_evidence() {
+    let xml = r#"<testsuite><testcase classname="a" name="b"><failure message=" ">expected 200</failure></testcase></testsuite>"#;
+    let records = run(Format::Junit, xml);
+    assert_eq!(records[0].evidence.as_deref(), Some("expected 200"));
+}

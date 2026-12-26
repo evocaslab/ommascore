@@ -291,3 +291,12 @@ fn record_2_keeps_a_finding_itself_when_lines_move() {
     assert_eq!((one.schema, one.finding, one.location), (None, None, None));
     assert_eq!(one.part.map(|p| p.id).as_deref(), Some("src/a.rs:3"));
 }
+
+#[test]
+fn an_unreadable_result_gives_no_listed_rule_a_pass() {
+    let tool = json!({"driver": {"name": "t", "rules": [{"id": "quiet"}]}});
+    let run = json!({"tool": tool, "results": [{"message": {"text": "no rule"}}]});
+    let got = convert(&log(run), &options(true)).unwrap();
+    let seen: Vec<_> = got.iter().map(|r| (r.check.as_str(), r.outcome)).collect();
+    assert_eq!(seen, [("sarif.unreadable-result", Outcome::Error)]);
+}

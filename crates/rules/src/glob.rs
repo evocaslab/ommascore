@@ -46,4 +46,13 @@ mod tests {
         assert!(!matches("*.Dockerfile", "a/x.Dockerfile"));
         assert!(matches("**", "."));
     }
+
+    #[test]
+    fn many_wildcards_do_not_take_exponential_time() {
+        let started = std::time::Instant::now();
+        assert!(!matches("*a*a*a*a*a*a*a*a*b", &"a".repeat(40)));
+        let deep = "a/".repeat(40);
+        assert!(!matches("**/a/**/a/**/a/**/a/**/a/**/a/**/a/b", &deep));
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    }
 }

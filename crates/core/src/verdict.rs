@@ -1446,4 +1446,22 @@ mod tests {
             Err(PolicyError::Threshold("min_health"))
         );
     }
+
+    #[test]
+    fn dropping_a_requirement_or_a_weight_is_looser() {
+        let weighted =
+            STRICT_TOML.replace("[accept]", "[score.check_weights]\n\"a\" = 90\n\n[accept]");
+        let bases = [
+            requiring(r#"required_checkers = ["clippy"]"#),
+            requiring(r#"required_checks = ["sec"]"#),
+            Policy::parse(&weighted).unwrap(),
+        ];
+        let plain = requiring("");
+        for base in &bases {
+            assert!(plain.is_looser_than(base));
+        }
+        // a checker's version is not part of the requirement
+        let versioned = requiring(r#"required_checkers = ["clippy 1.0"]"#);
+        assert!(!versioned.is_looser_than(&bases[0]));
+    }
 }
