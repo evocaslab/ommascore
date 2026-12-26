@@ -180,6 +180,7 @@ Generated from `needs.yaml` (`needs render`).
 | `cargo-nextest` (tool) | develop, test, ci | required | runs the Rust tests (just q-test) |
 | `cargo-deny` (tool) | develop, ci, release | required | advisories, licenses, bans and sources of the Rust dependencies (just q-deny) |
 | `pypi.org,files.pythonhosted.org,github.com,index.crates.io,static.crates.io` (network) | develop, test, ci, release | required | uv sync, cargo fetch, the hook repos and the cargo-deny advisory database are fetched on first use |
+| `api.github.com` (network) | develop | optional | the research script fetches public check data (scripts/research/verdict_trouble.py) |
 | `crates.io` (network) | release | required | the release asks which crates are there, then uploads (docs/RELEASING.md) |
 <!-- needs:end -->
 
