@@ -90,7 +90,7 @@ goal: choose or write the rules and see what decided
 why: so that a looser rule set is visible and an old result can be judged again
 status: built
 accept:
-  - gwt: Given no policy, when a verdict is made, then the default is strict@1.
+  - gwt: Given no policy, when a verdict is made, then the default is strict@2.
     test: cli_uses_strict_when_no_policy_is_named
   - gwt: Given a looser policy, when a verdict is printed, then the line says it is looser than the default.
     test: cli_says_when_a_policy_is_looser_than_the_default

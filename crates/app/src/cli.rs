@@ -1,4 +1,4 @@
-//! The command line: `verdict`, `diff` and `schema`. Reads, prints and returns an exit code; the judging is in the core
+//! The command line: `verdict`, `diff`, `explain-rule`, `propose-required` and `schema`. Reads, prints and returns an exit code; the judging is in the core
 //! crate.
 //!
 //! Exit codes: 0 accept, 1 reject, 2 the tool could not decide (bad input or date, records of more than one subject,
@@ -6,14 +6,18 @@
 
 use std::fmt::Write as _;
 use std::io::{Read, Write};
+use std::path::Path;
 
-use ommascore_core::render::{badge, explain, markdown, sarif};
+use ommascore_core::render::{area_line, badge, explain, fix_hint, markdown, sarif};
+use ommascore_core::rules::{rule_doc, rule_docs};
 use ommascore_core::{
-    CheckResult, PartHealth, by_part, by_subject, check_result_schema, diff, diff_report_schema,
-    report, verdict, verdict_report_schema,
+    CheckResult, PartHealth, Report, by_area, by_part, by_subject, check_result_2_schema,
+    check_result_schema, diff, diff_report_schema, minimal_fix, report, verdict,
+    verdict_report_schema, weakest_area,
 };
 
 use crate::input::{By, Format, Options, records};
+use crate::propose::propose;
 
 const USAGE: &str = "usage:
   ommascore verdict [--json] [--by part|subject] [--policy NAME@VERSION | --policy-file FILE] [--today YYYY-MM-DD]
@@ -22,17 +26,24 @@ const USAGE: &str = "usage:
       prints one line, or with --json one verdict-report/1 object with the records behind each failed rule;
       --by part adds the health of each part; --by subject judges every subject of a mixed file, one line each;
       exit 0 accept, 1 reject, 2 undecidable (nothing on stdout)
+      a policy file with [areas] adds the health of each area and names the weakest one
   ommascore verdict --format line|json|explain|markdown|sarif|badge ...
       the same verdict as: one line, a verdict-report/1 object, a plain-text explanation (why, and what would change
       it), a Markdown summary for a pull request, a SARIF 2.1.0 log of the failures, or a shields.io badge endpoint
   ommascore explain [verdict options] [FILE|-]
       the same as verdict --format explain
+  ommascore explain-rule [ID]
+      prints what one accept rule checks, why, a passing and a failing example and how to change it;
+      without ID, lists the rule ids
   ommascore diff [--json] [--policy NAME@VERSION | --policy-file FILE] [--today YYYY-MM-DD] OLD NEW
-      compares two runs of one subject (- for one of them reads stdin): prints the new, fixed and unverified findings
-      and the health change, or with --json one diff-report/1 object;
+      compares two runs of one subject (- for one of them reads stdin): prints the new, fixed and unverified findings,
+      the checks that are gone and the health change, or with --json one diff-report/1 object;
       exit 0 nothing new, 1 a new failure or something no longer checked, 2 undecidable
-  ommascore schema [record|verdict|diff]
-      prints the JSON Schema of one record (the default), of the verdict report or of the diff report
+  ommascore schema [record|record-2|verdict|diff]
+      prints the JSON Schema of one record (the default, version 1), of a version 2 record, of the verdict or diff report
+  ommascore propose-required [DIR]
+      reads the hook and CI files of DIR (default .) and prints a policy file whose required_checkers names the
+      checks they run; what it cannot recognise is listed in comments; exit 2 when it finds no such file
   ommascore --version
       prints the version and the commit it was built from
   ommascore --help
@@ -60,7 +71,7 @@ pub fn run(
     let result = match command {
         Some("--version") => return say(out, &format!("ommascore {VERSION}"), 0),
         Some("--help" | "-h" | "help") => return say(out, USAGE, 0),
-        Some("verdict" | "explain" | "diff" | "schema")
+        Some("verdict" | "explain" | "explain-rule" | "propose-required" | "diff" | "schema")
             if args[1..].iter().any(|a| a == "--help" || a == "-h") =>
         {
             return say(out, USAGE, 0);
@@ -69,6 +80,7 @@ pub fn run(
             let schema = match args[1..] {
                 [] => check_result_schema(),
                 [ref which] if which == "record" => check_result_schema(),
+                [ref which] if which == "record-2" => check_result_2_schema(),
                 [ref which] if which == "verdict" => verdict_report_schema(),
                 [ref which] if which == "diff" => diff_report_schema(),
                 _ => return say(err, USAGE, 2),
@@ -76,6 +88,14 @@ pub fn run(
             let text = serde_json::to_string_pretty(&schema).unwrap_or_default();
             return say(out, &text, 0);
         }
+        Some("explain-rule") => match explain_rule(&args[1..]) {
+            Ok(text) => return say(out, &text, 0),
+            Err(msg) => return say(err, &format!("ommascore: {msg}"), 2),
+        },
+        Some("propose-required") => match propose_required(&args[1..]) {
+            Ok(text) => return say(out, &text, 0),
+            Err(msg) => return say(err, &format!("ommascore: {msg}"), 2),
+        },
         Some("verdict") => verdict_command(&args[1..], read_file, stdin),
         Some("explain") => {
             // `explain` is `verdict --format explain`.
@@ -89,6 +109,26 @@ pub fn run(
     match result {
         Ok(v) => say(out, &v.text, v.code),
         Err(msg) => say(err, &format!("ommascore: {msg}"), 2),
+    }
+}
+
+/// The entry of one accept rule, or the list of ids.
+fn explain_rule(args: &[String]) -> Result<String, String> {
+    let ids = || rule_docs().map(|(id, _)| id).collect::<Vec<_>>().join("\n");
+    match args {
+        [] => Ok(ids()),
+        [id] => rule_doc(id)
+            .map(|body| format!("{id}\n\n{body}"))
+            .ok_or_else(|| format!("unknown rule {id:?}; the rules are:\n{}", ids())),
+        _ => Err(format!("explain-rule takes one rule id\n{USAGE}")),
+    }
+}
+
+fn propose_required(args: &[String]) -> Result<String, String> {
+    match args {
+        [] => propose(Path::new(".")),
+        [dir] if !dir.starts_with('-') => propose(Path::new(dir)),
+        _ => Err(format!("propose-required takes one folder\n{USAGE}")),
     }
 }
 
@@ -132,7 +172,8 @@ fn verdict_command(
         if !all.text.is_empty() {
             all.text.push('\n');
         }
-        if let Some(first) = group.first().filter(|_| !o.json) {
+        // A prefix would break the other formats: they name the subject themselves, a badge in its label.
+        if let Some(first) = group.first().filter(|_| o.format == Format::Line) {
             all.text.push_str(&first.subject);
             all.text.push_str(": ");
         }
@@ -140,6 +181,21 @@ fn verdict_command(
         all.code = all.code.max(one.code);
     }
     Ok(all)
+}
+
+/// The badge endpoint as JSON; under `--by subject` its label names the subject, or several badges look the same.
+fn badge_json(r: &Report, by_subject: bool) -> serde_json::Result<String> {
+    let badge = badge(r);
+    match r.subject.as_deref().filter(|_| by_subject) {
+        Some(subject) => {
+            let mut value = serde_json::to_value(&badge)?;
+            if let Some(label) = value.get_mut("label") {
+                *label = format!("{} {subject}", badge.label).into();
+            }
+            serde_json::to_string(&value)
+        }
+        None => serde_json::to_string(&badge),
+    }
 }
 
 /// The verdict on the records of one subject, as a line or a JSON report.
@@ -152,10 +208,18 @@ fn judge(results: &[CheckResult], o: &Options) -> Result<Done, String> {
         let mut r = report(results, &o.policy, &o.today).map_err(|e| e.to_string())?;
         r.parts = parts;
         let text = match o.format {
+            Format::Explain if r.exit_code() != 0 => {
+                let fix = minimal_fix(results, &o.policy, &o.today).map_err(|e| e.to_string())?;
+                Ok(format!(
+                    "{}\n\n{}",
+                    explain(&r).trim_end(),
+                    fix_hint(results, fix.as_deref())
+                ))
+            }
             Format::Explain => Ok(explain(&r).trim_end().to_owned()),
             Format::Markdown => Ok(markdown(&r).trim_end().to_owned()),
             Format::Sarif => serde_json::to_string(&sarif(&r)),
-            Format::Badge => serde_json::to_string(&badge(&r)),
+            Format::Badge => badge_json(&r, o.by == Some(By::Subject)),
             Format::Json | Format::Line => serde_json::to_string(&r),
         }
         .map_err(|e| format!("report: {e}"))?;
@@ -166,6 +230,14 @@ fn judge(results: &[CheckResult], o: &Options) -> Result<Done, String> {
     }
     let v = verdict(results, &o.policy, &o.today).map_err(|e| e.to_string())?;
     let mut text = v.to_string();
+    let areas =
+        by_area(results, &o.policy.areas, &o.policy.score, &o.today).map_err(|e| e.to_string())?;
+    for area in &areas {
+        write!(text, "\n  {}", area_line(area)).map_err(|e| e.to_string())?;
+    }
+    if let Some(name) = weakest_area(&areas).and_then(|a| a.area.as_ref()) {
+        write!(text, "\n  weakest area: {name}").map_err(|e| e.to_string())?;
+    }
     for part in parts.iter().flatten() {
         write!(text, "\n  {}", part_line(part)).map_err(|e| e.to_string())?;
     }
@@ -269,6 +341,10 @@ mod tests {
         let (code, out, _) = go(&["explain", "--today", "2026-12-06"], &both());
         assert_eq!(code, 1, "{out}");
         assert!(out.contains("Not held: no_fail_at"), "{out}");
+        assert!(
+            out.contains("Minimal fix: make these 1 record(s) pass"),
+            "{out}"
+        );
         let (code2, out2, _) = go(
             &["verdict", "--format", "explain", "--today", "2026-12-06"],
             &both(),
@@ -328,7 +404,7 @@ mod tests {
     fn exit_0_on_accept() {
         let (code, out, _) = go(&["verdict", "--today", "2026-12-06"], PASS);
         assert_eq!(code, 0, "{out}");
-        assert!(out.starts_with("verdict: accept (policy strict@1"), "{out}");
+        assert!(out.starts_with("verdict: accept (policy strict@2"), "{out}");
     }
 
     #[test]
@@ -339,7 +415,7 @@ mod tests {
         );
         assert_eq!(code, 1);
         assert!(
-            out.contains("policy strict@1") && out.contains("no_fail_at"),
+            out.contains("policy strict@2") && out.contains("no_fail_at"),
             "{out}"
         );
     }
@@ -423,6 +499,34 @@ mod tests {
     }
 
     #[test]
+    fn a_policy_with_areas_adds_each_area_and_names_the_weakest() {
+        let records = concat!(
+            r#"{"subject":"r","check":"a","checker":"ruff 1.0","outcome":"pass","weight":10,"confidence":100}"#,
+            "\n",
+            r#"{"subject":"r","check":"b","checker":"gitleaks","outcome":"fail","weight":30,"confidence":100}"#,
+            "\n",
+            r#"{"subject":"r","check":"c","outcome":"pass","weight":60,"confidence":100}"#,
+        );
+        let policy = "name = \"p\"\nversion = 1\nextends = \"strict@2\"\n\n\
+                      [areas.checkers]\nruff = \"style\"\ngitleaks = \"security\"\n";
+        let read = |_: &str| -> std::io::Result<String> { Ok(policy.to_owned()) };
+        let args = ["--policy-file", "p.toml", "--today", "2026-12-06"].map(str::to_owned);
+        let done = verdict_command(&args, &read, &mut records.as_bytes()).unwrap();
+        let lines: Vec<&str> = done.text.lines().skip(1).collect();
+        assert_eq!(
+            lines,
+            [
+                "  area style: health 100; coverage 100 %; 1 record(s)",
+                "  area security: health 0; coverage 100 %; 1 record(s)",
+                "  no area given: health 100; coverage 100 %; 1 record(s)",
+                "  weakest area: security",
+            ],
+            "{}",
+            done.text
+        );
+    }
+
+    #[test]
     fn by_part_adds_the_health_of_each_part() {
         let in_core = FAIL.replace('}', r#","part":{"kind":"component","id":"core"}}"#);
         let input = format!("{PASS}\n{in_core}");
@@ -485,7 +589,7 @@ mod tests {
             &format!("{heavy}\n{FAIL}"),
         );
         assert_eq!(code, 0, "{out}");
-        assert!(out.contains("looser than default strict@1"), "{out}");
+        assert!(out.contains("looser than default strict@2"), "{out}");
     }
 
     #[test]
@@ -537,6 +641,7 @@ mod tests {
             vec!["verdict", "--help"],
             vec!["diff", "--help"],
             vec!["schema", "-h"],
+            vec!["explain-rule", "--help"],
         ] {
             let (code, out, err) = go(&args, "");
             assert_eq!(code, 0, "{args:?}: {err}");
@@ -564,5 +669,15 @@ mod tests {
         let (code, out, _) = go(&["schema"], "");
         assert_eq!(code, 0);
         serde_json::from_str::<serde_json::Value>(&out).unwrap();
+    }
+
+    #[test]
+    fn explain_rule_prints_one_entry_or_the_ids() {
+        let (code, out, _) = go(&["explain-rule"], "");
+        assert!(code == 0 && out.contains("min_certainty"), "{out}");
+        let (code, out, _) = go(&["explain-rule", "min_certainty"], "");
+        assert!(code == 0 && out.contains("**Why:**"), "{out}");
+        let (code, _, err) = go(&["explain-rule", "nothing"], "");
+        assert!(code == 2 && err.contains("min_health"), "{err}");
     }
 }

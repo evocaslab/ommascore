@@ -8,8 +8,10 @@ use std::fmt::Write as _;
 use serde::Serialize;
 use serde_json::{Value, json};
 
+use crate::health::AreaHealth;
 use crate::record::CheckResult;
 use crate::report::{Decision, FailedRule, Report};
+use crate::verdict::NO_REQUIRED_LIST;
 
 /// The SARIF version `sarif()` writes.
 pub const SARIF_VERSION: &str = "2.1.0";
@@ -56,8 +58,35 @@ fn remedy(rule: &str) -> &'static str {
         "unknown_health" => {
             "Give at least one record that can be weighed: health cannot be unknown."
         }
+        "max_suppressed_share" => {
+            "Fix suppressed records and remove their suppressions until the share is within the maximum."
+        }
+        "min_checker_health" => {
+            "Fix the failing records of each named checker: its own health must reach the policy minimum."
+        }
+        "min_certainty" => {
+            "Check the unsure records again with a better method: certainty must reach the policy minimum."
+        }
         _ => "See the policy for this rule.",
     }
+}
+
+/// The text `explain` adds to a reject: the records of [`crate::minimal_fix`] (positions in `results`), or why there
+/// are none.
+#[must_use]
+pub fn fix_hint(results: &[CheckResult], fix: Option<&[usize]>) -> String {
+    let Some(fix) = fix else {
+        return "No fix of these records alone turns it to accept: something the policy asks for sent nothing."
+            .to_owned();
+    };
+    let mut text = format!(
+        "Minimal fix: make these {} record(s) pass and it turns to accept (each one is needed):",
+        fix.len()
+    );
+    for r in fix.iter().filter_map(|i| results.get(*i)) {
+        put!(text, "\n  {}", record_line(r));
+    }
+    text
 }
 
 fn verdict_word(r: &Report) -> &'static str {
@@ -88,13 +117,40 @@ fn record_line(r: &CheckResult) -> String {
         .evidence
         .as_ref()
         .map_or_else(String::new, |e| format!(" - {e}"));
+    let more: String = [("at", &r.location), ("fix", &r.fix), ("see", &r.url)]
+        .iter()
+        .filter_map(|(label, value)| value.as_ref().map(|v| format!("; {label} {v}")))
+        .collect();
     format!(
-        "{}{part}: {} (weight {}, confidence {}){evidence}",
+        "{}{part}: {} (weight {}, confidence {}){evidence}{more}",
         r.check,
         outcome_word(r),
         r.weight,
         r.confidence
     )
+}
+
+/// `health 80; coverage 100 %; 2 record(s)`, unknown said as such.
+fn area_numbers(a: &AreaHealth) -> String {
+    let coverage = a
+        .coverage
+        .map_or_else(|| "unknown".to_owned(), |c| format!("{c} %"));
+    let partial = if a.partial { " partial" } else { "" };
+    format!(
+        "health {}; coverage {coverage}{partial}; {} record(s)",
+        number(a.health),
+        a.records
+    )
+}
+
+/// `area security: health 80; ...`, or `no area given: ...` for the records without one.
+#[must_use]
+pub fn area_line(a: &AreaHealth) -> String {
+    let name = a
+        .area
+        .as_ref()
+        .map_or_else(|| "no area given".to_owned(), |n| format!("area {n}"));
+    format!("{name}: {}", area_numbers(a))
 }
 
 /// The first lines every text form starts with: the verdict, the policy, health and coverage.
@@ -121,6 +177,39 @@ fn headline(r: &Report) -> String {
     if r.partial {
         text.push_str("; partial (under 50 % checked)");
     }
+    if let Some(weakest) = &r.weakest_area {
+        put!(text, "; weakest area {weakest}");
+    }
+    if !r.required_listed {
+        put!(text, "; {NO_REQUIRED_LIST}");
+    }
+    if let Some(base) = &r.policy.base {
+        put!(text, "; extends {base}");
+        let each: Vec<String> = r
+            .policy
+            .changes
+            .iter()
+            .map(|c| {
+                let looser = if c.looser { " (looser)" } else { "" };
+                format!("{} {} -> {}{looser}", c.key, c.from, c.to)
+            })
+            .collect();
+        if !each.is_empty() {
+            put!(text, " with {}", each.join(", "));
+        }
+    }
+    if !r.replaced_weights.is_empty() {
+        let each: Vec<String> = r
+            .replaced_weights
+            .iter()
+            .map(|w| format!("{} {} -> {}", w.check, w.from, w.to))
+            .collect();
+        put!(
+            text,
+            "; weights replaced by the policy: {}",
+            each.join(", ")
+        );
+    }
     text
 }
 
@@ -132,6 +221,9 @@ fn headline(r: &Report) -> String {
 pub fn explain(r: &Report) -> String {
     let mut text = headline(r);
     text.push('\n');
+    for a in &r.areas {
+        putln!(text, "  {}", area_line(a));
+    }
     if r.failed.is_empty() {
         text.push_str("Every rule of the policy holds:\n");
         for rule in &r.rules {
@@ -167,6 +259,14 @@ pub fn markdown(r: &Report) -> String {
         verdict_word(r),
         headline(r)
     );
+    if !r.areas.is_empty() {
+        text.push_str("| Area | Result |\n| --- | --- |\n");
+        for a in &r.areas {
+            let name = a.area.as_deref().unwrap_or("no area given");
+            putln!(text, "| {} | {} |", cell(name), area_numbers(a));
+        }
+        text.push('\n');
+    }
     text.push_str("| Rule | Holds | Detail |\n| --- | --- | --- |\n");
     for rule in &r.rules {
         putln!(
@@ -342,11 +442,16 @@ mod tests {
             rec("b", "pass", 60),
             rec("d", "fail", 40),
         ];
-        report(&rs, &Policy::strict(), "2026-12-06").unwrap()
+        report(&rs, &Policy::builtin("strict@1").unwrap(), "2026-12-06").unwrap()
     }
 
     fn accepted() -> Report {
-        report(&[rec("a", "pass", 60)], &Policy::strict(), "2026-12-06").unwrap()
+        report(
+            &[rec("a", "pass", 60)],
+            &Policy::builtin("strict@1").unwrap(),
+            "2026-12-06",
+        )
+        .unwrap()
     }
 
     #[test]
@@ -393,7 +498,7 @@ mod tests {
 
     #[test]
     fn unknown_health_is_a_grey_badge_never_green() {
-        let r = report(&[], &Policy::strict(), "2026-12-06").unwrap();
+        let r = report(&[], &Policy::builtin("strict@1").unwrap(), "2026-12-06").unwrap();
         let b = badge(&r);
         assert_eq!(b.message, "reject unknown");
         assert_eq!(b.color, "lightgrey");
@@ -427,7 +532,7 @@ mod tests {
 
     #[test]
     fn a_rule_that_fails_for_want_of_records_still_gets_a_result() {
-        let r = report(&[], &Policy::strict(), "2026-12-06").unwrap();
+        let r = report(&[], &Policy::builtin("strict@1").unwrap(), "2026-12-06").unwrap();
         let log = sarif(&r);
         assert!(
             !log["runs"][0]["results"].as_array().unwrap().is_empty(),

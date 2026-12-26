@@ -12,6 +12,7 @@ pub fn convert(
     input: &str,
     subject: &str,
     clean_pass: bool,
+    version_2: bool,
 ) -> Result<Vec<CheckResult>, ImportError> {
     let lines = json_lines(input)?;
     if !lines.iter().any(|l| l["type"].is_string()) {
@@ -24,13 +25,19 @@ pub fn convert(
         subject,
         checker: "cargo-deny",
         clean_pass,
+        version_2,
     };
     let mut out: Vec<CheckResult> = lines
         .iter()
         .filter(|l| l["type"].as_str() == Some("diagnostic"))
         .filter_map(|l| diagnostic(&maker, &l["fields"]))
         .collect();
-    if !lines.iter().any(|l| l["type"].as_str() == Some("summary")) {
+    if lines.iter().any(|l| l["type"].as_str() == Some("summary")) {
+        // A diagnostic that could not be read is an error: no pass next to it, as its check may not have been seen.
+        if !out.is_empty() && out.iter().all(|r| r.outcome != Outcome::Error) {
+            out.extend(maker.run_finished("deny"));
+        }
+    } else {
         out.push(maker.about_run(
             "deny.run",
             Outcome::Error,
@@ -51,11 +58,11 @@ pub fn convert(
 fn diagnostic(maker: &Maker<'_>, fields: &Value) -> Option<CheckResult> {
     let check = str_of(fields, "code").unwrap_or("deny.diagnostic");
     let text = fields["message"].as_str().unwrap_or_default();
-    let (outcome, weight) = match fields["severity"].as_str()? {
-        "error" => (Outcome::Fail, 80),
-        "warning" => (Outcome::Warn, 40),
-        "note" => (Outcome::Info, 0),
-        "help" => return None,
+    let (outcome, weight) = match fields["severity"].as_str() {
+        Some("error") => (Outcome::Fail, 80),
+        Some("warning") => (Outcome::Warn, 40),
+        Some("note") => (Outcome::Info, 0),
+        Some("help") => return None,
         other => {
             let why = format!("unreadable: unknown severity {other:?}: {text}");
             return Some(maker.about_run(check, Outcome::Error, &why));
@@ -71,5 +78,8 @@ fn diagnostic(maker: &Maker<'_>, fields: &Value) -> Option<CheckResult> {
             parent: None,
         }
     });
+    // Two advisories of one crate are two findings of one check.
+    record.finding = maker.detail(str_of(&fields["advisory"], "id"));
+    record.url = maker.detail(str_of(&fields["advisory"], "url"));
     Some(record)
 }

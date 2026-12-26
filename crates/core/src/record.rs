@@ -1,4 +1,8 @@
-//! The `check-result/1` record: one result of one check on one subject.
+//! The `check-result/1` and `check-result/2` records: one result of one check on one subject.
+//!
+//! Version 2 is version 1 plus the optional `finding`, `location`, `fix` and `url`, and a `flag:<name>` kind of
+//! `suppression.where`; it names itself with `"schema": "check-result/2"` (decision 0007). A record without `schema`
+//! is version 1 and may hold none of them.
 //!
 //! Five fields carry the meaning (`outcome`, `weight`, `confidence`, `part`, `suppression`); the rest is identity.
 //! Polarity is derived from the outcome and never stored, so a record cannot contradict itself.
@@ -19,6 +23,9 @@ use crate::date::{day_number, is_calendar_date};
 
 /// The schema id written into every record set and schema file.
 pub const SCHEMA_ID: &str = "check-result/1";
+
+/// The schema id a version 2 record carries in its `schema` field.
+pub const SCHEMA_ID_2: &str = "check-result/2";
 
 /// What happened when the check ran.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
@@ -181,7 +188,7 @@ pub struct Suppression {
     pub until: Option<String>,
     /// The `where` key: `file:<path>`, `inline:<path:line>` or `baseline:<file>`.
     #[serde(default, rename = "where", skip_serializing_if = "Option::is_none")]
-    #[schemars(regex(pattern = r"^(file|inline|baseline):[\s\S]"))]
+    #[schemars(regex(pattern = WHERE_PATTERN_2))]
     pub location: Option<String>,
     /// The state the writing tool saw. It can end a suppression, never revive one: [`Suppression::state`] decides.
     #[serde(
@@ -194,16 +201,30 @@ pub struct Suppression {
 
 const WHERE_PREFIXES: [&str; 3] = ["file:", "inline:", "baseline:"];
 
+/// The kind of `suppression.where` that only version 2 has: a skip given to one run by a command flag.
+const FLAG_PREFIX: &str = "flag:";
+
+/// What `suppression.where` may be in version 1 and in version 2.
+pub(crate) const WHERE_PATTERN_1: &str = r"^(file|inline|baseline):[\s\S]";
+pub(crate) const WHERE_PATTERN_2: &str = r"^(file|inline|baseline|flag):[\s\S]";
+
 impl Suppression {
     /// Where the suppression stands on `today` (`YYYY-MM-DD`). Anything that is not a calendar date, in `today`,
     /// `added` or `until`, means it does not hold (fail closed).
     #[must_use]
     pub fn state(&self, today: &str) -> SuppressionState {
+        self.state_within(today, MAX_SUPPRESSION_DAYS)
+    }
+
+    /// [`Suppression::state`] when it may hold at most `days` days after `added` (never more than
+    /// [`MAX_SUPPRESSION_DAYS`]), as a policy's `[score.suppression_days]` asks.
+    #[must_use]
+    pub fn state_within(&self, today: &str, days: u16) -> SuppressionState {
         if self.why.as_deref().is_none_or(|w| w.trim().is_empty()) {
             return SuppressionState::NoReason;
         }
         match self.state {
-            Some(SuppressionState::Active) | None if self.in_window(today) => {
+            Some(SuppressionState::Active) | None if self.in_window(today, days) => {
                 SuppressionState::Active
             }
             Some(SuppressionState::Active) | None => SuppressionState::Expired,
@@ -218,14 +239,14 @@ impl Suppression {
     }
 
     /// True when `today` is between `added` and the earlier of `until` and the cap.
-    fn in_window(&self, today: &str) -> bool {
+    fn in_window(&self, today: &str, days: u16) -> bool {
         let (Some(today), Some(added)) = (
             day_number(today),
             self.added.as_deref().and_then(day_number),
         ) else {
             return false;
         };
-        let cap = added + i32::from(MAX_SUPPRESSION_DAYS);
+        let cap = added + i32::from(days.min(MAX_SUPPRESSION_DAYS));
         let last = match self.until.as_deref() {
             None => cap,
             Some(until) => match day_number(until) {
@@ -236,8 +257,8 @@ impl Suppression {
         (added..=last).contains(&today)
     }
 
-    /// Refuse a date that is not a calendar date and a `where` of no known kind.
-    fn validate(&self) -> Result<(), RecordError> {
+    /// Refuse a date that is not a calendar date and a `where` of no kind the record's version knows.
+    fn validate(&self, version_2: bool) -> Result<(), RecordError> {
         for (field, value) in [
             ("suppression.added", &self.added),
             ("suppression.until", &self.until),
@@ -251,18 +272,21 @@ impl Suppression {
                 });
             }
         }
-        if let Some(place) = &self.location
-            && !WHERE_PREFIXES
-                .iter()
-                .any(|p| place.strip_prefix(p).is_some_and(|rest| !rest.is_empty()))
-        {
-            return Err(RecordError::Where(place.clone()));
+        if let Some(place) = &self.location {
+            let named = |p: &&str| place.strip_prefix(p).is_some_and(|rest| !rest.is_empty());
+            if !(WHERE_PREFIXES.iter().any(named) || (version_2 && named(&FLAG_PREFIX))) {
+                return Err(if version_2 {
+                    RecordError::Where2(place.clone())
+                } else {
+                    RecordError::Where(place.clone())
+                });
+            }
         }
         Ok(())
     }
 }
 
-/// One result of one check on one subject (`check-result/1`).
+/// One result of one check on one subject (`check-result/1` or `check-result/2`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(transform = add_severity_alias)]
@@ -296,6 +320,23 @@ pub struct CheckResult {
     /// A suppression, when the record was looked away from on purpose.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suppression: Option<Suppression>,
+    /// The record version: `check-result/2`, or absent for `check-result/1`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(regex(pattern = r"^check-result/2$"))]
+    pub schema: Option<String>,
+    /// Which finding of the check this is (version 2): an id that stays when lines move, part of its identity in `diff`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(regex(pattern = NOT_BLANK_PATTERN))]
+    pub finding: Option<String>,
+    /// Where in the part (version 2), such as `path:line`; not part of the identity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub location: Option<String>,
+    /// How to fix it (version 2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fix: Option<String>,
+    /// The page of the rule or of the finding (version 2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
 }
 
 /// Tell the schema about the legacy `severity` key, which serde reads as an alias of `weight`: exactly one of the two
@@ -348,6 +389,17 @@ pub enum RecordError {
     /// `suppression.where` names no known source.
     #[error("suppression.where {0:?} is not file:<path>, inline:<path:line> or baseline:<file>")]
     Where(String),
+    /// The same in a version 2 record.
+    #[error(
+        "suppression.where {0:?} is not file:<path>, inline:<path:line>, baseline:<file> or flag:<name>"
+    )]
+    Where2(String),
+    /// `schema` names a version this reader does not know.
+    #[error("schema {0:?} is not check-result/2 (a record without schema is check-result/1)")]
+    Schema(String),
+    /// A version 2 field in a record that does not say it is version 2.
+    #[error("{0} is a check-result/2 field and the record has no \"schema\": \"check-result/2\"")]
+    NeedsVersion2(&'static str),
 }
 
 impl CheckResult {
@@ -368,9 +420,29 @@ impl CheckResult {
         if self.check.trim().is_empty() {
             return Err(RecordError::Empty("check"));
         }
+        let version_2 = match self.schema.as_deref() {
+            None => false,
+            Some(SCHEMA_ID_2) => true,
+            Some(other) => return Err(RecordError::Schema(other.to_owned())),
+        };
+        if !version_2 {
+            for (field, value) in [
+                ("finding", &self.finding),
+                ("location", &self.location),
+                ("fix", &self.fix),
+                ("url", &self.url),
+            ] {
+                if value.is_some() {
+                    return Err(RecordError::NeedsVersion2(field));
+                }
+            }
+        }
+        if self.finding.as_deref().is_some_and(|f| f.trim().is_empty()) {
+            return Err(RecordError::Empty("finding"));
+        }
         self.suppression
             .as_ref()
-            .map_or(Ok(()), Suppression::validate)
+            .map_or(Ok(()), |s| s.validate(version_2))
     }
 
     /// The severity label of a bad result (`fail`, `warn`), derived from the weight; none on any other outcome, so no
@@ -397,8 +469,13 @@ mod tests {
 
     fn record(outcome: Outcome, weight: u8) -> CheckResult {
         CheckResult {
+            schema: None,
             subject: "repo".into(),
             check: "c".into(),
+            finding: None,
+            location: None,
+            fix: None,
+            url: None,
             checker: None,
             outcome,
             weight,
@@ -570,6 +647,27 @@ mod tests {
                 "{today:?}"
             );
         }
+    }
+
+    #[test]
+    fn version_2_fields_and_the_flag_skip_need_the_version_named() {
+        let mut r = record(Outcome::Fail, 50);
+        r.finding = Some("a".into());
+        assert_eq!(r.validate(), Err(RecordError::NeedsVersion2("finding")));
+        r.schema = Some(SCHEMA_ID_2.into());
+        assert_eq!(r.validate(), Ok(()));
+        let mut s = sup("r", Some("2026-12-01"), None);
+        s.location = Some("flag:skip-c".into());
+        r.suppression = Some(s);
+        assert_eq!(r.validate(), Ok(()));
+        r.finding = None;
+        r.schema = None;
+        assert_eq!(r.validate(), Err(RecordError::Where("flag:skip-c".into())));
+        r.schema = Some("check-result/1".into());
+        assert_eq!(
+            r.validate(),
+            Err(RecordError::Schema("check-result/1".into()))
+        );
     }
 
     #[test]

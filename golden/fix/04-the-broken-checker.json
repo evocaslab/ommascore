@@ -1,0 +1,11 @@
+{
+  "name": "coverage 50 % and an error: making the broken checker run is enough, the unknown may stay",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 50, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "outcome": "unknown", "weight": 10, "confidence": 100 },
+    { "subject": "repo:x", "check": "c", "outcome": "error", "weight": 40, "confidence": 100 }
+  ],
+  "fix": [2]
+}

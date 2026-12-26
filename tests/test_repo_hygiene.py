@@ -10,8 +10,10 @@ _ROOT: Final[Path] = Path(__file__).resolve().parent.parent
 _GATE_WORKFLOWS: Final[tuple[str, ...]] = ("workflows/ci.yml", "workflows/nightly.yml")
 _WORKFLOWS: Final[tuple[str, ...]] = (
     *_GATE_WORKFLOWS,
+    "workflows/autofix.yml",
     "workflows/dev-flow.yml",
     "workflows/pages.yml",
+    "workflows/release-build.yml",
     "workflows/release.yml",
     "workflows/scan.yml",
 )

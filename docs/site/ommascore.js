@@ -3,11 +3,34 @@
 // No IO, no clock, no dependencies.
 
 export const POLICIES = {
+  "strict@2": {
+    name: "strict",
+    version: 2,
+    hash: "26348a2236bd3bebd1d2ea4e6e3fa881f7fa3096c20fbd6f78e064ef453e4a8c",
+    looser: false,
+    score: {
+      warn_credit: 0.5,
+      confidence_weighting: true,
+      critical_cap: { health_max: 49, min_severity: 90, min_confidence: 70 },
+      suppression_days: { critical: 7, high: 30, medium: 60, low: 90, info: 90 },
+    },
+    accept: {
+      no_fail_at: { min_severity: 40, min_confidence: 0 },
+      min_health: 90,
+      min_coverage: 80,
+      required_members: "all-ran",
+      suppressions: "unexpired",
+      unknown_health: "reject",
+      max_suppressed_share: 10,
+      min_checker_health: 90,
+      min_certainty: 70,
+    },
+  },
   "strict@1": {
     name: "strict",
     version: 1,
     hash: "fb43f2247082e8f7b38a05d21bf2bf088e1d51f07eddc8f2ec4559da13a0adf5",
-    looser: false,
+    looser: true,
     score: {
       warn_credit: 0.5,
       confidence_weighting: true,
@@ -110,7 +133,7 @@ function readPart(value) {
   return part;
 }
 
-function readSuppression(value) {
+function readSuppression(value, version2) {
   object(value, ["who", "why", "added", "until", "where", "state"], "suppression");
   const out = {};
   optionalTexts(value, out, ["who", "why", "added", "until", "where"], "suppression.");
@@ -122,17 +145,33 @@ function readSuppression(value) {
       fail(`suppression.${key} ${JSON.stringify(out[key])} is not a YYYY-MM-DD calendar date`);
     }
   }
-  if ("where" in out && !/^(file|inline|baseline):[\s\S]/.test(out.where)) {
-    fail("suppression.where is not file:<path>, inline:<path:line> or baseline:<file>");
+  const kinds = version2 ? /^(file|inline|baseline|flag):[\s\S]/ : /^(file|inline|baseline):[\s\S]/;
+  if ("where" in out && !kinds.test(out.where)) {
+    fail("suppression.where is not file:<path>, inline:<path:line> or baseline:<file> (version 2: or flag:<name>)");
   }
   return out;
 }
+
+const VERSION_2_FIELDS = ["finding", "location", "fix", "url"];
 
 /** Read and check one record; returns it as a report writes it. */
 export function readRecord(value) {
   object(
     value,
-    ["subject", "check", "checker", "outcome", "weight", "severity", "confidence", "evidence", "part", "suppression"],
+    [
+      "schema",
+      ...VERSION_2_FIELDS,
+      "subject",
+      "check",
+      "checker",
+      "outcome",
+      "weight",
+      "severity",
+      "confidence",
+      "evidence",
+      "part",
+      "suppression",
+    ],
     "record",
   );
   if ("weight" in value === "severity" in value) fail("a record needs exactly one of weight and severity");
@@ -143,10 +182,17 @@ export function readRecord(value) {
   record.outcome = choice(value.outcome, OUTCOMES, "outcome");
   record.weight = score("weight" in value ? value.weight : value.severity, "weight");
   record.confidence = score(value.confidence, "confidence");
-  optionalTexts(value, record, ["checker", "evidence"], "");
+  optionalTexts(value, record, ["checker", "evidence", "schema", ...VERSION_2_FIELDS], "");
+  if (record.schema === undefined) {
+    const held = VERSION_2_FIELDS.find((key) => key in record);
+    if (held !== undefined) fail(`${held} is a check-result/2 field and the record has no schema`);
+  } else if (record.schema !== "check-result/2") {
+    fail(`schema ${JSON.stringify(record.schema)} is not check-result/2`);
+  }
+  if (record.finding !== undefined && isBlank(record.finding)) fail("finding is empty");
   if (value.part !== undefined && value.part !== null) record.part = readPart(value.part);
   if (value.suppression !== undefined && value.suppression !== null) {
-    record.suppression = readSuppression(value.suppression);
+    record.suppression = readSuppression(value.suppression, record.schema !== undefined);
   }
   return record;
 }
@@ -165,15 +211,50 @@ export function readLines(source) {
   return records;
 }
 
-export function isSuppressed(record, today) {
+/** `[score.suppression_days]`: the most days a suppression on a record of this weight holds. */
+function suppressionDays(weight, days) {
+  const bands = [[90, "critical"], [70, "high"], [40, "medium"], [1, "low"], [0, "info"]];
+  const [, level] = bands.find(([lowest]) => weight >= lowest);
+  return Math.min(days?.[level] ?? MAX_SUPPRESSION_DAYS, MAX_SUPPRESSION_DAYS);
+}
+
+/** The weight a record is judged with: the policy's when `[score.weights]` names it, else the producer's. */
+export function weightOf(record, params) {
+  const own = (table, key) => (table !== undefined && Object.hasOwn(table, key) ? table[key] : undefined);
+  const byCheck = own(params?.weights?.checks, record.check);
+  if (byCheck !== undefined) return byCheck;
+  if (record.checker !== undefined) {
+    const name = withoutVersion(record.checker);
+    const found = Object.entries(params?.weights?.checkers ?? {}).find(([key]) => withoutVersion(key) === name);
+    if (found) return found[1];
+  }
+  return record.weight;
+}
+
+function replacedWeights(records, params) {
+  const seen = new Map();
+  for (const r of records) {
+    const to = weightOf(r, params);
+    if (to === r.weight) continue;
+    const entry = { check: r.check, ...(r.checker === undefined ? {} : { checker: r.checker }), from: r.weight, to };
+    seen.set(JSON.stringify(entry), entry);
+  }
+  return [...seen.values()];
+}
+
+export function isSuppressed(record, today, params) {
   const s = record.suppression;
   if (!s || s.why === undefined || isBlank(s.why)) return false;
   if (s.state !== undefined && s.state !== "active") return false;
   const now = dayNumber(today);
   const added = s.added === undefined ? null : dayNumber(s.added);
   if (now === null || added === null) return false;
-  let last = added + MAX_SUPPRESSION_DAYS;
-  if (s.until !== undefined) last = Math.min(last, dayNumber(s.until));
+  let last = added + suppressionDays(weightOf(record, params), params?.suppression_days);
+  if (s.until !== undefined && s.until !== null) {
+    const until = dayNumber(s.until);
+    if (until === null) return false;
+    last = Math.min(last, until);
+  }
   return now >= added && now <= last;
 }
 
@@ -193,11 +274,14 @@ export function aggregate(records, params, today) {
   let capFails = 0;
   let suppressedCount = 0;
   let suppressedWeight = 0;
-  for (const r of records) {
-    if (isSuppressed(r, today)) {
+  let sure = 0;
+  let askable = 0;
+  for (const given of records) {
+    const r = { ...given, weight: weightOf(given, params) };
+    if (isSuppressed(r, today, params)) {
       suppressedCount += 1;
-      if (counted(r)) suppressedWeight += Math.max(r.weight, 1) * (params.confidence_weighting ? r.confidence : 100);
-      else if (unchecked(r)) suppressedWeight += Math.max(r.weight, 1) * 100;
+      // At full confidence: a finding nobody judges must not shrink by calling itself unsure.
+      if (counted(r) || unchecked(r)) suppressedWeight += Math.max(r.weight, 1) * 100;
       continue;
     }
     if (counted(r)) {
@@ -206,6 +290,9 @@ export function aggregate(records, params, today) {
       num += w * credit;
       den += w * 1000;
       checkedWeight += w;
+      // Certainty reads `confidence` whether or not health does.
+      sure += Math.max(r.weight, 1) * r.confidence;
+      askable += Math.max(r.weight, 1) * 100;
       if (cap && r.outcome === "fail" && r.weight >= cap.min_severity && r.confidence >= cap.min_confidence) {
         capFails += 1;
       }
@@ -225,6 +312,7 @@ export function aggregate(records, params, today) {
     uncapped,
     coverage,
     partial: coverage !== null && coverage < 50,
+    certainty: askable > 0 ? roundHalfUp(100 * sure, askable) : null,
     cap: capped ? { rule: "critical-cap", fails: capFails, health_max: cap.health_max } : null,
   };
 }
@@ -242,14 +330,47 @@ function missingRequired(records, accept) {
   };
 }
 
-function recordsBehind(rule, records, accept, today) {
+const checkerOf = (r) => (r.checker === undefined ? null : withoutVersion(r.checker));
+
+/** The records grouped by checker, in order of first appearance. */
+const byChecker = (records) =>
+  [...new Set(records.map(checkerOf))].map((name) => ({ name, own: records.filter((r) => checkerOf(r) === name) }));
+
+/** The checkers with a counted fail whose own health is below `min`, and those that only could not check. */
+function checkersBelow(records, params, min, today) {
+  return byChecker(records)
+    .map(({ name, own }) => {
+      const health = aggregate(own, params, today).health;
+      const live = own.filter((r) => !isSuppressed(r, today, params));
+      // A floor of 0 never rejects.
+      const below = health === null ? min > 0 && live.some(unchecked) : health < min && live.some((r) => r.outcome === "fail");
+      return { name, value: health, below };
+    })
+    .filter((c) => c.below);
+}
+
+/** The checkers whose own certainty, their warnings left out, is below `min`. */
+function checkersUnsure(records, params, min, today) {
+  return byChecker(records)
+    .map(({ name, own }) => ({ name, value: aggregate(own.filter((r) => r.outcome !== "warn"), params, today).certainty }))
+    .filter((c) => c.value !== null && c.value < min);
+}
+
+const namedCheckers = (checkers) => checkers.map((c) => `${c.name ?? "(no checker)"} ${c.value ?? "unknown"}`).join(", ");
+
+function recordsBehind(rule, records, policy, today) {
+  const accept = policy.accept;
   const missing = missingRequired(records, accept);
-  const live = (r) => !isSuppressed(r, today);
+  const live = (r) => !isSuppressed(r, today, policy.score);
+  const below =
+    rule === "min_checker_health"
+      ? checkersBelow(records, policy.score, accept.min_checker_health, today).map((c) => c.name)
+      : [];
   const filters = {
     no_fail_at: (r) =>
       r.outcome === "fail" &&
       live(r) &&
-      r.weight >= accept.no_fail_at.min_severity &&
+      weightOf(r, policy.score) >= accept.no_fail_at.min_severity &&
       r.confidence >= accept.no_fail_at.min_confidence,
     min_health: (r) => live(r) && bad(r),
     min_coverage: (r) => live(r) && unchecked(r),
@@ -259,8 +380,45 @@ function recordsBehind(rule, records, accept, today) {
       missing.checkers.some((name) => ofChecker(r, name)),
     suppressions: (r) => r.suppression !== undefined && live(r) && bad(r),
     unknown_health: () => true,
+    max_suppressed_share: (r) => !live(r),
+    min_checker_health: (r) => live(r) && (bad(r) || unchecked(r)) && below.includes(checkerOf(r)),
+    min_certainty: (r) => live(r) && counted(r) && r.confidence < accept.min_certainty,
   };
   return records.filter(filters[rule]);
+}
+
+/** The area of a record by `[areas]`: its check's, else its checker's (without a version), else null. */
+function areaOf(record, areas) {
+  if (areas?.checks && Object.hasOwn(areas.checks, record.check)) return areas.checks[record.check];
+  if (record.checker !== undefined) {
+    const name = withoutVersion(record.checker);
+    const found = Object.entries(areas?.checkers ?? {}).find(([key]) => withoutVersion(key) === name);
+    if (found) return found[1];
+  }
+  return null;
+}
+
+/** Health of each area, in order of first appearance; none when `[areas]` names nothing. */
+function byArea(records, areas, params, today) {
+  if (![areas?.checks, areas?.checkers].some((table) => Object.keys(table ?? {}).length > 0)) return [];
+  const groups = new Map();
+  for (const r of records) {
+    const area = areaOf(r, areas);
+    if (!groups.has(area)) groups.set(area, []);
+    groups.get(area).push(r);
+  }
+  return [...groups].map(([area, own]) => {
+    const { health, coverage, partial } = aggregate(own, params, today);
+    return { area, health, coverage, partial, records: own.length };
+  });
+}
+
+/** The named area held worst: unknown health first, then lowest health, lowest coverage, first to appear. */
+function weakestArea(areas) {
+  const ranked = areas.filter((a) => a.area !== null && (a.health !== null || a.coverage !== null));
+  const worse = (a, b) =>
+    (a.health ?? -1) - (b.health ?? -1) || (a.coverage ?? -1) - (b.coverage ?? -1);
+  return ranked.reduce((worst, a) => (worst === null || worse(a, worst) < 0 ? a : worst), null);
 }
 
 /** The verdict-report/1 object; `chosen` is a built-in name or a policy object. Throws when the set is undecidable. */
@@ -276,7 +434,7 @@ export function report(records, chosen, today) {
   }
   const a = policy.accept;
   const health = aggregate(records, policy.score, today);
-  const behind = (rule) => recordsBehind(rule, records, a, today);
+  const behind = (rule) => recordsBehind(rule, records, policy, today);
   const rules = [];
   const rule = (name, ok, detail) => rules.push({ rule: name, ok, detail });
   if (a.no_fail_at) {
@@ -301,31 +459,73 @@ export function report(records, chosen, today) {
     (a.required_members === "any" || errors === 0) && missing.length === 0,
     `${errors} checker(s) did not run` + (missing.length > 0 ? `; missing required: ${missing.join(", ")}` : ""),
   );
-  const valid = records.filter((r) => isSuppressed(r, today)).length;
-  const expired = behind("suppressions").length;
+  const valid = records.filter((r) => isSuppressed(r, today, policy.score)).length;
+  const lapsed = behind("suppressions");
+  const expired = lapsed.length;
+  const undated = lapsed.filter((r) => !r.suppression.added && (r.suppression.why ?? "").trim() !== "").length;
   rule(
     "suppressions",
     a.suppressions === "ignore" || expired === 0,
-    `${valid} valid, ${expired} expired or without a reason`,
+    `${valid} valid, ${expired} expired or without a reason` +
+      (undated > 0 ? `; ${undated} of them without an added date, so it cannot hold` : ""),
   );
   const known = health.health !== null;
   rule("unknown_health", known || a.unknown_health === "accept", known ? "health known" : "no counted result");
+  if (a.max_suppressed_share !== undefined) {
+    const share = health.suppressedWeightShare;
+    rule(
+      "max_suppressed_share",
+      share <= a.max_suppressed_share,
+      `${share} % of the weight is suppressed (${health.suppressedCount} record(s)) <= ${a.max_suppressed_share}`,
+    );
+  }
+  if (a.min_checker_health !== undefined) {
+    const min = a.min_checker_health;
+    const below = checkersBelow(records, policy.score, min, today);
+    rule(
+      "min_checker_health",
+      below.length === 0,
+      `${below.length} checker(s) below health ${min}` + (below.length > 0 ? `: ${namedCheckers(below)}` : ""),
+    );
+  }
+  if (a.min_certainty !== undefined) {
+    if (health.certainty === null) rule("min_certainty", true, "certainty unknown, see unknown_health");
+    else {
+      const unsure = checkersUnsure(records, policy.score, a.min_certainty, today);
+      const named = unsure.length > 0 ? `; ${unsure.length} checker(s) below: ${namedCheckers(unsure)}` : "";
+      rule(
+        "min_certainty",
+        health.certainty >= a.min_certainty && unsure.length === 0,
+        `certainty ${health.certainty} >= ${a.min_certainty}${named}`,
+      );
+    }
+  }
+  const areas = byArea(records, policy.areas, policy.score, today);
+  const weakest = weakestArea(areas);
+  const replaced = replacedWeights(records, policy.score);
+  const weights = policy.score.weights;
+  const reweighed = [weights?.checks, weights?.checkers].some((table) => Object.keys(table ?? {}).length > 0);
   return {
     schema: "verdict-report/1",
     verdict: rules.every((r) => r.ok) ? "accept" : "reject",
     subject: records.length > 0 ? records[0].subject : null,
     today,
-    policy: { name: policy.name, version: policy.version, hash: policy.hash, looser_than_default: policy.looser },
+    policy: { name: policy.name, version: policy.version, hash: policy.hash, looser_than_default: policy.looser || reweighed },
     health: health.health,
     health_uncapped: health.uncapped,
     coverage: health.coverage,
     partial: health.partial,
+    certainty: health.certainty,
     cap: health.cap,
     suppressed_count: health.suppressedCount,
     suppressed_weight_share: health.suppressedWeightShare,
+    required_listed: (a.required_checkers?.length ?? 0) + (a.required_checks?.length ?? 0) > 0,
+    ...(replaced.length > 0 ? { replaced_weights: replaced } : {}),
     rules,
     failed: rules
       .filter((r) => !r.ok)
       .map((r) => ({ rule: r.rule, detail: r.detail, records: behind(r.rule) })),
+    ...(areas.length > 0 ? { areas } : {}),
+    ...(weakest === null ? {} : { weakest_area: weakest.area }),
   };
 }

@@ -1,0 +1,13 @@
+{
+  "name": "a policy gives a high finding 14 days: 16 days on, the suppression has ended and the fail counts (10000 / 17000)",
+  "policy_text": "name = \"ttl\"\nversion = 1\n\n[score]\nwarn_credit = 0.5\nconfidence_weighting = true\n\n[score.suppression_days]\ncritical = 14\nhigh = 14\n\n[accept]\nmin_health = 90\nmin_coverage = 80\nrequired_members = \"all-ran\"\nsuppressions = \"unexpired\"\nunknown_health = \"reject\"\n\n[accept.no_fail_at]\nmin_severity = 40\nmin_confidence = 0\n",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 100, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "outcome": "fail", "weight": 70, "confidence": 100, "suppression": { "why": "fix planned", "added": "2026-11-20" } }
+  ],
+  "expect": {
+    "health": 59, "uncapped": 59, "coverage": 100, "capped": false, "accept": false,
+    "failed_rules": ["no_fail_at", "min_health", "suppressions"]
+  }
+}

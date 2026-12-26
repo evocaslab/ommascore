@@ -1,0 +1,77 @@
+# The release archives, one per platform. `release.yml` calls this for a tag, then signs and uploads each archive; a
+# pull request that touches the build runs it alone, as the dry run: the same build and packing, no upload, no
+# signature, no token that can write. A platform that fails (a Mac runner that is not there) stops only its own archive.
+# No permissions by default, actions pinned by full commit SHA, GitHub-hosted runners.
+name: release-build
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The tag the archives are named after.
+        type: string
+        required: true
+  pull_request:
+    paths:
+      - .github/workflows/release-build.yml
+      - .github/workflows/release.yml
+      - rust-toolchain.toml
+      - scripts/install.sh
+
+permissions: {}
+
+jobs:
+  build:
+    name: build ${{ matrix.target }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, target: x86_64-unknown-linux-musl }
+          - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { runner: macos-15, target: aarch64-apple-darwin }
+          # A cross build: the Intel Mac runners are going away.
+          - { runner: macos-15, target: x86_64-apple-darwin }
+          - { runner: windows-2025, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          rustup target add "$TARGET"
+          cargo build --release --locked --target "$TARGET" -p ommascore -p ommascore-sarif -p ommascore-import
+      - name: Pack
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          VERSION: ${{ inputs.version || 'dry-run' }}
+        run: |
+          mkdir dist out
+          for name in ommascore ommascore-sarif ommascore-import; do
+            exe="target/$TARGET/release/$name"
+            [[ -f "$exe.exe" ]] && exe="$exe.exe"
+            cp "$exe" dist/
+          done
+          cp LICENSE-APACHE LICENSE-MIT dist/
+          tar -czf "out/ommascore-$VERSION-$TARGET.tar.gz" -C dist .
+      # The unpacked command starts (the Intel Mac one is cross built, so it is not run).
+      - name: Try the archive
+        if: matrix.target != 'x86_64-apple-darwin'
+        shell: bash
+        run: |
+          mkdir try
+          (cd try && tar -xzf ../out/*.tar.gz && ./ommascore --version)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binaries-${{ matrix.target }}
+          path: out/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7

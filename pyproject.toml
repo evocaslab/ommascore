@@ -46,7 +46,6 @@ dev = [
     # Code complexity checker
     "radon>=6.0.1",
     # [extra_code_quality]-[END]
-    "pydantic>=2.14.4",
     "typer>=0.15",
     "markdown-it-py>=4",
     # Code highlighting of the docs site (scripts/docs/site.py), typed by the stubs.

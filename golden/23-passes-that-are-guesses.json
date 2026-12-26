@@ -1,0 +1,14 @@
+{
+  "name": "three passes at confidence 1: health 100 and coverage 100, only certainty (1) shows they are guesses",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 80, "confidence": 1 },
+    { "subject": "repo:x", "check": "b", "outcome": "pass", "weight": 80, "confidence": 1 },
+    { "subject": "repo:x", "check": "c", "outcome": "pass", "weight": 80, "confidence": 1 }
+  ],
+  "expect": {
+    "health": 100, "uncapped": 100, "coverage": 100, "certainty": 1, "capped": false, "accept": true,
+    "failed_rules": []
+  }
+}

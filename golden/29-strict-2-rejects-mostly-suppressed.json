@@ -1,0 +1,19 @@
+{
+  "name": "one small pass and ten suppressed critical fails: strict@2 limits the suppressed share",
+  "policy": "strict@2",
+  "today": "2026-12-06",
+  "results": [
+    {"subject": "repo:x", "check": "readme", "outcome": "pass", "weight": 10, "confidence": 100},
+    {"subject": "repo:x", "check": "hidden-0", "outcome": "fail", "weight": 95, "confidence": 100, "suppression": {"why": "known", "added": "2026-12-01"}},
+    {"subject": "repo:x", "check": "hidden-1", "outcome": "fail", "weight": 95, "confidence": 100, "suppression": {"why": "known", "added": "2026-12-01"}},
+    {"subject": "repo:x", "check": "hidden-2", "outcome": "fail", "weight": 95, "confidence": 100, "suppression": {"why": "known", "added": "2026-12-01"}},
+    {"subject": "repo:x", "check": "hidden-3", "outcome": "fail", "weight": 95, "confidence": 100, "suppression": {"why": "known", "added": "2026-12-01"}},
+    {"subject": "repo:x", "check": "hidden-4", "outcome": "fail", "weight": 95, "confidence": 100, "suppression": {"why": "known", "added": "2026-12-01"}},
+    {"subject": "repo:x", "check": "hidden-5", "outcome": "fail", "weight": 95, "confidence": 100, "suppression": {"why": "known", "added": "2026-12-01"}},
+    {"subject": "repo:x", "check": "hidden-6", "outcome": "fail", "weight": 95, "confidence": 100, "suppression": {"why": "known", "added": "2026-12-01"}},
+    {"subject": "repo:x", "check": "hidden-7", "outcome": "fail", "weight": 95, "confidence": 100, "suppression": {"why": "known", "added": "2026-12-01"}},
+    {"subject": "repo:x", "check": "hidden-8", "outcome": "fail", "weight": 95, "confidence": 100, "suppression": {"why": "known", "added": "2026-12-01"}},
+    {"subject": "repo:x", "check": "hidden-9", "outcome": "fail", "weight": 95, "confidence": 100, "suppression": {"why": "known", "added": "2026-12-01"}}
+  ],
+  "expect": {"health": 100, "uncapped": 100, "coverage": 100, "certainty": 100, "capped": false, "accept": false, "failed_rules": ["max_suppressed_share"]}
+}

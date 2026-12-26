@@ -373,3 +373,102 @@ fn fixtures_give_the_golden_records() {
         );
     }
 }
+
+/// The records of an adapter's findings next to the passes of a test run, judged together under the default policy.
+fn with_tests(findings: Vec<CheckResult>) -> Vec<CheckResult> {
+    let cases: Vec<String> = (0..30)
+        .map(|i| format!("<testcase classname=\"a\" name=\"case_{i}\"/>"))
+        .collect();
+    let report = format!("<testsuite>{}</testsuite>", cases.concat());
+    let mut records = run(Format::Junit, &report);
+    records.extend(findings);
+    records
+}
+
+#[test]
+fn one_warning_next_to_tests_is_accepted_and_one_low_failure_is_not() {
+    let warning = r#"{"type":"diagnostic","fields":{"code":"duplicate","message":"m","severity":"warning"}}
+{"type":"summary","fields":{}}"#;
+    let records = with_tests(clean(Format::CargoDeny, warning));
+    assert_eq!(
+        outcomes(&records).last(),
+        Some(&("deny.run", Outcome::Pass))
+    );
+    assert!(accepted(&records));
+    assert!(accepted(&with_tests(run(Format::CargoDeny, warning))));
+    let failure = r#"{"results":[{"check_id":"x","extra":{"severity":"ERROR"}}],"errors":[],"paths":{"scanned":["a"]}}"#;
+    let records = with_tests(clean(Format::SemgrepJson, failure));
+    assert_eq!(
+        outcomes(&records).last(),
+        Some(&("semgrep.run", Outcome::Pass))
+    );
+    assert!(!accepted(&records));
+}
+
+#[test]
+fn deny_diagnostic_without_a_severity_is_an_error_not_dropped() {
+    let input = r#"{"type":"diagnostic","fields":{"code":"banned","message":"m"}}
+{"type":"summary","fields":{}}"#;
+    let records = clean(Format::CargoDeny, input);
+    assert_eq!(outcomes(&records), [("banned", Outcome::Error)]);
+    assert!(!accepted(&records));
+}
+
+#[test]
+fn a_run_with_an_unreadable_result_adds_no_pass() {
+    let semgrep =
+        r#"{"results":[{"extra":{"severity":"INFO"}}],"errors":[],"paths":{"scanned":["a"]}}"#;
+    assert_eq!(
+        outcomes(&clean(Format::SemgrepJson, semgrep)),
+        [("semgrep.unreadable-result", Outcome::Error)]
+    );
+    let deny = r#"{"type":"diagnostic","fields":{"code":"c","message":"m","severity":"odd"}}
+{"type":"summary","fields":{}}"#;
+    assert_eq!(
+        outcomes(&clean(Format::CargoDeny, deny)),
+        [("c", Outcome::Error)]
+    );
+}
+
+#[test]
+fn a_run_that_broke_or_looked_at_nothing_adds_no_pass_to_its_findings() {
+    for input in [
+        r#"{"results":[{"check_id":"x","extra":{"severity":"INFO"}}],"errors":[{"type":"t"}],"paths":{"scanned":["a"]}}"#,
+        r#"{"results":[{"check_id":"x","extra":{"severity":"INFO"}}],"errors":[],"paths":{"scanned":[]}}"#,
+    ] {
+        let records = clean(Format::SemgrepJson, input);
+        assert!(
+            records.iter().all(|r| r.outcome != Outcome::Pass),
+            "{input}"
+        );
+    }
+}
+
+#[test]
+fn record_2_puts_the_line_in_location_and_keeps_the_advice() {
+    let input = r#"{"results":[{"check_id":"rule","path":"a.py","start":{"line":7},"extra":{"severity":"ERROR",
+        "message":"m","fix":"use x","fingerprint":"requires login","metadata":{"source":"https://example.com/rule"}}}],
+        "errors":[],"paths":{"scanned":["a.py"]}}"#;
+    let two = ommascore_import::convert_2(Format::SemgrepJson, input, "r", false).unwrap();
+    let record = &two[0];
+    assert_eq!(record.schema.as_deref(), Some("check-result/2"));
+    assert_eq!(record.part.as_ref().map(|p| p.id.as_str()), Some("a.py"));
+    assert_eq!(record.location.as_deref(), Some("a.py:7"));
+    assert_eq!(record.fix.as_deref(), Some("use x"));
+    assert_eq!(record.url.as_deref(), Some("https://example.com/rule"));
+    assert_eq!(record.finding, None);
+    assert!(two.iter().all(|r| r.validate().is_ok()));
+    let one = ommascore_import::convert(Format::SemgrepJson, input, "r").unwrap();
+    assert_eq!(one[0].part.as_ref().map(|p| p.id.as_str()), Some("a.py:7"));
+    assert_eq!(
+        (&one[0].schema, &one[0].location, &one[0].fix),
+        (&None, &None, &None)
+    );
+}
+
+#[test]
+fn junit_blank_message_leaves_the_element_text_as_evidence() {
+    let xml = r#"<testsuite><testcase classname="a" name="b"><failure message=" ">expected 200</failure></testcase></testsuite>"#;
+    let records = run(Format::Junit, xml);
+    assert_eq!(records[0].evidence.as_deref(), Some("expected 200"));
+}

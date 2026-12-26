@@ -5,7 +5,7 @@
 q-fast:
     scripts/quality/gate.sh fast
 
-# Full gate before claiming done: fixers, then fmt, clippy, doc, nextest, cargo-deny and the script checks; records a pass for a clean tree
+# Full gate before claiming done: fixers, then fmt, clippy, doc, nextest, cargo-deny, packaging and the script checks; records a pass for a clean tree
 [group('quality')]
 q-check:
     scripts/quality/gate.sh full
@@ -17,10 +17,11 @@ q-test *args:
     cargo test --doc --workspace --all-features --locked
     uv run pytest
 
-# Regenerate schema/check-result-1.schema.json from the record type (the gate's test fails when it is stale)
+# Regenerate the files in schema/ from the record, report and catalogue types (a test fails when one is stale)
 [group('quality')]
 q-schema:
     UPDATE_SCHEMA=1 cargo test --locked -p ommascore-core --test golden the_committed_schema_is_current
+    UPDATE_SCHEMA=1 cargo test --locked -p ommascore-rules --test checker the_committed_schema_is_current
 
 # Clippy over the workspace, every target, warnings are errors
 [group('quality')]

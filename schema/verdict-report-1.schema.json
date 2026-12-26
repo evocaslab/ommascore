@@ -1,5 +1,55 @@
 {
   "$defs": {
+    "AreaHealth": {
+      "description": "The health of one area of a subject; `area` is none for the records given no area.",
+      "properties": {
+        "area": {
+          "description": "The area name; none means no area given.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "coverage": {
+          "description": "The share (percent) of the weight that was really checked; none when there was nothing to weigh.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "health": {
+          "description": "Health 0-100 after the cap; none means unknown, never green.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "partial": {
+          "description": "Coverage is under 50 %.",
+          "type": "boolean"
+        },
+        "records": {
+          "description": "How many records are in the area, counted or not.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "area",
+        "health",
+        "coverage",
+        "partial",
+        "records"
+      ],
+      "type": "object"
+    },
     "CapApplied": {
       "description": "The cap, when it lowered the number.",
       "properties": {
@@ -30,7 +80,7 @@
     },
     "CheckResult": {
       "additionalProperties": false,
-      "description": "One result of one check on one subject (`check-result/1`).",
+      "description": "One result of one check on one subject (`check-result/1` or `check-result/2`).",
       "oneOf": [
         {
           "required": [
@@ -70,6 +120,28 @@
             "null"
           ]
         },
+        "finding": {
+          "description": "Which finding of the check this is (version 2): an id that stays when lines move, part of its identity in `diff`.",
+          "pattern": "[^\\t\\n\\u000B\\f\\r \\u0085\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fix": {
+          "description": "How to fix it (version 2).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "location": {
+          "description": "Where in the part (version 2), such as `path:line`; not part of the identity.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "outcome": {
           "$ref": "#/$defs/Outcome",
           "description": "What happened."
@@ -84,6 +156,14 @@
             }
           ],
           "description": "The piece of the subject it is about."
+        },
+        "schema": {
+          "description": "The record version: `check-result/2`, or absent for `check-result/1`.",
+          "pattern": "^check-result/2$",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "severity": {
           "description": "The old name of `weight`, read for one minor release.",
@@ -107,6 +187,13 @@
             }
           ],
           "description": "A suppression, when the record was looked away from on purpose."
+        },
+        "url": {
+          "description": "The page of the rule or of the finding (version 2).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "weight": {
           "description": "How much the check counts in health, 0-100 (the harm if it fails; a pass of weight 80 earns what a fail costs).\nRead from `severity` too, for one minor release.",
@@ -326,11 +413,51 @@
         }
       ]
     },
+    "PolicyChange": {
+      "description": "One value a policy file changes in the built-in policy it extends.",
+      "properties": {
+        "from": {
+          "description": "The base's value; `null` when the base does not set the key."
+        },
+        "key": {
+          "description": "The key, as `accept.min_health`.",
+          "type": "string"
+        },
+        "looser": {
+          "description": "This change by itself is looser than the base.",
+          "type": "boolean"
+        },
+        "to": {
+          "description": "The value the file sets."
+        }
+      },
+      "required": [
+        "key",
+        "from",
+        "to",
+        "looser"
+      ],
+      "type": "object"
+    },
     "PolicyRef": {
       "description": "Which policy judged: name, version and file hash.",
       "properties": {
+        "base": {
+          "description": "The built-in policy the file extends; left out when it extends none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "changes": {
+          "description": "What the file changes in its base; left out when nothing.",
+          "items": {
+            "$ref": "#/$defs/PolicyChange"
+          },
+          "type": "array"
+        },
         "hash": {
-          "description": "SHA-256 of the policy file text.",
+          "description": "SHA-256 of the policy file text; with a base, of the base's text followed by the file's.",
           "type": "string"
         },
         "looser_than_default": {
@@ -353,6 +480,42 @@
         "version",
         "hash",
         "looser_than_default"
+      ],
+      "type": "object"
+    },
+    "ReplacedWeight": {
+      "description": "A weight the policy put in place of the producer's.",
+      "properties": {
+        "check": {
+          "description": "The record's check.",
+          "type": "string"
+        },
+        "checker": {
+          "description": "The record's checker, when it names one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "from": {
+          "description": "The producer's weight.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "to": {
+          "description": "The policy's weight.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "check",
+        "from",
+        "to"
       ],
       "type": "object"
     },
@@ -412,7 +575,7 @@
         },
         "where": {
           "description": "The `where` key: `file:<path>`, `inline:<path:line>` or `baseline:<file>`.",
-          "pattern": "^(file|inline|baseline):[\\s\\S]",
+          "pattern": "^(file|inline|baseline|flag):[\\s\\S]",
           "type": [
             "string",
             "null"
@@ -464,6 +627,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "One verdict as data (`verdict-report/1`).",
   "properties": {
+    "areas": {
+      "description": "Health of each area, the records given no area among them; present only when the policy has `[areas]`.",
+      "items": {
+        "$ref": "#/$defs/AreaHealth"
+      },
+      "type": "array"
+    },
     "cap": {
       "anyOf": [
         {
@@ -474,6 +644,16 @@
         }
       ],
       "description": "The cap, when it lowered health."
+    },
+    "certainty": {
+      "description": "The weighted mean `confidence` of the counted records; none when no record was counted.",
+      "format": "uint8",
+      "maximum": 255,
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
     },
     "coverage": {
       "description": "The share (percent) of the weight that was really checked; none when there was nothing to weigh.",
@@ -530,6 +710,17 @@
       "$ref": "#/$defs/PolicyRef",
       "description": "The policy that judged."
     },
+    "replaced_weights": {
+      "description": "The weights the policy put in place of the producer's; left out when none.",
+      "items": {
+        "$ref": "#/$defs/ReplacedWeight"
+      },
+      "type": "array"
+    },
+    "required_listed": {
+      "description": "Whether the policy lists anything that must run (`required_checkers` or `required_checks`). False means a check\nthat never ran leaves no trace in this verdict.",
+      "type": "boolean"
+    },
     "rules": {
       "description": "Every rule of the policy, in policy order.",
       "items": {
@@ -569,6 +760,13 @@
     "verdict": {
       "$ref": "#/$defs/Decision",
       "description": "Accept or reject."
+    },
+    "weakest_area": {
+      "description": "The named area held worst; present only when some named area has something to weigh.",
+      "type": [
+        "string",
+        "null"
+      ]
     }
   },
   "required": [
@@ -582,8 +780,6 @@
     "coverage",
     "partial",
     "cap",
-    "suppressed_count",
-    "suppressed_weight_share",
     "rules",
     "failed"
   ],

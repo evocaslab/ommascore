@@ -1,0 +1,11 @@
+{
+  "name": "an unsure warn stays a warn: fixed to a pass it would break min_certainty of its checker",
+  "policy": "strict@2",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "checker": "t1", "outcome": "pass", "weight": 80, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "checker": "t1", "outcome": "fail", "weight": 80, "confidence": 100 },
+    { "subject": "repo:x", "check": "c", "checker": "t2", "outcome": "warn", "weight": 20, "confidence": 10 }
+  ],
+  "fix": [1]
+}

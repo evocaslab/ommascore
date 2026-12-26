@@ -3,18 +3,14 @@
 use ommascore_core::{CheckResult, Outcome};
 use roxmltree::{Document, Node};
 
-use crate::common::{ImportError, Maker, file_part, one_line};
+use crate::common::{ImportError, Maker, one_line};
 
 const FORMAT: &str = "JUnit XML";
 const WEIGHT: u8 = 60;
 /// A test that needed a retry: worth a look, not a failure.
 const FLAKY_WEIGHT: u8 = 25;
 
-pub fn convert(
-    xml: &str,
-    subject: &str,
-    _clean_pass: bool,
-) -> Result<Vec<CheckResult>, ImportError> {
+pub fn convert(xml: &str, subject: &str, version_2: bool) -> Result<Vec<CheckResult>, ImportError> {
     let doc = Document::parse(xml).map_err(|e| ImportError::Parse(e.to_string()))?;
     let root = doc.root_element();
     let name = root.tag_name().name();
@@ -28,6 +24,7 @@ pub fn convert(
         subject,
         checker: "junit-xml",
         clean_pass: false,
+        version_2,
     };
     let cases: Vec<CheckResult> = root
         .descendants()
@@ -72,10 +69,12 @@ fn testcase(maker: &Maker<'_>, case: Node<'_, '_>) -> CheckResult {
         (Outcome::Pass, None)
     };
     let evidence = why.map_or_else(String::new, |n| {
-        let text = n.attribute("message").map_or_else(
-            || n.text().unwrap_or_default().to_owned(),
-            ToOwned::to_owned,
-        );
+        let text = n
+            .attribute("message")
+            .filter(|message| !message.trim().is_empty())
+            .or_else(|| n.text())
+            .unwrap_or_default()
+            .to_owned();
         match outcome {
             Outcome::Unknown if text.trim().is_empty() => "skipped, so not run".to_owned(),
             Outcome::Warn => format!("passed after a retry: {}", one_line(&text)),
@@ -88,6 +87,13 @@ fn testcase(maker: &Maker<'_>, case: Node<'_, '_>) -> CheckResult {
         WEIGHT
     };
     let mut record = maker.record(&check, outcome, weight, 100, &evidence);
-    record.part = case.attribute("file").map(|f| file_part(f, None));
+    if let Some(file) = case.attribute("file") {
+        // The line only goes to version 2's `location`: in version 1 the part is the file, as it always was.
+        let line = case
+            .attribute("line")
+            .filter(|_| maker.version_2)
+            .and_then(|l| l.parse().ok());
+        maker.place(&mut record, file, line);
+    }
     record
 }

@@ -1,0 +1,11 @@
+{
+  "name": "passes at confidence 1: accept under strict@1, not under strict@2",
+  "policy": "strict@2",
+  "today": "2026-12-06",
+  "results": [
+    {"subject": "repo:x", "check": "a", "outcome": "pass", "weight": 80, "confidence": 1},
+    {"subject": "repo:x", "check": "b", "outcome": "pass", "weight": 80, "confidence": 1},
+    {"subject": "repo:x", "check": "c", "outcome": "pass", "weight": 80, "confidence": 1}
+  ],
+  "expect": {"health": 100, "uncapped": 100, "coverage": 100, "certainty": 1, "capped": false, "accept": false, "failed_rules": ["min_certainty"]}
+}

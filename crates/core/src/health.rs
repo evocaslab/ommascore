@@ -11,13 +11,17 @@
 //! health. A record with an active suppression is left out; an expired or reasonless one counts as its outcome.
 //! One critical fail caps health (the `critical-cap` rule) so many small passes cannot hide it.
 
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::record::{CheckResult, Outcome, PartKind};
+use crate::diff::without_version;
+use crate::record::{CheckResult, MAX_SUPPRESSION_DAYS, Outcome, PartKind, SuppressionState};
 
 /// How health is computed: the `[score]` table of a policy.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScoreParams {
     /// The credit of a `warn`, 0.0 to 1.0 (default policy value 0.5).
@@ -27,6 +31,115 @@ pub struct ScoreParams {
     /// The cap rule, or none to switch it off.
     #[serde(default)]
     pub critical_cap: Option<CriticalCap>,
+    /// Shorter suppression lifetimes by severity; a level left out keeps the 90 days of the standard.
+    #[serde(default)]
+    pub suppression_days: SuppressionDays,
+    /// Weights that replace the producer's, so the consumer decides what matters.
+    #[serde(default)]
+    pub weights: Weights,
+}
+
+/// `[score.weights]`: by check id, or by checker (compared without a trailing version). A check entry wins.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Weights {
+    /// Check id to weight, 0 to 100.
+    #[serde(default)]
+    pub checks: BTreeMap<String, u8>,
+    /// Checker name to weight, 0 to 100.
+    #[serde(default)]
+    pub checkers: BTreeMap<String, u8>,
+}
+
+impl Weights {
+    /// No weight is replaced.
+    pub const NONE: Self = Self {
+        checks: BTreeMap::new(),
+        checkers: BTreeMap::new(),
+    };
+
+    /// True when the table replaces nothing.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.checks.is_empty() && self.checkers.is_empty()
+    }
+
+    fn of(&self, r: &CheckResult) -> Option<u8> {
+        if let Some(weight) = self.checks.get(&r.check) {
+            return Some(*weight);
+        }
+        let checker = without_version(r.checker.as_deref()?);
+        self.checkers
+            .iter()
+            .find(|(name, _)| without_version(name) == checker)
+            .map(|(_, weight)| *weight)
+    }
+}
+
+/// A weight the policy put in place of the producer's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ReplacedWeight {
+    /// The record's check.
+    pub check: String,
+    /// The record's checker, when it names one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub checker: Option<String>,
+    /// The producer's weight.
+    pub from: u8,
+    /// The policy's weight.
+    pub to: u8,
+}
+
+/// The longest a suppression holds, in days after `added`, by the severity band of the record's `weight`
+/// (`[score.suppression_days]`). It can only shorten the 90 days of the standard.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SuppressionDays {
+    /// Weight 90 to 100.
+    #[serde(default)]
+    pub critical: Option<u8>,
+    /// Weight 70 to 89.
+    #[serde(default)]
+    pub high: Option<u8>,
+    /// Weight 40 to 69.
+    #[serde(default)]
+    pub medium: Option<u8>,
+    /// Weight 1 to 39.
+    #[serde(default)]
+    pub low: Option<u8>,
+    /// Weight 0.
+    #[serde(default)]
+    pub info: Option<u8>,
+}
+
+impl SuppressionDays {
+    /// No level is shortened.
+    pub const NONE: Self = Self {
+        critical: None,
+        high: None,
+        medium: None,
+        low: None,
+        info: None,
+    };
+
+    /// The levels as written.
+    #[must_use]
+    pub const fn levels(&self) -> [Option<u8>; 5] {
+        [self.critical, self.high, self.medium, self.low, self.info]
+    }
+
+    /// The most days a suppression on a record of this weight holds.
+    #[must_use]
+    pub fn for_weight(&self, weight: u8) -> u16 {
+        let days = match weight {
+            90.. => self.critical,
+            70..=89 => self.high,
+            40..=69 => self.medium,
+            1..=39 => self.low,
+            0 => self.info,
+        };
+        days.map_or(MAX_SUPPRESSION_DAYS, u16::from)
+    }
 }
 
 /// One fail at or above these bounds caps health at `health_max`.
@@ -63,6 +176,9 @@ pub struct Health {
     pub coverage: Option<u8>,
     /// Coverage is under 50 %: the number shows, marked "partial".
     pub partial: bool,
+    /// The weighted mean `confidence` of the counted records, 0-100; none when no record was counted. It reads
+    /// `confidence` whether or not `confidence_weighting` is on.
+    pub certainty: Option<u8>,
     /// The cap, when it applied.
     pub cap: Option<CapApplied>,
     /// How many records entered health.
@@ -93,6 +209,148 @@ impl ScoreParams {
         let permille = (clamped * 1000.0).round() as u64;
         permille
     }
+
+    /// The weight `r` is judged with: the policy's when `[score.weights]` names it, else the producer's.
+    #[must_use]
+    pub fn weight_of(&self, r: &CheckResult) -> u8 {
+        self.weights.of(r).unwrap_or(r.weight)
+    }
+
+    /// `r` with the weight it is judged with.
+    fn weighed<'a>(&self, r: &'a CheckResult) -> Cow<'a, CheckResult> {
+        let weight = self.weight_of(r);
+        if weight == r.weight {
+            return Cow::Borrowed(r);
+        }
+        let mut own = r.clone();
+        own.weight = weight;
+        Cow::Owned(own)
+    }
+
+    /// The weights of `results` that the policy changed, each once, in input order.
+    #[must_use]
+    pub fn replaced_weights(&self, results: &[CheckResult]) -> Vec<ReplacedWeight> {
+        let mut replaced: Vec<ReplacedWeight> = Vec::new();
+        for r in results {
+            let to = self.weight_of(r);
+            let entry = ReplacedWeight {
+                check: r.check.clone(),
+                checker: r.checker.clone(),
+                from: r.weight,
+                to,
+            };
+            if to != r.weight && !replaced.contains(&entry) {
+                replaced.push(entry);
+            }
+        }
+        replaced
+    }
+
+    /// True when a suppression on `r` holds on `today` under these settings: what leaves a record out of health.
+    #[must_use]
+    pub fn suppresses(&self, r: &CheckResult, today: &str) -> bool {
+        r.suppression.as_ref().is_some_and(|s| {
+            s.state_within(today, self.suppression_days.for_weight(self.weight_of(r)))
+                == SuppressionState::Active
+        })
+    }
+}
+
+/// `[areas]` of a policy: which area (security, tests, style) a record belongs to, by check id or by checker
+/// (compared without a trailing version). A check entry wins. It changes no number of the whole set and no verdict.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Areas {
+    /// Check id to area name.
+    #[serde(default)]
+    pub checks: BTreeMap<String, String>,
+    /// Checker name to area name.
+    #[serde(default)]
+    pub checkers: BTreeMap<String, String>,
+}
+
+impl Areas {
+    /// True when the table names no area.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.checks.is_empty() && self.checkers.is_empty()
+    }
+
+    /// The area of `r`; none when the table names neither its check nor its checker. Nothing is guessed.
+    #[must_use]
+    pub fn of(&self, r: &CheckResult) -> Option<&str> {
+        if let Some(area) = self.checks.get(&r.check) {
+            return Some(area);
+        }
+        let checker = without_version(r.checker.as_deref()?);
+        self.checkers
+            .iter()
+            .find(|(name, _)| without_version(name) == checker)
+            .map(|(_, area)| area.as_str())
+    }
+}
+
+/// The health of one area of a subject; `area` is none for the records given no area.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct AreaHealth {
+    /// The area name; none means no area given.
+    pub area: Option<String>,
+    /// Health 0-100 after the cap; none means unknown, never green.
+    pub health: Option<u8>,
+    /// The share (percent) of the weight that was really checked; none when there was nothing to weigh.
+    pub coverage: Option<u8>,
+    /// Coverage is under 50 %.
+    pub partial: bool,
+    /// How many records are in the area, counted or not.
+    pub records: usize,
+}
+
+/// [`aggregate`] for each area, areas in the order they first appear; none when `areas` names nothing.
+///
+/// # Errors
+/// [`MixedSubjects`] when the records name more than one subject.
+pub fn by_area(
+    results: &[CheckResult],
+    areas: &Areas,
+    params: &ScoreParams,
+    today: &str,
+) -> Result<Vec<AreaHealth>, MixedSubjects> {
+    one_subject(results)?;
+    if areas.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut groups: Vec<(Option<&str>, Vec<CheckResult>)> = Vec::new();
+    for r in results {
+        let key = areas.of(r);
+        match groups.iter_mut().find(|(k, _)| *k == key) {
+            Some((_, group)) => group.push(r.clone()),
+            None => groups.push((key, vec![r.clone()])),
+        }
+    }
+    groups
+        .into_iter()
+        .map(|(key, group)| {
+            let h = aggregate(&group, params, today)?;
+            Ok(AreaHealth {
+                area: key.map(str::to_owned),
+                health: h.value,
+                coverage: h.coverage,
+                partial: h.partial,
+                records: group.len(),
+            })
+        })
+        .collect()
+}
+
+/// The named area that is held worst: unknown health first (never green), then the lowest health, then the lowest
+/// coverage, then the first to appear. An area with nothing to weigh (only `info`, `n-a` or suppressed records) and
+/// the records given no area are not ranked.
+#[must_use]
+pub fn weakest_area(areas: &[AreaHealth]) -> Option<&AreaHealth> {
+    areas
+        .iter()
+        .filter(|a| a.area.is_some() && (a.health.is_some() || a.coverage.is_some()))
+        .min_by_key(|a| (a.health, a.coverage))
 }
 
 /// The records are about more than one subject, so there is no one health value for them.
@@ -218,11 +476,14 @@ pub fn aggregate(
     let (mut num, mut den, mut counted_w, mut unchecked_w) = (0_u64, 0_u64, 0_u64, 0_u64);
     let mut counted = 0_usize;
     let mut cap_fails = 0_usize;
+    let (mut sure, mut askable) = (0_u64, 0_u64);
     let (mut suppressed_count, mut suppressed_w) = (0_usize, 0_u64);
     for r in results {
-        if r.is_suppressed(today) {
+        let weighed = params.weighed(r);
+        let r = weighed.as_ref();
+        if params.suppresses(r, today) {
             suppressed_count += 1;
-            suppressed_w += mass(r, params.confidence_weighting);
+            suppressed_w += mass(r);
             continue;
         }
         match r.outcome {
@@ -237,6 +498,8 @@ pub fn aggregate(
                 den += w * 1000;
                 counted_w += w;
                 counted += 1;
+                sure += unit(r, true);
+                askable += unit(r, false);
                 if r.outcome == Outcome::Fail
                     && params.critical_cap.is_some_and(|c| {
                         r.weight >= c.min_severity && r.confidence >= c.min_confidence
@@ -265,11 +528,14 @@ pub fn aggregate(
     let total_w = counted_w + unchecked_w;
     let coverage = (total_w > 0)
         .then(|| u8::try_from(div_round(100 * counted_w, total_w).min(100)).unwrap_or(100));
+    let certainty =
+        (askable > 0).then(|| u8::try_from(div_round(100 * sure, askable).min(100)).unwrap_or(100));
     Ok(Health {
         value,
         uncapped,
         coverage,
         partial: coverage.is_some_and(|c| c < COVERAGE_PARTIAL_BELOW),
+        certainty,
         cap,
         counted,
         suppressed_count,
@@ -285,12 +551,16 @@ fn share(part: u64, whole: u64) -> u8 {
     u8::try_from(div_round(100 * part, whole).min(100)).unwrap_or(100)
 }
 
-/// What a record weighs for the suppressed share: its health weight when it counts, its coverage weight when it is
-/// `unknown` or `error`, nothing for `info` and `n-a`.
-fn mass(r: &CheckResult, weighting: bool) -> u64 {
+/// What a suppressed record weighs for the suppressed share: its weight at confidence 100, nothing for `info` and
+/// `n-a`. At full confidence, because a finding nobody judges must not shrink by calling itself unsure.
+fn mass(r: &CheckResult) -> u64 {
     match r.outcome {
-        Outcome::Pass | Outcome::Good | Outcome::Fail | Outcome::Warn => unit(r, weighting),
-        Outcome::Unknown | Outcome::Error => unit_unchecked(r),
+        Outcome::Pass
+        | Outcome::Good
+        | Outcome::Fail
+        | Outcome::Warn
+        | Outcome::Unknown
+        | Outcome::Error => unit(r, false),
         Outcome::Info | Outcome::NotApplicable => 0,
     }
 }
@@ -312,10 +582,17 @@ mod tests {
             min_severity: 90,
             min_confidence: 70,
         }),
+        suppression_days: SuppressionDays::NONE,
+        weights: Weights::NONE,
     };
 
     fn rec(outcome: Outcome, weight: u8, confidence: u8) -> CheckResult {
         CheckResult {
+            schema: None,
+            finding: None,
+            location: None,
+            fix: None,
+            url: None,
             subject: "s".into(),
             check: "c".into(),
             checker: None,
@@ -487,6 +764,32 @@ mod tests {
         let rs = [rec(Outcome::Pass, 50, 100), fail];
         assert_eq!(aggregate(&rs, &PARAMS, "2026-12-06").value, Some(100));
         assert_eq!(aggregate(&rs, &PARAMS, "2027-01-01").value, Some(50));
+    }
+
+    fn area(name: Option<&str>, health: Option<u8>, coverage: Option<u8>) -> AreaHealth {
+        AreaHealth {
+            area: name.map(str::to_owned),
+            health,
+            coverage,
+            partial: false,
+            records: 1,
+        }
+    }
+
+    #[test]
+    fn the_weakest_area_is_unknown_before_low_and_never_the_unnamed_or_the_empty_one() {
+        let low = area(Some("low"), Some(10), Some(100));
+        let unrun = area(Some("unrun"), None, Some(0));
+        let empty = area(Some("empty"), None, None);
+        let unnamed = area(None, Some(0), Some(100));
+        let pick = |all: &[AreaHealth]| weakest_area(all).and_then(|a| a.area.clone());
+        let all = [empty.clone(), unnamed.clone(), low.clone(), unrun];
+        assert_eq!(pick(&all).as_deref(), Some("unrun"));
+        let thin = area(Some("thin"), Some(10), Some(40));
+        assert_eq!(pick(&[low.clone(), thin]).as_deref(), Some("thin"));
+        let equal = area(Some("equal"), Some(10), Some(100));
+        assert_eq!(pick(&[low, equal]).as_deref(), Some("low"));
+        assert_eq!(pick(&[empty, unnamed]), None);
     }
 
     #[test]

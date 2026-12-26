@@ -4,7 +4,9 @@
 use schemars::JsonSchema;
 use serde::Serialize;
 
-use crate::health::{CapApplied, MixedSubjects, PartHealth};
+use crate::health::{
+    AreaHealth, CapApplied, MixedSubjects, PartHealth, ReplacedWeight, by_area, weakest_area,
+};
 use crate::record::CheckResult;
 use crate::verdict::{Policy, PolicyRef, RuleResult, records_behind, verdict};
 
@@ -55,16 +57,38 @@ pub struct Report {
     pub coverage: Option<u8>,
     /// Coverage is under 50 %.
     pub partial: bool,
+    /// The weighted mean `confidence` of the counted records; none when no record was counted.
+    // Optional in the schema only, so a report of 0.3.0 still validates; always written.
+    #[schemars(skip_serializing_if = "Option::is_none")]
+    pub certainty: Option<u8>,
     /// The cap, when it lowered health.
     pub cap: Option<CapApplied>,
     /// How many records an active suppression leaves out of health and coverage.
+    // Optional in the schema only, so a report of 0.3.0 still validates; always written.
+    #[schemars(skip_serializing_if = "Option::is_none")]
     pub suppressed_count: usize,
     /// The share (percent, 0-100) of the weight of all records that is suppressed now; 0 when there is no weight.
+    // Optional in the schema only, so a report of 0.3.0 still validates; always written.
+    #[schemars(skip_serializing_if = "Option::is_none")]
     pub suppressed_weight_share: u8,
+    /// Whether the policy lists anything that must run (`required_checkers` or `required_checks`). False means a check
+    /// that never ran leaves no trace in this verdict.
+    // Optional in the schema only, so a report of 0.4.0 still validates; always written.
+    #[schemars(skip_serializing_if = "Option::is_none")]
+    pub required_listed: bool,
+    /// The weights the policy put in place of the producer's; left out when none.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub replaced_weights: Vec<ReplacedWeight>,
     /// Every rule of the policy, in policy order.
     pub rules: Vec<RuleResult>,
     /// The rules that did not hold, with their records; empty on accept.
     pub failed: Vec<FailedRule>,
+    /// Health of each area, the records given no area among them; present only when the policy has `[areas]`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub areas: Vec<AreaHealth>,
+    /// The named area held worst; present only when some named area has something to weigh.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub weakest_area: Option<String>,
     /// Health of each part; present only when asked for (`--by part`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub parts: Option<Vec<PartHealth>>,
@@ -96,12 +120,14 @@ pub fn report(
         .map(|r| FailedRule {
             rule: r.rule,
             detail: r.detail.clone(),
-            records: records_behind(r.rule, results, &policy.accept, today)
+            records: records_behind(r.rule, results, policy, today)
                 .into_iter()
                 .cloned()
                 .collect(),
         })
         .collect();
+    let areas = by_area(results, &policy.areas, &policy.score, today)?;
+    let weakest = weakest_area(&areas).and_then(|a| a.area.clone());
     Ok(Report {
         schema: REPORT_SCHEMA_ID,
         verdict: if v.accept {
@@ -116,11 +142,16 @@ pub fn report(
         health_uncapped: v.health.uncapped,
         coverage: v.health.coverage,
         partial: v.health.partial,
+        certainty: v.health.certainty,
         cap: v.health.cap,
         suppressed_count: v.health.suppressed_count,
         suppressed_weight_share: v.health.suppressed_weight_share,
+        required_listed: v.required_listed,
+        replaced_weights: policy.score.replaced_weights(results),
         rules: v.rules,
         failed,
+        areas,
+        weakest_area: weakest,
         parts: None,
     })
 }

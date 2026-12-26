@@ -1,0 +1,9 @@
+{
+  "name": "a flag skip is check-result/2 only",
+  "policy": "strict@1",
+  "today": "2026-12-06",
+  "results": [
+    {"subject": "repo:x", "check": "pin-versions", "outcome": "fail", "weight": 50, "confidence": 100, "suppression": {"who": "ann", "why": "the tag is pinned by digest elsewhere", "added": "2026-12-01", "where": "flag:skip-pin-versions"}}
+  ],
+  "expect": {"refused": "suppression.where"}
+}

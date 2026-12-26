@@ -1,0 +1,14 @@
+{
+  "name": "strict@1 with min_certainty 70 rejects three passes at confidence 1 (certainty 1)",
+  "policy_text": "name = \"own\"\nversion = 1\n[score]\nwarn_credit = 0.5\nconfidence_weighting = true\n[accept]\nmin_health = 90\nmin_coverage = 80\nrequired_members = \"all-ran\"\nsuppressions = \"unexpired\"\nunknown_health = \"reject\"\nmin_certainty = 70\n",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 80, "confidence": 1 },
+    { "subject": "repo:x", "check": "b", "outcome": "pass", "weight": 80, "confidence": 1 },
+    { "subject": "repo:x", "check": "c", "outcome": "pass", "weight": 80, "confidence": 1 }
+  ],
+  "expect": {
+    "health": 100, "uncapped": 100, "coverage": 100, "certainty": 1, "capped": false, "accept": false,
+    "failed_rules": ["min_certainty"]
+  }
+}

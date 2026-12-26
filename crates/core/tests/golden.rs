@@ -7,8 +7,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ommascore_core::{
-    CheckResult, Health, Policy, Verdict, aggregate, check_result_schema, diff, diff_report_schema,
-    is_calendar_date, report, verdict, verdict_report_schema,
+    CheckResult, Health, Policy, Verdict, aggregate, check_result_2_schema, check_result_schema,
+    diff, diff_report_schema, is_calendar_date, minimal_fix, report, verdict,
+    verdict_report_schema,
 };
 use serde::Deserialize;
 
@@ -35,6 +36,8 @@ enum Expect {
         health: Option<u8>,
         uncapped: Option<u8>,
         coverage: Option<u8>,
+        /// Checked when the case states it.
+        certainty: Option<u8>,
         capped: bool,
         accept: bool,
         failed_rules: Vec<String>,
@@ -113,11 +116,15 @@ fn every_golden_case_gives_the_expected_health_and_verdict() {
                 health,
                 uncapped,
                 coverage,
+                certainty,
                 capped,
                 accept,
                 failed_rules,
             } => {
                 let (h, v) = judge(&case).unwrap_or_else(|e| panic!("{ctx}: {e}"));
+                if certainty.is_some() {
+                    assert_eq!(h.certainty, *certainty, "certainty: {ctx}");
+                }
                 assert_eq!(h.value, *health, "health: {ctx}");
                 assert_eq!(h.uncapped, *uncapped, "uncapped: {ctx}");
                 assert_eq!(h.coverage, *coverage, "coverage: {ctx}");
@@ -132,15 +139,19 @@ fn every_golden_case_gives_the_expected_health_and_verdict() {
 
 #[test]
 fn the_committed_schema_and_the_record_type_agree_on_every_golden_record() {
-    let schema: serde_json::Value = serde_json::from_str(
-        &fs::read_to_string(root().join("schema/check-result-1.schema.json")).unwrap(),
-    )
-    .unwrap();
-    let validator = jsonschema::validator_for(&schema).unwrap();
+    let validators = [
+        "schema/check-result-1.schema.json",
+        "schema/check-result-2.schema.json",
+    ]
+    .map(|file| {
+        let schema: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(root().join(file)).unwrap()).unwrap();
+        jsonschema::validator_for(&schema).unwrap()
+    });
     for (file, case) in cases().unwrap() {
         for r in &case.results {
             assert_eq!(
-                validator.is_valid(r),
+                validators.iter().any(|v| v.is_valid(r)),
                 read(r).is_ok(),
                 "{file}: the schema and the type disagree on {r}"
             );
@@ -283,9 +294,43 @@ fn the_schema_rejects_what_the_record_type_rejects() {
 }
 
 #[test]
+fn a_version_2_record_is_valid_by_its_own_schema_only() {
+    use serde_json::json;
+    let v1 = jsonschema::validator_for(&check_result_schema()).unwrap();
+    let v2 = jsonschema::validator_for(&check_result_2_schema()).unwrap();
+    let full = with(
+        &json!({
+            "schema": "check-result/2", "finding": "f", "location": "a.rs:3", "fix": "do it",
+            "url": "https://example.com", "suppression": {"why": "w", "where": "flag:skip"}
+        }),
+        &[],
+    );
+    assert!(read(&full).is_ok(), "{:?}", read(&full).err());
+    assert!(v2.is_valid(&full) && !v1.is_valid(&full));
+    // Version 1 refuses each of them, in the type and in its schema: an older reader never drops one unseen.
+    for changes in [
+        json!({"finding": "f"}),
+        json!({"location": "a.rs:3"}),
+        json!({"fix": "do it"}),
+        json!({"url": "https://example.com"}),
+        json!({"suppression": {"where": "flag:skip"}}),
+        json!({"schema": "check-result/1"}),
+        json!({"schema": "check-result/3"}),
+        json!({"schema": "check-result/2", "finding": " "}),
+        json!({"schema": "check-result/2", "suppression": {"where": "flag:"}}),
+        json!({"schema": "check-result/2", "other": 1}),
+    ] {
+        let r = with(&changes, &[]);
+        assert!(read(&r).is_err(), "type: {r}");
+        assert!(!v1.is_valid(&r) && !v2.is_valid(&r), "schema: {r}");
+    }
+}
+
+#[test]
 fn the_committed_schema_is_current() {
     for (file, schema) in [
         ("schema/check-result-1.schema.json", check_result_schema()),
+        ("schema/check-result-2.schema.json", check_result_2_schema()),
         (
             "schema/verdict-report-1.schema.json",
             verdict_report_schema(),
@@ -307,7 +352,9 @@ fn the_committed_schema_is_current() {
 #[derive(Deserialize)]
 struct ReportCase {
     name: String,
-    policy: String,
+    /// A built-in name, or else `policy_text`.
+    policy: Option<String>,
+    policy_text: Option<String>,
     today: String,
     results: Vec<serde_json::Value>,
     report: serde_json::Value,
@@ -323,7 +370,12 @@ fn every_report_case_gives_exactly_the_expected_report() {
             .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
         let ctx = format!("{} ({})", path.display(), case.name);
         let results: Vec<CheckResult> = case.results.iter().map(|r| read(r).unwrap()).collect();
-        let policy = Policy::builtin(&case.policy).unwrap();
+        let policy = match (&case.policy, &case.policy_text) {
+            (Some(name), None) => Policy::builtin(name),
+            (None, Some(text)) => Policy::parse(text),
+            _ => panic!("one of policy and policy_text: {ctx}"),
+        }
+        .unwrap();
         let got = serde_json::to_value(report(&results, &policy, &case.today).unwrap()).unwrap();
         assert_eq!(got, case.report, "{ctx}");
         assert!(validator.is_valid(&case.report), "schema: {ctx}");
@@ -364,6 +416,38 @@ fn every_judged_golden_case_has_a_report_that_agrees_and_matches_the_schema() {
         let value = serde_json::to_value(&r).unwrap();
         assert!(validator.is_valid(&value), "schema: {file}: {value}");
     }
+}
+
+/// One minimal-fix case in `golden/fix/`: the input and the positions of the records to fix, or null.
+#[derive(Deserialize)]
+struct FixCase {
+    name: String,
+    policy: Option<String>,
+    policy_text: Option<String>,
+    today: String,
+    results: Vec<serde_json::Value>,
+    fix: Option<Vec<usize>>,
+}
+
+#[test]
+fn every_fix_case_gives_exactly_the_expected_records() {
+    let mut seen = 0;
+    for entry in fs::read_dir(root().join("golden/fix")).unwrap() {
+        let path = entry.unwrap().path();
+        let case: FixCase = serde_json::from_str(&fs::read_to_string(&path).unwrap())
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let ctx = format!("{} ({})", path.display(), case.name);
+        let results: Vec<CheckResult> = case.results.iter().map(|r| read(r).unwrap()).collect();
+        let policy = match (&case.policy, &case.policy_text) {
+            (Some(id), None) => Policy::builtin(id).unwrap(),
+            (None, Some(text)) => Policy::parse(text).unwrap(),
+            _ => panic!("{ctx}: a case has exactly one of policy and policy_text"),
+        };
+        let got = minimal_fix(&results, &policy, &case.today).unwrap();
+        assert_eq!(got, case.fix, "{ctx}");
+        seen += 1;
+    }
+    assert!(seen >= 4, "the fix cases shrank to {seen}");
 }
 
 /// One diff case in `golden/diff/`: the two runs and the whole expected `diff-report/1`.

@@ -11,11 +11,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from ommascore import STRICT_TOML, OmmaScoreError, Policy, parse_records, report, verdict
+from ommascore import STRICT_TOML, OmmaScoreError, Policy, diff, parse_records, report, verdict
 
 ROOT = Path(__file__).parent.parent
 TODAY = "2026-12-06"
-BUILTINS = ("strict@1", "standard@1")
+BUILTINS = ("strict@2", "strict@1", "standard@1")
 
 
 _LOADS: Callable[..., object] = json.loads
@@ -66,10 +66,14 @@ def _python(text: str, today: str, policy: str | Path, *, as_json: bool) -> tupl
 
 
 def _compare(binary: str, text: str, today: str = TODAY, policy: str | Path = "strict@1") -> int:
-    """Run both on one input, as JSON and as the plain line; give the exit code."""
+    """Run both on one input, as JSON and as the plain line; give the exit code.
+
+    With `[areas]` the command adds lines under the verdict line, which the binding leaves to the caller: JSON only.
+    """
     args = ["--today", today, *(["--policy", policy] if isinstance(policy, str) else ["--policy-file", str(policy)])]
     codes: list[int] = []
-    for as_json in (True, False):
+    areas = isinstance(policy, Path) and "[areas." in policy.read_text(encoding="utf-8")
+    for as_json in (True,) if areas else (True, False):
         ours = _python(text, today, policy, as_json=as_json)
         theirs = _rust(binary, [*args, *(["--json"] if as_json else [])], text)
         assert ours == theirs, f"{today} {policy}\n{text!r}"
@@ -178,6 +182,18 @@ def _policy_text(rng: random.Random) -> str:
     if rng.random() < 0.8:
         cap = f"health_max = {_level(rng)}, min_severity = {_level(rng)}, min_confidence = {_level(rng)}"
         lines.append(f"critical_cap = {{ {cap} }}")
+    if rng.random() < 0.4:
+        levels = rng.sample(("critical", "high", "medium", "low", "info"), k=rng.randint(0, 3))
+        days = ", ".join(f"{level} = {rng.choice((0, 1, 5, 14, 90))}" for level in levels)
+        lines.append(f"suppression_days = {{ {days} }}")
+    for table, names in (("checks", TEXTS), ("checkers", ("tool", "tool 1.2.0", "readme 3"))):
+        if rng.random() < 0.2:
+            # One key each: two names of one checker are refused, and that has its own test.
+            lines.extend((f"[score.weights.{table}]", f"{json.dumps(rng.choice(names))} = {_level(rng)}"))
+    for table, names in (("checks", TEXTS), ("checkers", ("tool", "tool 1.2.0", "readme 3"))):
+        if rng.random() < 0.3:
+            area = rng.choice(("security", "style", "тести"))
+            lines.extend((f"[areas.{table}]", f"{json.dumps(rng.choice(names))} = {json.dumps(area)}"))
     lines.append("[accept]")
     if rng.random() < 0.8:
         lines.append(f"no_fail_at = {{ min_severity = {_level(rng)}, min_confidence = {_level(rng)} }}")
@@ -194,6 +210,11 @@ def _policy_text(rng: random.Random) -> str:
         if rng.random() < 0.4:
             # A JSON array of strings is also a TOML array.
             lines.append(f"{key} = {json.dumps(rng.choices(values, k=rng.choice((0, 1, 1, 2))))}")
+    lines.extend(
+        f"{key} = {_level(rng)}"
+        for key in ("max_suppressed_share", "min_checker_health", "min_certainty")
+        if rng.random() < 0.3
+    )
     return "\n".join(lines) + "\n"
 
 
@@ -212,6 +233,29 @@ def test_generated_record_sets_with_generated_policy_files(binary: str, tmp_path
         _ = policy.write_bytes(_policy_text(rng).encode())
         codes.append(_compare(binary, _input(rng), rng.choice(TODAYS), policy))
     assert {0, 1, 2} <= set(codes)
+
+
+def test_generated_diffs(binary: str, tmp_path: Path) -> None:
+    rng = random.Random(20261224)  # noqa: S311 - seeded test data, not cryptography
+    old, new = tmp_path / "old.jsonl", tmp_path / "new.jsonl"
+    codes: list[int] = []
+    for _ in range(150):
+        texts = _input(rng), _input(rng)
+        for path, text in zip((old, new), texts, strict=True):
+            _ = path.write_bytes(text.encode())
+        today, policy = rng.choice(TODAYS), rng.choice(BUILTINS)
+        args = ["diff", "--json", "--today", today, "--policy", policy, str(old), str(new)]
+        run = subprocess.run([binary, *args], capture_output=True, check=False)  # noqa: S603 - built by this session
+        try:
+            data = diff(parse_records(texts[0]), parse_records(texts[1]), Policy.builtin(policy), today)
+        except OmmaScoreError:
+            expected = 2, ""
+        else:
+            code = 0 if data["verdict"] == "accept" else 1
+            expected = code, json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n"
+        assert (run.returncode, run.stdout.decode()) == expected, f"{today} {policy}\n{texts!r}"
+        codes.append(expected[0])
+    assert {1, 2} <= set(codes)
 
 
 PLAIN = '"subject":"r","check":"c","outcome":"pass","weight":50,"confidence":1'

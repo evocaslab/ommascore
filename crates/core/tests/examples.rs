@@ -7,7 +7,7 @@ use ommascore_core::{CheckResult, Policy, aggregate, verdict};
 
 type Failure = Box<dyn std::error::Error>;
 
-/// Health, uncapped health, coverage and the failed rules of one example file under `strict@1`.
+/// Health, uncapped health, coverage and the failed rules of one example file under the default policy.
 type Score = (Option<u8>, Option<u8>, Option<u8>, Vec<&'static str>);
 
 fn score(file: &str) -> Result<Score, Failure> {
@@ -20,7 +20,7 @@ fn score(file: &str) -> Result<Score, Failure> {
             Ok(record)
         })
         .collect::<Result<Vec<_>, Failure>>()?;
-    let policy = Policy::builtin("strict@1")?;
+    let policy = Policy::strict();
     let today = "2026-12-22";
     let h = aggregate(&records, &policy.score, today)?;
     let v = verdict(&records, &policy, today)?;
@@ -44,7 +44,7 @@ fn a_confirmed_miss_lowers_the_score() {
             Some(49),
             Some(80),
             Some(100),
-            vec!["no_fail_at", "min_health"]
+            vec!["no_fail_at", "min_health", "min_checker_health"]
         )
     );
 }

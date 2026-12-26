@@ -2,6 +2,7 @@
 
 mod cli;
 mod input;
+mod propose;
 
 use std::io::{stderr, stdin, stdout};
 use std::process::ExitCode;

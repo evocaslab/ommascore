@@ -21,7 +21,7 @@ This file holds only what is specific to this repo; it wins where the two differ
 | Writing Python, tests | shared practices `python-style.md`, `testing.md` |
 | Dependencies, `just` recipes, scripts | shared practices `tooling-and-deps.md`, `just-task-runner.md` |
 | Architecture page, diagrams | `ARCHITECTURE.md`; shared practice `architecture-diagrams.md` |
-| Backlog, chores, changelog, decisions | [docs/README.md](docs/README.md) (`just docs-backlog`) |
+| Backlog, chores, changelog, decisions | [docs/README.md](docs/README.md) |
 | Delegating to subagents or the local model | [docs/agents/subagents.md](docs/agents/subagents.md) |
 | Long unattended sessions (`/autopilot`) | shared practice `autonomous-sessions.md` |
 | Running a service: health, logs, incidents, data, releases | "Operations" below |
@@ -32,11 +32,10 @@ This file holds only what is specific to this repo; it wins where the two differ
 1. Never edit on `main`: work in a branch inside a worktree (below). Read-only questions need no branch.
 2. Read the relevant code and tests before editing.
 3. Make the narrowest change, with tests for changed behavior.
-4. Track work in files: every request not finished in the same session, and every follow-up you leave for
-   later, becomes `docs/backlog/B-YYMMDD-<slug>.md` at once; delete the file in the commit that finishes it
-   (no `done` status). `just docs-backlog` before picking work; `just docs-backlog-check` validates.
-   Questions for the maintainer are `maintainer-question` GitHub issues, asked with `just docs-questions-ask`
-   (`scripts/docs/questions.sh`); do not stop for them (take the safe, reversible option meanwhile and say so in
+4. Track work in HQ's backlog ("Tasks live in HQ" below): every request not finished in the same session, and
+   every follow-up you leave for later, is filed there at once.
+   Questions for the maintainer are `maintainer-question` GitHub issues, asked with `just docs-questions-ask`;
+   do not stop for them (take the safe, reversible option meanwhile and say so in
    the question). Rules: shared practice `maintainer-questions.md`.
    A step only the maintainer can do (deploy, publish, login) is a `manual-action` issue
    (`just docs-actions-add`, list with `just docs-actions`), never only a line in chat.
@@ -112,11 +111,11 @@ needs Node.js on PATH.
 
 ```bash
 git fetch origin
-git worktree add -b <type>/<short-name> .worktrees/<short-name> origin/main
+git worktree add -b <type>/<short-name> .claude/worktrees/<short-name> origin/main
 ```
 
 - Commits are Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`).
-- Branches: `feat/…`, `fix/…`, `chore/…`, `docs/…`. Worktrees stay in `.worktrees/` (gitignored).
+- Branches: `feat/…`, `fix/…`, `chore/…`, `docs/…`. Worktrees stay in `.claude/worktrees/` (gitignored).
 - Push every commit right away; work in progress goes to the work branch only. Never leave `main` ahead of
   `origin/main`.
 - Land when the gate is green, only by the T2 step of the development flow, which merges `origin/main` first and
@@ -137,9 +136,9 @@ git worktree add -b <type>/<short-name> .worktrees/<short-name> origin/main
 | `q-` | `quality` | `quality.just` | lint, types, tests, the gate |
 | `git-` | `git` | `git.just` | branch and worktree housekeeping |
 | `dev-` | `dev` | `dev.just` | `dev-run`, `dev-build`: `n/a` stubs until the repo has an app (variants replace them) |
-| `docs-` | `docs` | `docs.just` | backlog listing and check, maintainer questions |
+| `docs-` | `docs` | `docs.just` | maintainer questions and actions, chores |
 | `setup-` | `setup` | `setup.just` | machine setup, check, upgrade, uv pins |
-| `cc-` | `claude` | `claude.just` | Claude Code sessions in tmux, Remote Control autostart |
+| `cc-` | `claude` | `claude.just` | n/a stubs: Claude Code sessions are started from HQ |
 | `release-` | `release` | `release.just` | release checks before tagging |
 
 A new area gets a new module, prefix and group, an `import` in `justfile`, and a row here. Scripts are
@@ -166,9 +165,9 @@ apply yet. Start from the stubs `docs/runbook.md` and `docs/incidents/`.
   package's pyproject); SemVer for packages; release notes from `docs/changelog/`; publishing and promoting to
   production are the maintainer's steps; a service keeps the previous release and pre-migration backup for rollback.
 - Versioning: SemVer, one version for every crate in `[workspace.package]` of `Cargo.toml` (and in the
-  `ommascore_core` workspace dependency), tagged `vX.Y.Z`. Consumers pin the tag or the crates.io version. The crates
-  are ready for crates.io; uploading is the maintainer's step (the first by token, later ones by the `publish` job
-  of `release.yml`).
+  `ommascore_core` workspace dependency), tagged `vX.Y.Z`. Consumers pin the tag or the crates.io version. The `publish`
+  job of `release.yml` uploads the crates to crates.io; the first upload of a new crate needs a temporary secret
+  ([docs/RELEASING.md](docs/RELEASING.md)).
 - Release archives are built by the repo's own `release.yml`, not the shared release kit (`rust-cli-release` of
   `evocaslab/.github`): the kit builds one binary per call, and the GitHub Action here downloads one archive with all three.
 
@@ -179,8 +178,9 @@ This repo is a Rust workspace service (variant `rust-workspace` of the template;
 from the text above, this section wins.
 
 - The uv/Python part (`scripts/`, `tests/`) is repo tooling only; the code is the cargo workspace in `crates/`:
-  `core/` (package `ommascore-core`: pure domain, no IO, no async), `app/` (package `ommascore`: the binary) and
-  `sarif/` (package `ommascore-sarif`: the SARIF converter). Add an adapter crate per outside system
+  `core/` (package `ommascore-core`: pure domain, no IO, no async), `app/` (package `ommascore`: the binary),
+  `sarif/` (package `ommascore-sarif`: the SARIF converter) and `rules/` (package `ommascore-rules`: what checkers
+  share). Add an adapter crate per outside system
   and an API crate when a second one is needed; never put IO into core.
 - Lints live in the root `Cargo.toml` `[workspace.lints]` and every member has `[lints] workspace = true`; no
   `#![deny]`/`#![allow]` at crate roots. Suppress with `#[expect(lint, reason = "...")]` only. Production code has no
@@ -188,13 +188,14 @@ from the text above, this section wins.
 - Versions and features are declared once in `[workspace.dependencies]`; members write `dep.workspace = true`.
   `Cargo.lock` is committed and every command uses `--locked`. `rust-toolchain.toml` pins the compiler;
   `rust-version` equals its minor.
-- The gate runs `cargo fmt --check`, clippy `-D warnings`, `cargo doc`, `cargo nextest` plus doc tests and
-  `cargo deny check` (needs the network for the advisory database). Hooks: `rust-fmt` and `rust-clippy` on commit,
+- The gate runs `cargo fmt --check`, clippy `-D warnings`, `cargo doc`, `cargo nextest` plus doc tests,
+  `cargo deny check` and `cargo publish --dry-run` of the workspace (both need the network). Hooks: `rust-fmt` and `rust-clippy` on commit,
   the rest on push.
 - Slow tests: `.config/nextest.toml` sets `slow-timeout` and shows slow tests in the final status (rule: "Slow tests"
   above); do not raise it to hide a slow test.
 - Releases: `just release <version> [push]` tags after `just release-check`, which compares the tag
-  with `[workspace.package] version` in `Cargo.toml`, a recorded gate pass and a `CHANGELOG.md` section.
+  with `[workspace.package] version` in `Cargo.toml`, a gate pass and a `CHANGELOG.md` section. The pass is the local record or the green
+  `ci.yml` run of that commit on `main` (`scripts/release/gate_passed.sh`).
 - Run the gate as a background job with `just q-gate-bg` and read it with `just q-gate-result`, never a hand-rolled
   `just q-check > log; tail` chain (shared practice `prepared-commands.md`).
 

@@ -1,3 +1,5 @@
+<img alt="ommascore" src="https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/generated/banner.svg" width="96">
+
 # ommascore-import
 
 Turns the output of four tools into [OmmaScore](https://github.com/evocaslab/ommascore) `check-result/1` records, one
@@ -8,13 +10,19 @@ ommascore-import --format junit --subject my-repo report.xml | ommascore verdict
 cargo clippy --message-format=json 2>/dev/null | ommascore-import --format clippy-json --subject my-repo | ommascore verdict
 ```
 
-Until the crates are published, from a clone: `cargo run -q -p ommascore-import -- --format junit --subject r report.xml`.
+From a clone: `cargo run -q -p ommascore-import -- --format junit --subject r report.xml`.
 
 `--format` is `junit`, `clippy-json`, `semgrep-json` or `cargo-deny`; `--subject` is required. Without a file name
 (or with `-`) the input is read from stdin. Exit codes: 0 converted; 2 not converted (not that format, bad usage),
 with nothing on stdout, so `ommascore verdict` then rejects an empty input. The converter does not judge.
 
 As a library: `ommascore_import::convert(Format::Junit, text, "my-repo")`.
+
+`--record 2` (library: `convert_2`) writes [`check-result/2`](../../docs/spec.md#version-2-check-result2) records: the
+line goes to `location` and the part is the file, so `diff` keeps a finding when lines move; `finding`, `fix` and
+`url` are filled where the tool states them (clippy `help`, semgrep `extra.fix`, `extra.fingerprint` and
+`metadata.source`, cargo-deny `advisory`, JUnit `line`). Use it only when every reader of the records knows version 2
+(an older one refuses the whole input), and write the baseline again when you switch.
 
 ## Silence is never a pass
 
@@ -34,7 +42,8 @@ As a library: `ommascore_import::convert(Format::Junit, text, "my-repo")`.
 
 A tool that found nothing cannot tell which checks it ran, so by default only a JUnit test case that ran and passed is
 a `pass`. When you know the run is a real gate, `--clean-pass` (library: `convert_with(.., true)`) turns a finished run
-that found nothing into one `pass` (check `clippy.run`, `semgrep.run` or `deny.run`). It never applies to a run that
+that found nothing into one `pass` (check `clippy.run`, `semgrep.run` or `deny.run`), and writes the same `pass` next to
+the findings of a finished run, so `diff` can call a finding that is later missing fixed. It never applies to a run that
 did not finish, a tool error, a semgrep run whose `paths.scanned` is empty, or a JUnit report with no test.
 
 ## Mapping

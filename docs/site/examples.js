@@ -1,4 +1,4 @@
-// The example record sets of the docs page; the test judges each under strict@1.
+// The example record sets of the docs page; the test judges each under the default, strict@2.
 
 const rec = (check, outcome, weight, extra = {}) => ({
   subject: "repo:demo",
@@ -40,7 +40,7 @@ export const EXAMPLES = [
     label: "A suppression that holds",
     strict: "accept",
     records: [
-      ...clean,
+      ...Array.from({ length: 12 }, (_, i) => rec(`unit-${i + 1}`, "pass", 80)),
       rec("audit", "fail", 70, {
         suppression: { who: "ann", why: "not reachable from our code", added: "2026-12-01", until: "2026-12-31" },
       }),

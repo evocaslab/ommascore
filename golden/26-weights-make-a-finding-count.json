@@ -1,0 +1,33 @@
+{
+  "name": "two findings of weight 39 hidden by passes accept under strict@1; the policy gives their checker weight 90",
+  "policy_text": "name = \"own\"\nversion = 1\n[score]\nwarn_credit = 0.5\nconfidence_weighting = true\n[score.critical_cap]\nhealth_max = 49\nmin_severity = 90\nmin_confidence = 70\n[score.weights.checkers]\n\"t\" = 90\n[accept]\nmin_health = 90\nmin_coverage = 80\nrequired_members = \"all-ran\"\nsuppressions = \"unexpired\"\nunknown_health = \"reject\"\n[accept.no_fail_at]\nmin_severity = 40\nmin_confidence = 0\n",
+  "today": "2026-12-06",
+  "results": [
+    {"subject": "repo:x", "check": "rule-0", "outcome": "fail", "weight": 39, "confidence": 100, "checker": "t 1"},
+    {"subject": "repo:x", "check": "rule-1", "outcome": "fail", "weight": 39, "confidence": 100, "checker": "t 1"},
+    {"subject": "repo:x", "check": "style-0", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-1", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-2", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-3", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-4", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-5", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-6", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-7", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-8", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-9", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-10", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-11", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-12", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-13", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-14", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-15", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-16", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-17", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-18", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"},
+    {"subject": "repo:x", "check": "style-19", "outcome": "pass", "weight": 80, "confidence": 100, "checker": "lint 1"}
+  ],
+  "expect": {
+    "health": 49, "uncapped": 90, "coverage": 100, "capped": true, "accept": false,
+    "failed_rules": ["no_fail_at", "min_health"]
+  }
+}

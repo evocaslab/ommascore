@@ -3,7 +3,7 @@
 A repo that skips tests can report, each week, how those skips turned out. Write one record per skipped step, all with
 the same `subject` (the repo), so a later week compares with `diff`.
 
-| The skip | `outcome` | Effect under `strict@1` |
+| The skip | `outcome` | Effect under the default policy, `strict@2` |
 | --- | --- | --- |
 | audited: the step passed later, or a suspect turned out not to be a miss | `pass` | counts for health |
 | confirmed miss: the step fails on the skipping commit and passes on its parent | `fail` | rejects, health at most 49 |

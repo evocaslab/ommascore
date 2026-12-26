@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import schema from "../../../schema/verdict-report-1.schema.json";
 import type {
+  AreaHealth,
   CapApplied,
   CheckResult,
   Decision,
@@ -12,7 +13,9 @@ import type {
   Part,
   PartHealth,
   PartKind,
+  PolicyChange,
   PolicyRef,
+  ReplacedWeight,
   Report,
   RuleResult,
   Suppression,
@@ -32,26 +35,40 @@ const report: Keys<Report> = {
   health_uncapped: true,
   coverage: true,
   partial: true,
+  certainty: true,
   cap: true,
   suppressed_count: true,
   suppressed_weight_share: true,
+  required_listed: true,
+  replaced_weights: true,
   rules: true,
   failed: true,
   parts: true,
+  areas: true,
+  weakest_area: true,
 };
 
 const objects: {
+  AreaHealth: Keys<AreaHealth>;
   CapApplied: Keys<CapApplied>;
   CheckResult: Keys<CheckResult>;
   FailedRule: Keys<FailedRule>;
   Part: Keys<Part>;
   PartHealth: Keys<PartHealth>;
+  PolicyChange: Keys<PolicyChange>;
   PolicyRef: Keys<PolicyRef>;
+  ReplacedWeight: Keys<ReplacedWeight>;
   RuleResult: Keys<RuleResult>;
   Suppression: Keys<Suppression>;
 } = {
+  AreaHealth: { area: true, health: true, coverage: true, partial: true, records: true },
   CapApplied: { rule: true, fails: true, health_max: true },
   CheckResult: {
+    schema: true,
+    finding: true,
+    location: true,
+    fix: true,
+    url: true,
     subject: true,
     check: true,
     outcome: true,
@@ -66,7 +83,9 @@ const objects: {
   FailedRule: { rule: true, detail: true, records: true },
   Part: { kind: true, id: true, parent: true },
   PartHealth: { kind: true, id: true, health: true, coverage: true, partial: true },
-  PolicyRef: { name: true, version: true, hash: true, looser_than_default: true },
+  PolicyChange: { key: true, from: true, to: true, looser: true },
+  PolicyRef: { name: true, version: true, hash: true, looser_than_default: true, base: true, changes: true },
+  ReplacedWeight: { check: true, checker: true, from: true, to: true },
   RuleResult: { rule: true, ok: true, detail: true },
   Suppression: { who: true, why: true, added: true, until: true, where: true, state: true },
 };
