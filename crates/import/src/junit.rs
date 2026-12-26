@@ -69,10 +69,12 @@ fn testcase(maker: &Maker<'_>, case: Node<'_, '_>) -> CheckResult {
         (Outcome::Pass, None)
     };
     let evidence = why.map_or_else(String::new, |n| {
-        let text = n.attribute("message").map_or_else(
-            || n.text().unwrap_or_default().to_owned(),
-            ToOwned::to_owned,
-        );
+        let text = n
+            .attribute("message")
+            .filter(|message| !message.trim().is_empty())
+            .or_else(|| n.text())
+            .unwrap_or_default()
+            .to_owned();
         match outcome {
             Outcome::Unknown if text.trim().is_empty() => "skipped, so not run".to_owned(),
             Outcome::Warn => format!("passed after a retry: {}", one_line(&text)),

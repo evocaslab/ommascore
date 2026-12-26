@@ -615,6 +615,7 @@ file names its records, policy, day and numbers:
 | `40-version-2-field-in-version-1.json` | a version 2 field without `schema` refuses the set |
 | `41-flag-suppression-in-version-1.json` | a `flag:` skip is version 2 only |
 | `42-unknown-record-version.json` | an unknown record version refuses the set |
+| `43-a-zero-checker-floor-never-rejects.json` | `min_checker_health = 0` never rejects |
 | `fix/01-the-blocking-fail.json` | the minimal fix of a blocking fail |
 | `fix/02-the-heaviest-warnings.json` | the heaviest warnings, to reach `min_health` |
 | `fix/03-nothing-to-fix.json` | no fix when a required checker sent nothing |
@@ -623,6 +624,7 @@ file names its records, policy, day and numbers:
 | `fix/06-given-back-on-a-second-pass.json` | giving back an unsure `unknown` frees a `warn` |
 | `fix/07-only-the-error-is-fixed.json` | only the unsure `warn` is left out: the unsure `error` must be fixed |
 | `fix/08-the-warn-leaves-before-the-error.json` | a `warn` is left out before an `error` of lower confidence |
+| `fix/09-a-suppressed-unsure-fail.json` | an unsure suppressed `fail` is left as it is |
 | `report/01-accept.json` | a whole accepting report |
 | `report/02-reject.json` | a whole rejecting report |
 | `report/03-unknown.json` | a report with unknown health |

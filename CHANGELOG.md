@@ -7,6 +7,15 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **Verdict change: `min_checker_health = 0` no longer rejects** a checker that has only `unknown` or `error` records,
+  as the rules say of a floor of 0 (Rust, Python and the "Try it" page).
+- **A policy that drops a required check or checker, or a weight table, of its base is now reported as looser** (Rust
+  and Python). No verdict changes.
+- The minimal fix (`explain`, Rust and Python) no longer says there is none when an unsure suppressed `fail` can stay as
+  it is.
+- `ommascore-sarif`: a run with a result it could not read gets no pass for its listed rules.
+- `ommascore-import`: a JUnit failure with a blank `message` keeps the element's text as evidence.
+- Path patterns with many `*` or `**` no longer take exponential time.
 - **`diff` verdict change: an old suppressed `unknown` or `error` no longer hides a new one.** When the old run's record
   was under an active suppression and the new run has it without one, it is now listed in `unchecked` and `diff`
   rejects, where it accepted before (Rust and Python).
