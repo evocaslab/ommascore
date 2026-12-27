@@ -9,10 +9,18 @@ use serde_json::{Value, json};
 
 const TODAY: &str = "2026-12-06";
 
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test helper: a record that does not parse fails the test"
+)]
 fn records(values: &Value) -> Vec<CheckResult> {
     serde_json::from_value(values.clone()).unwrap()
 }
 
+#[expect(
+    clippy::unwrap_used,
+    reason = "a test helper: a missing built-in policy fails the test"
+)]
 fn strict() -> Policy {
     Policy::builtin("strict@1").unwrap()
 }
