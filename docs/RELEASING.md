@@ -59,7 +59,8 @@ ones with the token. Maintainer's steps:
    ```
 
 6. On the page of each new crate (<https://crates.io/crates/ommascore-rules/settings> and
-   <https://crates.io/crates/ommascore-import/settings> for 0.4.0), Trusted Publishing, add a GitHub
+   <https://crates.io/crates/ommascore-import/settings> for 0.4.0;
+   <https://crates.io/crates/ommascore-page/settings> for the release after it), Trusted Publishing, add a GitHub
    publisher (below) and turn on "require trusted publishing", so that no token can upload the crate again.
 
 | Field | Value |

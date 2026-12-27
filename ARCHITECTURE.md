@@ -40,6 +40,7 @@ flowchart LR
 | `crates/sarif` (`ommascore-sarif`) | the converter: a SARIF 2.1.0 log in, `check-result/1` JSON lines out; does not judge |
 | `crates/import` (`ommascore-import`) | the converter for JUnit XML, clippy, semgrep and cargo-deny output: text in, `check-result/1` JSON lines out; does not judge |
 | `crates/rules` (`ommascore-rules`) | a library for checkers: rule catalogue, policy, skips, records, fixes; only `Change::write` does IO |
+| `crates/page` (`ommascore-page`) | a library: records and a policy in, one offline HTML page out; its shell and parts templates are for other reports too |
 | `crates/core/policies/*.toml` | the built-in policies, compiled into the core crate |
 | `bindings/python/ommascore.py` | the standard in pure Python (standard library only), one file to vendor; embeds the built-in policies byte for byte |
 | `bindings/vue/` | the Vue 3 package: `OmmaVerdict` shows one `verdict-report/1`; types only mirror the schema, no verdict logic |
@@ -61,6 +62,8 @@ flowchart LR
 - `crates/import/src/{junit,clippy,semgrep,deny}.rs`: one adapter per format; `tests/import.rs` runs a fixture of each.
 - `crates/rules/src/`: `catalogue.rs` (entries), `config.rs` and `policy.rs` (what counts), `render.rs` and `export.rs`
   (outputs), `records.rs`, `fix.rs`, `examples.rs` (the test helper); `tests/checker.rs` is a small checker built on it.
+- `crates/page/src/lib.rs`: which group a record stands in and the next step; `templates/` the layout, `texts/` the
+  wording; `tests/page.rs` runs the golden cases and the hostile texts.
 - `crates/core/tests/golden.rs`: runs `golden/**/*.json` and checks the schema files are current.
 - `bindings/python/ommascore.py`: record, health, policy, verdict and report in Python; `tests/test_ommascore.py` runs
   the golden cases on it, `tests/test_ommascore_parity.py` compares it with the command byte for byte.

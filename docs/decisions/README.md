@@ -14,3 +14,4 @@ A decision is never edited away: a later one supersedes it and says so.
 - [0006: strict@2 is the default](0006-strict-2.md)
 - [0007: a new record field means a new schema id](0007-record-versioning.md)
 - [0008: the policy gives the area, not the record](0008-areas-in-policy.md)
+- [0009: one page shell for every report](0009-one-page-shell.md)
