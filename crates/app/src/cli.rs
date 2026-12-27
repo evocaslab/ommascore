@@ -16,6 +16,8 @@ use ommascore_core::{
     verdict_report_schema, weakest_area,
 };
 
+use ommascore_page::page;
+
 use crate::input::{By, Format, Options, records};
 use crate::propose::propose;
 
@@ -27,9 +29,10 @@ const USAGE: &str = "usage:
       --by part adds the health of each part; --by subject judges every subject of a mixed file, one line each;
       exit 0 accept, 1 reject, 2 undecidable (nothing on stdout)
       a policy file with [areas] adds the health of each area and names the weakest one
-  ommascore verdict --format line|json|explain|markdown|sarif|badge ...
+  ommascore verdict --format line|json|explain|markdown|sarif|badge|html ...
       the same verdict as: one line, a verdict-report/1 object, a plain-text explanation (why, and what would change
-      it), a Markdown summary for a pull request, a SARIF 2.1.0 log of the failures, or a shields.io badge endpoint
+      it), a Markdown summary for a pull request, a SARIF 2.1.0 log of the failures, a shields.io badge endpoint,
+      or one HTML page for a person (offline, no script; one subject)
   ommascore explain [verdict options] [FILE|-]
       the same as verdict --format explain
   ommascore explain-rule [ID]
@@ -204,6 +207,13 @@ fn judge(results: &[CheckResult], o: &Options) -> Result<Done, String> {
         .then(|| by_part(results, &o.policy.score, &o.today))
         .transpose()
         .map_err(|e| e.to_string())?;
+    if o.format == Format::Html {
+        let v = verdict(results, &o.policy, &o.today).map_err(|e| e.to_string())?;
+        return Ok(Done {
+            text: page(results, &o.policy, &o.today).map_err(|e| e.to_string())?,
+            code: v.exit_code(),
+        });
+    }
     if o.format != Format::Line {
         let mut r = report(results, &o.policy, &o.today).map_err(|e| e.to_string())?;
         r.parts = parts;
@@ -220,7 +230,7 @@ fn judge(results: &[CheckResult], o: &Options) -> Result<Done, String> {
             Format::Markdown => Ok(markdown(&r).trim_end().to_owned()),
             Format::Sarif => serde_json::to_string(&sarif(&r)),
             Format::Badge => badge_json(&r, o.by == Some(By::Subject)),
-            Format::Json | Format::Line => serde_json::to_string(&r),
+            Format::Json | Format::Line | Format::Html => serde_json::to_string(&r),
         }
         .map_err(|e| format!("report: {e}"))?;
         return Ok(Done {
@@ -387,6 +397,23 @@ mod tests {
             (Some(1), Some("ommascore"))
         );
         assert_eq!(v["message"], "accept 100");
+    }
+
+    #[test]
+    fn the_html_format_prints_a_page_with_the_same_exit_code() {
+        let args = ["verdict", "--format", "html", "--today", "2026-12-06"];
+        let (code, out, err) = go(&args, PASS);
+        assert_eq!(code, 0, "{err}");
+        assert!(out.starts_with("<!doctype html>"), "{out}");
+        let (code, out, err) = go(&args, &format!("{PASS}\n{FAIL}"));
+        assert_eq!(code, 1, "{err}");
+        assert!(out.contains("Not accepted"), "{out}");
+    }
+
+    #[test]
+    fn the_html_format_refuses_by() {
+        let (code, out, err) = go(&["verdict", "--format", "html", "--by", "subject"], PASS);
+        assert_eq!((code, out.as_str()), (2, ""), "{err}");
     }
 
     #[test]

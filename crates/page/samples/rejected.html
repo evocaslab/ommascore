@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Not accepted: repo:x</title>
+<style>
+:root{--paper:#f5f8f6;--surface:#fff;--ink:#13201b;--muted:#4a5a53;--link:#0a6b4a;--line:#c9d4ce;--good:#0a6b4a;--bad:#a3231b;--open:#7a4b00}
+@media screen and (prefers-color-scheme:dark){:root{--paper:#0f1714;--surface:#16211d;--ink:#e6efeb;--muted:#a8b8b1;--link:#4fd1a5;--line:#33443d;--good:#4fd1a5;--bad:#ffb0a6;--open:#f2c46d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.5 system-ui,"Segoe UI",Roboto,"Noto Sans",sans-serif;overflow-wrap:anywhere}
+main,footer{max-width:46rem;margin:0 auto;padding:1rem}
+h1{font-size:1.75rem;line-height:1.2;margin:.25rem 0 .5rem}
+h2{font-size:1.2rem;margin:2rem 0 .5rem}
+h3{font-size:1rem;margin:0}
+p{margin:.5rem 0}
+a{color:var(--link)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.quiet{color:var(--muted);--tone:var(--muted)}
+.hero{background:var(--surface);border:1px solid var(--line);border-top:.4rem solid var(--tone);border-radius:.5rem;padding:1rem}
+.good{--tone:var(--good)}.bad{--tone:var(--bad)}.open{--tone:var(--open)}
+.hero h1,.mark{color:var(--tone)}
+.mark{font-weight:700}
+.next{border-top:1px solid var(--line);margin-top:1rem;padding-top:.75rem}
+.next h2{margin:0}
+.counts{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;list-style:none;margin:1rem 0 0;padding:0}
+.cards{list-style:none;margin:0;padding:0}
+.cards>li{background:var(--surface);border:1px solid var(--line);border-left:.3rem solid var(--tone);border-radius:.5rem;margin:.5rem 0;padding:.75rem}
+.cards p{margin:.25rem 0}
+summary{cursor:pointer;font-weight:600;padding:.6rem 0}
+details{border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%}
+th,td{border-top:1px solid var(--line);padding:.4rem .5rem .4rem 0;text-align:left;vertical-align:top}
+footer{color:var(--muted);font-size:.9rem}
+@media print{body{background:#fff}.cards>li{break-inside:avoid}details::details-content{content-visibility:visible;block-size:auto}}
+</style>
+</head>
+<body>
+<main>
+<header class="hero bad">
+<p class="quiet">Checked: <bdi>repo:x</bdi></p>
+<h1><span aria-hidden="true">✖</span> Not accepted</h1>
+<ul>
+<li>A check that weighs enough to block has failed.</li>
+<li>Too much of what was checked is not in order.</li>
+<li>Too little was really checked.</li>
+<li>A check that has to run did not run.</li>
+<li>One checker alone has too many problems or no answer.</li>
+</ul>
+<div class="next">
+<h2>Do this next</h2>
+<p>Fix these 2 checks. The verdict then turns to accepted.</p>
+<ol>
+<li><bdi>case-a</bdi> (<span class="mark">Failed</span>)</li>
+<li><bdi>cve</bdi> (<span class="mark">Did not run: the checker broke</span>)</li>
+</ol>
+</div>
+<ul class="counts">
+<li class="bad"><span class="mark">1</span> with a problem</li>
+<li class="open"><span class="mark">1</span> without an answer</li>
+<li class="quiet"><span class="mark">0</span> set aside by an exception</li>
+<li class="good"><span class="mark">1</span> passed</li>
+</ul>
+</header>
+<section>
+<h2>To do (2)</h2>
+<p>Each of these is needed to be accepted.</p>
+<ul class="cards"><li class="bad">
+<h3><bdi>case-a</bdi></h3>
+<p><span class="mark">Failed</span></p>
+<p class="quiet">weight 40, confidence 100, checked by <bdi>runner</bdi></p>
+</li>
+<li class="bad">
+<h3><bdi>cve</bdi></h3>
+<p><span class="mark">Did not run: the checker broke</span></p>
+<p class="quiet">weight 50, confidence 100, checked by <bdi>audit</bdi></p>
+</li>
+</ul>
+</section>
+<h2>More</h2>
+<details>
+<summary>Passed (1)</summary>
+<p>These checks ran and found no problem.</p>
+<ul class="cards"><li class="good">
+<h3><bdi>case-b</bdi></h3>
+<p><span class="mark">Passed</span></p>
+<p class="quiet">weight 60, confidence 100, checked by <bdi>runner</bdi></p>
+</li>
+</ul>
+</details>
+<details>
+<summary>Notes (1)</summary>
+<p>Remarks, and checks that do not apply here.</p>
+<ul class="cards"><li class="quiet">
+<h3><bdi>note</bdi></h3>
+<p><span class="mark">Note</span></p>
+<p class="quiet">weight 0, confidence 100, checked by <bdi>notes</bdi></p>
+</li>
+</ul>
+</details>
+<details>
+<summary>By area</summary>
+<table>
+<thead><tr><th scope="col">Area</th><th scope="col">Health</th><th scope="col">Checked share</th></tr></thead>
+<tbody>
+<tr><th scope="row"><bdi>tests</bdi></th><td>60</td><td>100 %</td></tr>
+<tr><th scope="row"><bdi>security</bdi></th><td>unknown</td><td>0 %</td></tr>
+<tr><th scope="row"><bdi>docs</bdi></th><td>unknown</td><td>unknown</td></tr>
+</tbody>
+</table>
+</details>
+<details>
+<summary>The rules of the policy</summary>
+<table>
+<thead><tr><th scope="col">Rule</th><th scope="col">Holds</th></tr></thead>
+<tbody>
+<tr><th scope="row">No heavy failure<br><code class="quiet">no_fail_at: <bdi>1 active fail at weight &gt;= 40 and confidence &gt;= 0 [check case-a]</bdi></code></th><td class="bad"><span class="mark">No</span></td></tr>
+<tr><th scope="row">Health is high enough<br><code class="quiet">min_health: <bdi>health 60 &gt;= 90</bdi></code></th><td class="bad"><span class="mark">No</span></td></tr>
+<tr><th scope="row">Enough was checked<br><code class="quiet">min_coverage: <bdi>coverage 67 % &gt;= 80</bdi></code></th><td class="bad"><span class="mark">No</span></td></tr>
+<tr><th scope="row">Everything that has to run did run<br><code class="quiet">required_members: <bdi>1 checker(s) did not run</bdi></code></th><td class="bad"><span class="mark">No</span></td></tr>
+<tr><th scope="row">Exceptions are in order<br><code class="quiet">suppressions: <bdi>0 valid, 0 expired or without a reason</bdi></code></th><td class="good"><span class="mark">Yes</span></td></tr>
+<tr><th scope="row">There is something to judge<br><code class="quiet">unknown_health: <bdi>health known</bdi></code></th><td class="good"><span class="mark">Yes</span></td></tr>
+<tr><th scope="row">Not too many exceptions<br><code class="quiet">max_suppressed_share: <bdi>0 % of the weight is suppressed (0 record(s)) &lt;= 10</bdi></code></th><td class="good"><span class="mark">Yes</span></td></tr>
+<tr><th scope="row">Each checker is in order by itself<br><code class="quiet">min_checker_health: <bdi>2 checker(s) below health 90: runner 60, audit unknown</bdi></code></th><td class="bad"><span class="mark">No</span></td></tr>
+<tr><th scope="row">The checkers are sure enough<br><code class="quiet">min_certainty: <bdi>certainty 100 &gt;= 70</bdi></code></th><td class="good"><span class="mark">Yes</span></td></tr>
+</tbody>
+</table>
+</details>
+<details>
+<summary>What the numbers mean</summary>
+<p>Health: 60. From 0 to 100: how much of what was checked is in order, heavier checks counting more.</p>
+<p>Checked share: 67 %. How much of the weight was really checked. The rest did not run or could not tell.</p>
+</details>
+</main>
+<footer>
+<p>The policy names no check that has to run. A check that never started leaves no trace on this page.</p><p>Judged on 2026-12-06, policy <bdi>areas</bdi>@1 (sha256 70ca3a3271f0). Made by OmmaScore.</p>
+</footer>
+</body>
+</html>

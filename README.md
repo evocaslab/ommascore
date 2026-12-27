@@ -22,7 +22,8 @@ Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`
 [`crates/sarif`](crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records) and
 [`crates/import`](crates/import/README.md) (`ommascore-import`, JUnit, clippy, semgrep and cargo-deny output to records).
 To write a checker: [`crates/rules`](crates/rules/README.md) (`ommascore-rules`) has the rule
-catalogue, skips with reasons, records and fixes.
+catalogue, skips with reasons, records and fixes. For a page a person can read:
+[`crates/page`](crates/page/README.md) (`ommascore-page`).
 The standard itself, independent of any code: **[specification](docs/spec.md)**.
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
 Why it is so: [why OmmaScore](docs/why-ommascore.md), [decision records](docs/decisions/).

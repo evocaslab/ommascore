@@ -29,6 +29,8 @@ pub enum Format {
     Sarif,
     /// A shields.io endpoint object.
     Badge,
+    /// One offline HTML page for a person.
+    Html,
 }
 
 /// The arguments of `verdict` and `diff`.
@@ -69,9 +71,10 @@ impl Options {
                         "markdown" => Format::Markdown,
                         "sarif" => Format::Sarif,
                         "badge" => Format::Badge,
+                        "html" => Format::Html,
                         other => {
                             return Err(format!(
-                                "--format takes line, json, explain, markdown, sarif or badge, not {other:?}"
+                                "--format takes line, json, explain, markdown, sarif, badge or html, not {other:?}"
                             ));
                         }
                     });
@@ -107,6 +110,9 @@ impl Options {
         }
         if json && format.is_some_and(|f| f != Format::Json) {
             return Err("--json and --format together".to_owned());
+        }
+        if by.is_some() && format == Some(Format::Html) {
+            return Err("--format html is one page about one subject, without --by".to_owned());
         }
         let format = format.unwrap_or(if json { Format::Json } else { Format::Line });
         Ok(Self {

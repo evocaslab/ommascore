@@ -1,0 +1,23 @@
+[package]
+name = "ommascore-page"
+description = "One offline HTML page a person can act on, made from an OmmaScore verdict"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+readme = "README.md"
+documentation = "https://docs.rs/ommascore-page"
+keywords = ["quality", "report", "html", "verdict", "ommascore"]
+categories = ["development-tools"]
+# The tests read the golden cases of the whole repository.
+exclude = ["tests/"]
+
+[dependencies]
+minijinja.workspace = true
+ommascore_core.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[lints]
+workspace = true

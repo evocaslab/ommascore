@@ -5,6 +5,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `verdict --format html` and the crate `ommascore-page`: one offline page that says accepted or not, why, and what to
+  fix next. A check without an answer is never shown as passed.
+
 ### Fixed
 
 - **Verdict change: `min_checker_health = 0` no longer rejects** a checker that has only `unknown` or `error` records,
