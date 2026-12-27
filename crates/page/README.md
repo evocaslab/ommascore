@@ -34,8 +34,3 @@ own content security policy. The page has no script, so every word is in the fil
 ## Wording
 
 `texts/en.json` holds every sentence. Another language is another file with the same keys.
-
-## Samples
-
-`samples/` holds pages of golden cases: `rejected.html` (report 11), `accepted.html` (report 04), `accepted-open.html`
-(case 43). They were rendered from these templates with Jinja2.
