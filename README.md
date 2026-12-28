@@ -7,6 +7,12 @@
 
 OmmaScore is a checking score: an open standard for quality assurance.
 
+<!-- dossier:readme-badges:start -->
+
+[![CI](https://github.com/evocaslab/ommascore/actions/workflows/ci.yml/badge.svg)](https://github.com/evocaslab/ommascore/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/evocaslab/ommascore)](https://github.com/evocaslab/ommascore/releases/latest) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](https://github.com/evocaslab/ommascore/blob/HEAD/LICENSE) ![MSRV 1.100](https://img.shields.io/badge/MSRV-1.100-blue) [![Docs](https://img.shields.io/badge/docs-site-blue)](https://docs.evocaslab.com/ommascore/)
+
+<!-- dossier:readme-badges:end -->
+
 Status: beta. Releases are tagged `v0.x`, so a minor version may break the API; changes are listed in
 [CHANGELOG.md](CHANGELOG.md).
 
