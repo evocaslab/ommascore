@@ -112,11 +112,14 @@ repos:
 
 -   repo: https://github.com/evocaslab/dossier
     # A story of docs/user-stories.md marked built must name tests that exist, and the Index must match.
-    rev: c6aa9bea371e5265d5a2296a58b21d588061245a # frozen: v0.8.1
+    rev: 019d5f4f6b23641d29b4f9daafc6d702f7a486a6 # frozen: v0.8.2
     hooks:
     -   id: dossier
         name: user stories name existing tests
         args: [stories]
+    -   id: dossier
+        alias: dossier-readme
+        args: [readme-current]
 
 -   repo: local
     # Hooks with local scripts.
