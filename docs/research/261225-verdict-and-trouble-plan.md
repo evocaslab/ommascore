@@ -245,6 +245,9 @@ Choices the script (`scripts/research/`) makes where the text above is silent or
 - **One repository left out of the sample** (2026-12-25, before any revert or check result was read). The local privacy
   check of this repository flags its public name, so it cannot be committed: 312 repositories instead of the 313 that
   `select` kept. The frozen `repos.json` is the sample; a new `select` would include the repository again.
+- **How the label audit was read** (2026-12-28, before the join). An AI agent marked the 50 cases. Where the revert's
+  title and body gave little, it also searched the comments and reviews of both PRs (29 cases). A case with no stated
+  reason counts as "other": the plan did not say what to do with it.
 
 ## Proposals about policies
 
