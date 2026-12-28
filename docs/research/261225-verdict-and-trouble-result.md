@@ -87,8 +87,8 @@ The study did not break rejects down by the rule that caused them, so it cannot 
 ## Order of commits
 
 The snapshot (`8c166d9`), then the exposure counts and label audit (`43657f4`), then this result (`34ad994`) were
-committed on the branch `claude/verdict-trouble-data`. It is archived, not merged: its snapshot was gzipped, which the
-repository's privacy check cannot read.
+committed on the branch `claude/verdict-trouble-data`. That branch stays on GitHub and is not merged: its snapshot was
+gzipped, which the repository's privacy check cannot read.
 
 ## Rebuild
 
