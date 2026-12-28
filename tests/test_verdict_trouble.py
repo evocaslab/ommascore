@@ -356,13 +356,12 @@ def test_select_fetch_audit_analyse(tmp_path: Path) -> None:
 def test_a_changed_snapshot_is_refused(tmp_path: Path) -> None:
     collect.select(FakeGithub(), tmp_path, tmp_path / "cache", lambda _: None)
     collect.fetch(FakeGithub(), tmp_path, tmp_path / "cache", lambda _: None)
-    _ = (tmp_path / "prs-000.jsonl.gz").write_bytes(b"other")
+    _ = (tmp_path / "prs-000.jsonl").write_bytes(b"other")
     with pytest.raises(jsonio.DataError, match="SHA-256"):
         _ = snapshot.read(tmp_path)
 
 
-def test_names_move_to_a_table_above_the_limit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(snapshot, "TABLE_BYTES", 0)
+def test_a_snapshot_reads_back_what_was_written(tmp_path: Path) -> None:
     entry = snapshot.Entry(
         repo="made/up",
         number=1,
