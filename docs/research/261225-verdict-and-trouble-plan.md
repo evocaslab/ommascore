@@ -245,6 +245,12 @@ Choices the script (`scripts/research/`) makes where the text above is silent or
 - **One repository left out of the sample** (2026-12-25, before any revert or check result was read). The local privacy
   check of this repository flags its public name, so it cannot be committed: 312 repositories instead of the 313 that
   `select` kept. The frozen `repos.json` is the sample; a new `select` would include the repository again.
+- **How the label audit was read** (2026-12-28, before the join). An AI agent marked the 50 cases. Where the revert's
+  title and body gave little, it also searched the comments and reviews of both PRs (29 cases). A case with no stated
+  reason counts as "other": the plan did not say what to do with it.
+- **The snapshot is plain text, not gzip** (2026-12-28, after the analysis, so that the repository's privacy check can
+  read it). Names are numbers into `names.json` and check times are seconds relative to the merge; 19 MB instead of the
+  estimated 2 to 4 MB. The entries are identical to the gzip snapshot the analysis read.
 
 ## Proposals about policies
 

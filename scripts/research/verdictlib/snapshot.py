@@ -1,13 +1,14 @@
-"""The committed snapshot: gzip JSON Lines in parts, with a SHA-256 for each part in `meta.json`.
+"""The committed snapshot: JSON Lines in parts, with a SHA-256 for each part in `meta.json`.
 
-It holds no login, title or message text.
+It holds no login, title or message text. It is plain text so that the repository's privacy check can read it;
+repeated names are numbers into the list in `names.json`, and the times of checks and statuses are seconds after the
+merge (negative: before it).
 """
 
-import gzip
 import hashlib
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Final
 
@@ -17,8 +18,6 @@ from verdictlib.protocol import parse_time
 
 # The gate refuses an added file above 1 MB, so the snapshot is cut into parts below that.
 PART_BYTES: Final = 900_000
-# Above this in all, repeated names move into a lookup table (the plan's rule).
-TABLE_BYTES: Final = 5_000_000
 META: Final = "meta.json"
 TABLE: Final = "names.json"
 _RUN_NAMES: Final = 3
@@ -50,13 +49,17 @@ def _stamp(moment: datetime | None) -> str | None:
     return None if moment is None else moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _moment(value: object) -> datetime | None:
-    return None if value is None else parse_time(jsonio.text(value))
+def _offset(moment: datetime | None, merged: datetime) -> int | None:
+    return None if moment is None else round((moment - merged).total_seconds())
 
 
-def _line(entry: Entry, table: dict[str, int] | None) -> str:
-    def name(value: str) -> str | int:
-        return value if table is None else table.setdefault(value, len(table))
+def _moment(value: object, merged: datetime) -> datetime | None:
+    return None if value is None else merged + timedelta(seconds=jsonio.integer(value))
+
+
+def _line(entry: Entry, table: dict[str, int]) -> str:
+    def name(value: str) -> int:
+        return table.setdefault(value, len(table))
 
     return jsonio.dumps(
         {
@@ -76,12 +79,12 @@ def _line(entry: Entry, table: dict[str, int] | None) -> str:
                     name(r.workflow),
                     name(r.name),
                     r.conclusion,
-                    _stamp(r.started_at),
-                    _stamp(r.completed_at),
+                    _offset(r.started_at, entry.merged_at),
+                    _offset(r.completed_at, entry.merged_at),
                 ]
                 for r in entry.runs
             ],
-            "statuses": [[name(s.context), s.state, _stamp(s.created_at)] for s in entry.statuses],
+            "statuses": [[name(s.context), s.state, _offset(s.created_at, entry.merged_at)] for s in entry.statuses],
         }
     )
 
@@ -92,23 +95,26 @@ def _entry(value: object, names: Sequence[str]) -> Entry:
     def name(item: object) -> str:
         return names[item] if isinstance(item, int) else jsonio.text(item)
 
+    merged = parse_time(jsonio.text(table["merged_at"]))
     runs: list[Run] = []
     for item in jsonio.arr(table["runs"]):
         row = jsonio.arr(item)
         app, workflow, check = (name(part) for part in row[:_RUN_NAMES])
         conclusion, started, completed = row[_RUN_NAMES:]
-        runs.append(Run(app, workflow, check, jsonio.opt_text(conclusion), _moment(started), _moment(completed)))
+        runs.append(
+            Run(app, workflow, check, jsonio.opt_text(conclusion), _moment(started, merged), _moment(completed, merged))
+        )
     statuses: list[Status] = []
     for item in jsonio.arr(table["statuses"]):
         context, state, created = jsonio.arr(item)
-        statuses.append(Status(name(context), jsonio.text(state), parse_time(jsonio.text(created))))
+        statuses.append(Status(name(context), jsonio.text(state), merged + timedelta(seconds=jsonio.integer(created))))
     days = table["revert_days"]
     return Entry(
         repo=jsonio.text(table["repo"]),
         number=jsonio.integer(table["number"]),
         group=jsonio.text(table["set"]),
         case=table["case"] is True,
-        merged_at=parse_time(jsonio.text(table["merged_at"])),
+        merged_at=merged,
         additions=jsonio.integer(table["additions"]),
         deletions=jsonio.integer(table["deletions"]),
         revert_days=None if days is None else jsonio.number(days),
@@ -120,32 +126,29 @@ def _entry(value: object, names: Sequence[str]) -> Entry:
 
 
 def _pack(lines: Sequence[str]) -> list[bytes]:
-    """Gzip the lines into as few parts as keep each under the limit; no time stamp, so the bytes repeat."""
-    parts = 1
-    while True:
-        size = max(1, -(-len(lines) // parts))
-        packed = [
-            gzip.compress("".join(f"{line}\n" for line in lines[i : i + size]).encode(), mtime=0)
-            for i in range(0, max(len(lines), 1), size)
-        ]
-        if size == 1 or all(len(part) <= PART_BYTES for part in packed):
-            return packed
-        parts += 1
+    """Join the lines into parts, each under the limit unless a single line is larger."""
+    parts: list[bytes] = []
+    current = bytearray()
+    for line in lines:
+        data = f"{line}\n".encode()
+        if current and len(current) + len(data) > PART_BYTES:
+            parts.append(bytes(current))
+            current = bytearray()
+        current += data
+    parts.append(bytes(current))
+    return parts
 
 
 def write(folder: Path, entries: Iterable[Entry], counts: dict[str, object]) -> None:
     """Write the parts and, last, `meta.json` with their digests and the fetch counts."""
     ordered = sorted(entries, key=lambda e: (e.repo, e.group, not e.case, e.number))
-    packed = _pack([_line(entry, None) for entry in ordered])
-    digests: dict[str, str] = {}
+    table: dict[str, int] = {}
+    packed = _pack([_line(entry, table) for entry in ordered])
     folder.mkdir(parents=True, exist_ok=True)
-    if sum(len(part) for part in packed) > TABLE_BYTES:
-        table: dict[str, int] = {}
-        packed = _pack([_line(entry, table) for entry in ordered])
-        jsonio.write(folder / TABLE, list(table))
-        digests[TABLE] = hashlib.sha256((folder / TABLE).read_bytes()).hexdigest()
+    jsonio.write(folder / TABLE, list(table))
+    digests = {TABLE: hashlib.sha256((folder / TABLE).read_bytes()).hexdigest()}
     for index, part in enumerate(packed):
-        name = f"prs-{index:03}.jsonl.gz"
+        name = f"prs-{index:03}.jsonl"
         _ = (folder / name).write_bytes(part)
         digests[name] = hashlib.sha256(part).hexdigest()
     jsonio.write(folder / META, {"sha256": digests, "counts": counts})
@@ -168,8 +171,5 @@ def read(folder: Path) -> list[Entry]:
     if TABLE in contents:
         names = [jsonio.text(item) for item in jsonio.arr(jsonio.loads(contents.pop(TABLE).decode()))]
     return [
-        _entry(jsonio.loads(line), names)
-        for data in contents.values()
-        for line in gzip.decompress(data).decode().split("\n")
-        if line
+        _entry(jsonio.loads(line), names) for data in contents.values() for line in data.decode().split("\n") if line
     ]
