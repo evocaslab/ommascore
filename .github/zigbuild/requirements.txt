@@ -1,0 +1,7 @@
+# The cross-build tools of the release workflow's macOS binary, Linux x86_64 wheels only. Installed with
+# `pip --require-hashes`; change a version together with its hash (PyPI's file list). Dependabot proposes updates.
+cargo-zigbuild==0.25.1 \
+    --hash=sha256:629980ec64a07528b21e0493efe88780fe7faec40a473e25fcbfcff65261b76d
+# Zig itself, packaged by the Zig project; the version cargo-zigbuild 0.25.1 is built and tested with.
+ziglang==0.16.0 \
+    --hash=sha256:9fcda73f62b851dd72a54b710ad40a209896db14cfb13649e62191243556342b

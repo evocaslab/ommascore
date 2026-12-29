@@ -1,6 +1,9 @@
 # The release archives, one per platform. `release.yml` calls this for a tag, then signs and uploads each archive; a
 # pull request that touches the build runs it alone, as the dry run: the same build and packing, no upload, no
-# signature, no token that can write. A platform that fails (a Mac runner that is not there) stops only its own archive.
+# signature, no token that can write. A platform that fails stops only its own archive.
+# The macOS binaries are cross-built on Linux by cargo-zigbuild: hosted macOS runners are often late or never assigned.
+# No linked crate needs the Apple SDK (only libSystem and libiconv, which Zig ships); one that does would fail at the
+# link step.
 # No permissions by default, actions pinned by full commit SHA, GitHub-hosted runners.
 name: release-build
 
@@ -15,6 +18,7 @@ on:
     paths:
       - .github/workflows/release-build.yml
       - .github/workflows/release.yml
+      - .github/zigbuild/**
       - rust-toolchain.toml
       - scripts/install.sh
 
@@ -29,9 +33,9 @@ jobs:
         include:
           - { runner: ubuntu-24.04, target: x86_64-unknown-linux-musl }
           - { runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
-          - { runner: macos-15, target: aarch64-apple-darwin }
-          # A cross build: the Intel Mac runners are going away.
-          - { runner: macos-15, target: x86_64-apple-darwin }
+          # `min` is rustc's own default for the target; Zig's default is newer and would refuse older Macs.
+          - { runner: ubuntu-24.04, target: aarch64-apple-darwin, zigbuild: true, min: "11.0" }
+          - { runner: ubuntu-24.04, target: x86_64-apple-darwin, zigbuild: true, min: "10.12" }
           - { runner: windows-2025, target: x86_64-pc-windows-msvc }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
@@ -42,12 +46,32 @@ jobs:
         with:
           persist-credentials: false
       - name: Build
+        if: ${{ !matrix.zigbuild }}
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
         run: |
           rustup target add "$TARGET"
           cargo build --release --locked --target "$TARGET" -p ommascore -p ommascore-sarif -p ommascore-import
+      - name: Cross-build with Zig
+        if: ${{ matrix.zigbuild }}
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+          MACOSX_DEPLOYMENT_TARGET: ${{ matrix.min }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zigbuild"
+          "$RUNNER_TEMP/zigbuild/bin/pip" install --require-hashes --only-binary=:all: -r .github/zigbuild/requirements.txt
+          export PATH="$RUNNER_TEMP/zigbuild/bin:$PATH"
+          rustup target add "$TARGET"
+          cargo zigbuild --release --locked --target "$TARGET" -p ommascore -p ommascore-sarif -p ommascore-import
+          # An arm64 Mac kills a binary with no code signature, and nothing here can run it: require the load command.
+          if [[ "$TARGET" == aarch64-* ]]; then
+            objdump=$(compgen -c llvm-objdump | sort -V | tail -n 1)
+            for bin in ommascore ommascore-sarif ommascore-import; do
+              "$objdump" --macho --private-headers "target/$TARGET/release/$bin" | grep LC_CODE_SIGNATURE
+            done
+          fi
       - name: Pack
         shell: bash
         env:
@@ -62,9 +86,9 @@ jobs:
           done
           cp LICENSE-APACHE LICENSE-MIT dist/
           tar -czf "out/ommascore-$VERSION-$TARGET.tar.gz" -C dist .
-      # The unpacked command starts (the Intel Mac one is cross built, so it is not run).
+      # The unpacked command starts (the macOS ones are cross-built on Linux, so they are not run).
       - name: Try the archive
-        if: matrix.target != 'x86_64-apple-darwin'
+        if: ${{ !matrix.zigbuild }}
         shell: bash
         run: |
           mkdir try
