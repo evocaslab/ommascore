@@ -2,7 +2,7 @@
 # `pip --require-hashes`; change a version together with its hash (PyPI's file list). Dependabot proposes updates.
 cargo-zigbuild==0.25.1 \
     --hash=sha256:629980ec64a07528b21e0493efe88780fe7faec40a473e25fcbfcff65261b76d
-# Zig itself, packaged by the Zig project; the version cargo-zigbuild 0.25.1 is built and tested with.
+# Zig itself, packaged by the Zig project. cargo-zigbuild 0.25.1 tests zig 0.17 in its CI.
 ziglang==0.17.1 \
     --hash=sha256:09953b6af7f64168b915180a42774f520f92d86ef6331b28e33915c7e1f0bb23 \
     --hash=sha256:27a8da5f8eaa0e76ebbc7c2594130ed4646c1101ada2ce0aa86fe580c74154b9 \
