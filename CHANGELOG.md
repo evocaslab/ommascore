@@ -5,6 +5,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The macOS release binaries are cross-built on Linux with cargo-zigbuild; no macOS runner is needed.
+
 ### Added
 
 - `verdict --format html` and the crate `ommascore-page`: one offline page that says accepted or not, why, and what to
