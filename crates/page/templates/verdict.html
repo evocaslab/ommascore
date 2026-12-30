@@ -1,0 +1,88 @@
+{% extends "shell.html" %}
+{% block title %}{{ headline }}: {{ subject }}{% endblock %}
+{% block main %}
+{% import "parts.html" as part %}
+<header class="hero {{ tone }}">
+<p class="quiet">{{ t.about }}: {{ part.foreign(subject) }}</p>
+<h1><span aria-hidden="true">{{ "✔" if report.verdict == "accept" else "✖" }}</span> {{ headline }}</h1>
+{% if report.verdict == "accept" %}
+<p>{{ t.accepted_why }}</p>
+{% else %}
+<ul>
+{% for f in report.failed %}
+<li>{{ t.rules[f.rule].fails if f.rule in t.rules else f.rule }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+<div class="next">
+<h2>{{ t.next }}</h2>
+<p>{{ next }}</p>
+{% if todo %}
+<ol>
+{% for r in todo %}
+<li>{{ part.foreign(r.check) }} (<span class="mark">{{ t.outcome[r.outcome] }}</span>)</li>
+{% endfor %}
+</ol>
+{% endif %}
+</div>
+<ul class="counts">
+{% for c in counts %}
+<li class="{{ c.tone }}"><span class="mark">{{ c.count }}</span> {{ c.text }}</li>
+{% endfor %}
+</ul>
+</header>
+{% for g in groups %}
+{% if g.open %}
+<section>
+<h2>{{ g.title }} ({{ g.records|length }})</h2>
+<p>{{ g.text }}</p>
+<ul class="cards">{% for r in g.records %}{{ part.card(r, t, g.tone) }}{% endfor %}</ul>
+</section>
+{% endif %}
+{% endfor %}
+<h2>{{ t.details }}</h2>
+{% for g in groups %}
+{% if not g.open %}
+<details>
+<summary>{{ g.title }} ({{ g.records|length }})</summary>
+<p>{{ g.text }}</p>
+<ul class="cards">{% for r in g.records %}{{ part.card(r, t, g.tone) }}{% endfor %}</ul>
+</details>
+{% endif %}
+{% endfor %}
+{% if report.areas is defined and report.areas %}
+<details>
+<summary>{{ t.areas }}</summary>
+<table>
+<thead><tr><th scope="col">{{ t.area }}</th><th scope="col">{{ t.health }}</th><th scope="col">{{ t.coverage }}</th></tr></thead>
+<tbody>
+{% for a in report.areas %}
+<tr><th scope="row">{{ part.foreign(a.area if a.area else t.no_area) }}</th><td>{{ t.unknown if a.health is none else a.health }}</td><td>{{ t.unknown if a.coverage is none else a.coverage|string ~ " %" }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</details>
+{% endif %}
+<details>
+<summary>{{ t.policy_rules }}</summary>
+<table>
+<thead><tr><th scope="col">{{ t.rule }}</th><th scope="col">{{ t.holds }}</th></tr></thead>
+<tbody>
+{% for r in report.rules %}
+<tr><th scope="row">{{ t.rules[r.rule].name if r.rule in t.rules else r.rule }}<br><code class="quiet">{{ r.rule }}: {{ part.foreign(r.detail) }}</code></th><td class="{{ "good" if r.ok else "bad" }}"><span class="mark">{{ t.yes if r.ok else t.no }}</span></td></tr>
+{% endfor %}
+</tbody>
+</table>
+</details>
+<details>
+<summary>{{ t.numbers }}</summary>
+<p>{{ t.health }}: {{ t.unknown if report.health is none else report.health }}. {{ t.health_text }}</p>
+<p>{{ t.coverage }}: {{ t.unknown if report.coverage is none else report.coverage|string ~ " %" }}. {{ t.coverage_text }}</p>
+{% if report.cap %}<p>{{ t.cap }}</p>{% endif %}
+</details>
+{% endblock %}
+{% block foot %}
+{% import "parts.html" as part %}
+{% if not report.required_listed %}<p>{{ t.nothing_required }}</p>{% endif %}
+<p>{{ t.judged }} {{ report.today }}, {{ t.policy }} {{ part.foreign(report.policy.name) }}@{{ report.policy.version }} (sha256 {{ report.policy.hash[:12] }}). {{ t.made_by }}</p>
+{% endblock %}

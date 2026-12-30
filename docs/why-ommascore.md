@@ -46,8 +46,12 @@ OmmaScore is one pure, deterministic judge placed after all the tools:
   probabilities and nothing checks them; a generous producer moves the score. A policy can replace weights and ask for
   a minimum certainty, and the specification says [what to give](spec.md#producers-weight-and-confidence), but the
   judge is only as honest as its input.
-- **Not validated against outcomes.** No study yet shows that a verdict, or a health number, predicts real defects.
-  The thresholds of the built-in policies are judgments too ([decision 0006](decisions/0006-strict-2.md)).
+- **Not validated against outcomes.** Nothing shows yet that a verdict, or a health number, predicts real defects.
+  [One study of 1,280 reverted pull requests](research/261225-verdict-and-trouble-result.md) on public CI data was
+  inconclusive on whether a `strict@2` reject adds to a plain exit code (odds ratio 1.34, 97.5 % interval 1.00 to 1.76),
+  and found that health adds nothing useful among red pull requests (AUC 0.50). It measured reverts, not defects, with
+  weights we chose ourselves. The thresholds of the built-in policies are judgments too
+  ([decision 0006](decisions/0006-strict-2.md)).
 - **Silent omission, on a single run.** A scanner that is dropped writes no record. `diff` against an earlier run
   rejects a check that passed there and is gone; a lone `verdict` only notices what the policy lists in
   `required_checkers` or `required_checks`, and no built-in policy can know what a project must run. A first run has

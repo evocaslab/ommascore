@@ -2,7 +2,7 @@
 
 # ommascore-rules
 
-What a checker needs around its own rules, by [the shape of a checker's rules](../../docs/rule-shape.md): a catalogue,
+What a checker needs around its own rules, by [the shape of a checker's rules](https://github.com/evocaslab/ommascore/blob/main/docs/rule-shape.md): a catalogue,
 a policy, skips that need a reason, records and fixes. The tool keeps its rules, its parsers and its command line.
 
 There is no plugin system: a tool calls the functions it needs.
@@ -13,7 +13,7 @@ There is no plugin system: a tool calls the functions it needs.
 | `Config::parse`, `Policy::new` | every rule is on until the config narrows it; an unknown key, id or option is an error |
 | `Policy::judge`, `Policy::problems` | sort findings into those that count and those skipped; raise `skip-no-reason`, `skip-unused` |
 | `Catalogue::list`, `explain`, `markdown` | the text of `rules` and `explain <id>`, and the sections of a rules page |
-| `Catalogue::export` | the rules as [`rule-catalogue/1`](../../schema/rule-catalogue-1.schema.json) data |
+| `Catalogue::export` | the rules as [`rule-catalogue/1`](https://github.com/evocaslab/ommascore/blob/main/schema/rule-catalogue-1.schema.json) data |
 | `Records` | `check-result/1` records of findings, skipped findings and rules that said nothing |
 | `Change` | the diff of a fix, and a write that replaces the file in one step |
 | `example_problems` | for a test: what is wrong with the catalogue |
@@ -88,8 +88,9 @@ fn the_catalogue_tells_the_truth() {
 (`T::clone` when there are none). It checks that each bad example raises its rule and each good one does not, that a
 safe fix ends the finding, that a second fix changes nothing, and that the entries are complete.
 
-[`tests/checker.rs`](tests/checker.rs) is a whole small tool with a text rule and a file-tree rule. Which code of two
-real checkers this replaces: [the fit](../../docs/research/261224-shared-rules-fit.md).
+[`tests/checker.rs`](https://github.com/evocaslab/ommascore/blob/main/crates/rules/tests/checker.rs) is a whole small tool with a text rule
+and a file-tree rule. Which code of two real checkers this replaces:
+[the fit](https://github.com/evocaslab/ommascore/blob/main/docs/research/261224-shared-rules-fit.md).
 
 ## Limits
 

@@ -53,6 +53,21 @@ updates:
       security:
         applies-to: security-updates
         patterns: ["*"]
+  # The release build's cross-build tools (cargo-zigbuild, ziglang), pinned by hash.
+  - package-ecosystem: pip
+    directory: /.github/zigbuild
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      minor-and-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
   # The Vue binding.
   - package-ecosystem: npm
     directory: /bindings/vue

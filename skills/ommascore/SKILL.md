@@ -39,6 +39,8 @@ compatibility: Needs the ommascore command, 0.1.0 or newer, on PATH.
    `verdict --format markdown` makes a pull request summary, `--format sarif` a SARIF 2.1.0 log of the failures
    (an accept has no results: read `runs[0].properties.verdict`) and `--format badge` a shields.io endpoint. Same exit
    codes as `verdict`; a version older than 0.4.0 exits 2 with the usage text.
+   When the person wants something to read or send, `verdict --format html > report.html` makes one offline page
+   (one subject, no `--by`; newer than 0.4.0, an older version exits 2).
 9. To score a tool's own output, convert it first: `ommascore-import --format junit|clippy-json|semgrep-json|cargo-deny
    --subject NAME [FILE]` prints records (exit 2 and nothing on stdout when the input is not that format); SARIF has
    `ommascore-sarif`. A run that did not finish becomes an `error` record and a run that found nothing an `unknown`

@@ -46,5 +46,8 @@ needs:
      contexts: [develop, test, ci, release], level: required,
      why: "uv sync, cargo fetch, the hook repos and the cargo-deny advisory database are fetched on first use",
      check: none}
+  - {kind: network, hosts: [api.github.com], contexts: [develop], level: optional,
+     fallback: the committed snapshot is analysed offline,
+     why: "the research script fetches public check data (scripts/research/verdict_trouble.py)", check: none}
   - {kind: network, hosts: [crates.io], contexts: [release], level: required,
      why: "the release asks which crates are there, then uploads (docs/RELEASING.md)", check: none}

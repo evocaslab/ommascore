@@ -16,7 +16,7 @@ update:
 
 repos:
 -   repo: https://github.com/astral-sh/uv-pre-commit
-    rev: 2eebb15a678f00f4bbce9fd2eea72aa5213b3dbd  # frozen: 0.13.15
+    rev: 9c045ec19dc98040ec6b39dc18b1939e9640187a  # frozen: 0.14.0
     hooks:
     -   id: uv-lock
 
@@ -102,7 +102,7 @@ repos:
 
 -   repo: https://github.com/astral-sh/ruff-pre-commit
     # Ruff version.
-    rev: 38633d9dcfcefeec97cfd6ca7d3466f08dd696d4  # frozen: v0.17.7
+    rev: 580f4ecf88124e8226fb96231fe92f115d14b339  # frozen: v0.17.8
     hooks:
     -   id: ruff-check
         # Run the linter.
@@ -112,11 +112,14 @@ repos:
 
 -   repo: https://github.com/evocaslab/dossier
     # A story of docs/user-stories.md marked built must name tests that exist, and the Index must match.
-    rev: 6cff083cd1c38e8095ca2726ac36bb9dbaad9325 # frozen: v0.4.0
+    rev: 1e760f1c8ee5cbb83e2d43258864e3ece9cb40d1 # frozen: v0.10.0
     hooks:
     -   id: dossier
         name: user stories name existing tests
         args: [stories]
+    -   id: dossier
+        alias: dossier-readme
+        args: [readme-current]
 
 -   repo: local
     # Hooks with local scripts.
@@ -239,7 +242,7 @@ repos:
     -   id: docs-layout
         # docs/site/layout.css is a pinned copy of evocaslab/ui's src/static/layout.css: change it there, copy again,
         # then `shasum -a 256 docs/site/layout.css > docs/site/layout.css.sha256`.
-        # ui.css, ui.js and code.css are byte copies of src/static/ at commit 79cec736e87ea8a941dc73430ccac39fecbce4b9
+        # ui.css, ui.js and code.css are byte copies of src/static/ at tag v0.81.0
         # (their digests are its src/static/manifest.json); ui.sha256 holds them.
         name: docs site files of evocaslab/ui unchanged
         entry: shasum -a 256 --check --quiet docs/site/layout.css.sha256 docs/site/ui.sha256

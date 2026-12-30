@@ -1,0 +1,16 @@
+{#- The pieces of a report: a text from a checked project always goes through `foreign`, so that its writing
+    direction and its length stay its own. -#}
+{% macro foreign(text) %}<bdi>{{ text }}</bdi>{% endmacro %}
+
+{% macro card(r, t, tone) %}
+<li class="{{ tone }}">
+<h3>{{ foreign(r.check) }}</h3>
+<p><span class="mark">{{ t.outcome[r.outcome] }}</span>{% if r.evidence is defined and r.evidence %}: {{ foreign(r.evidence) }}{% endif %}</p>
+{% if r.location is defined and r.location %}<p>{{ t.where }}: <code>{{ foreign(r.location) }}</code></p>
+{% elif r.part is defined and r.part %}<p>{{ t.where }}: <code>{{ foreign(r.part.id) }}</code></p>{% endif %}
+{% if r.fix is defined and r.fix %}<p>{{ t.how }}: {{ foreign(r.fix) }}</p>{% endif %}
+{% if r.url is defined and r.url and r.url[:8] == "https://" %}<p>{{ t.more }}: <a rel="noreferrer noopener nofollow" href="{{ r.url }}">{{ foreign(r.url) }}</a></p>{% endif %}
+{% if r.suppression is defined and r.suppression %}<p>{{ t.exception }}: {% if r.suppression.why is defined and r.suppression.why %}{{ foreign(r.suppression.why) }}{% else %}{{ t.no_reason }}{% endif %}{% if r.suppression.until is defined and r.suppression.until %} ({{ t.until }} {{ foreign(r.suppression.until) }}){% endif %}</p>{% endif %}
+<p class="quiet">{{ t.weight }} {{ r.weight }}, {{ t.confidence }} {{ r.confidence }}{% if r.checker is defined and r.checker %}, {{ t.checked_by }} {{ foreign(r.checker) }}{% endif %}</p>
+</li>
+{% endmacro %}

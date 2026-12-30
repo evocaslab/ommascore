@@ -22,7 +22,7 @@ _WORKFLOWS: Final[tuple[str, ...]] = (
 _MATRIX_RUNNER: Final[str] = "${{ matrix.runner }}"
 # The GitHub-hosted labels a matrix may name; the release binaries need one runner per platform.
 _HOSTED_MATRIX_RUNNERS: Final[frozenset[str]] = frozenset(
-    {"ubuntu-24.04", "ubuntu-24.04-arm", "macos-15", "windows-2025"},
+    {"ubuntu-24.04", "ubuntu-24.04-arm", "windows-2025"},
 )
 
 
@@ -62,8 +62,9 @@ def test_workflow_runs_on_a_github_hosted_runner(name: str) -> None:
 
 def test_a_matrix_runner_is_judged_by_its_labels() -> None:
     job = "    runs-on: ${{ matrix.runner }}\n"
-    assert _not_hosted("          - { runner: macos-15 }\n" + job) == []
-    assert _not_hosted("          - { runner: macos-15 }\n          - runner: self-hosted\n" + job) == ["self-hosted"]
+    hosted = "          - { runner: windows-2025 }\n"
+    assert _not_hosted(hosted + job) == []
+    assert _not_hosted(hosted + "          - runner: self-hosted\n" + job) == ["self-hosted"]
     assert _not_hosted(job) == ["${{ matrix.runner }}"]
 
 

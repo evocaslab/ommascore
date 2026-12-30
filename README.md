@@ -7,6 +7,12 @@
 
 OmmaScore is a checking score: an open standard for quality assurance.
 
+<!-- dossier:readme-badges:start -->
+
+[![CI](https://github.com/evocaslab/ommascore/actions/workflows/ci.yml/badge.svg)](https://github.com/evocaslab/ommascore/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/tag/evocaslab/ommascore?sort=semver&label=release)](https://github.com/evocaslab/ommascore/tags) [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](https://github.com/evocaslab/ommascore/blob/HEAD/LICENSE) ![MSRV 1.100](https://img.shields.io/badge/MSRV-1.100-blue) [![Docs](https://img.shields.io/badge/docs-site-blue)](https://docs.evocaslab.com/ommascore/)
+
+<!-- dossier:readme-badges:end -->
+
 Status: beta. Releases are tagged `v0.x`, so a minor version may break the API; changes are listed in
 [CHANGELOG.md](CHANGELOG.md).
 
@@ -22,7 +28,8 @@ Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`
 [`crates/sarif`](crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records) and
 [`crates/import`](crates/import/README.md) (`ommascore-import`, JUnit, clippy, semgrep and cargo-deny output to records).
 To write a checker: [`crates/rules`](crates/rules/README.md) (`ommascore-rules`) has the rule
-catalogue, skips with reasons, records and fixes.
+catalogue, skips with reasons, records and fixes. For a page a person can read:
+[`crates/page`](crates/page/README.md) (`ommascore-page`).
 The standard itself, independent of any code: **[specification](docs/spec.md)**.
 Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md).
 Why it is so: [why OmmaScore](docs/why-ommascore.md), [decision records](docs/decisions/).
@@ -197,6 +204,7 @@ Generated from `needs.yaml` (`needs render`).
 | `cargo-nextest` (tool) | develop, test, ci | required | runs the Rust tests (just q-test) |
 | `cargo-deny` (tool) | develop, ci, release | required | advisories, licenses, bans and sources of the Rust dependencies (just q-deny) |
 | `pypi.org,files.pythonhosted.org,github.com,index.crates.io,static.crates.io` (network) | develop, test, ci, release | required | uv sync, cargo fetch, the hook repos and the cargo-deny advisory database are fetched on first use |
+| `api.github.com` (network) | develop | optional | the research script fetches public check data (scripts/research/verdict_trouble.py) |
 | `crates.io` (network) | release | required | the release asks which crates are there, then uploads (docs/RELEASING.md) |
 <!-- needs:end -->
 

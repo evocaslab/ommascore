@@ -1,0 +1,53 @@
+{#- The page every report shares: one file, no script, no request. A report extends it and fills the blocks.
+    Every value is escaped by the engine; nothing here is marked safe. -#}
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';{% block images %}{% endblock %} style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}{% endblock %}</title>
+<style>
+:root{--paper:#f5f8f6;--surface:#fff;--ink:#13201b;--muted:#4a5a53;--link:#0a6b4a;--line:#c9d4ce;--good:#0a6b4a;--bad:#a3231b;--open:#7a4b00}
+@media screen and (prefers-color-scheme:dark){:root{--paper:#0f1714;--surface:#16211d;--ink:#e6efeb;--muted:#a8b8b1;--link:#4fd1a5;--line:#33443d;--good:#4fd1a5;--bad:#ffb0a6;--open:#f2c46d}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:1rem/1.5 system-ui,"Segoe UI",Roboto,"Noto Sans",sans-serif;overflow-wrap:anywhere}
+main,footer{max-width:46rem;margin:0 auto;padding:1rem}
+h1{font-size:1.75rem;line-height:1.2;margin:.25rem 0 .5rem}
+h2{font-size:1.2rem;margin:2rem 0 .5rem}
+h3{font-size:1rem;margin:0}
+p{margin:.5rem 0}
+a{color:var(--link)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.quiet{color:var(--muted);--tone:var(--muted)}
+.hero{background:var(--surface);border:1px solid var(--line);border-top:.4rem solid var(--tone);border-radius:.5rem;padding:1rem}
+.good{--tone:var(--good)}.bad{--tone:var(--bad)}.open{--tone:var(--open)}
+.hero h1,.mark{color:var(--tone)}
+.mark{font-weight:700}
+.next{border-top:1px solid var(--line);margin-top:1rem;padding-top:.75rem}
+.next h2{margin:0}
+.counts{display:flex;flex-wrap:wrap;gap:.25rem 1.25rem;list-style:none;margin:1rem 0 0;padding:0}
+.cards{list-style:none;margin:0;padding:0}
+.cards>li{background:var(--surface);border:1px solid var(--line);border-left:.3rem solid var(--tone);border-radius:.5rem;margin:.5rem 0;padding:.75rem}
+.cards p{margin:.25rem 0}
+summary{cursor:pointer;font-weight:600;padding:.6rem 0}
+details{border-top:1px solid var(--line)}
+table{border-collapse:collapse;width:100%}
+th,td{border-top:1px solid var(--line);padding:.4rem .5rem .4rem 0;text-align:left;vertical-align:top}
+footer{color:var(--muted);font-size:.9rem}
+@media print{body{background:#fff}.cards>li{break-inside:avoid}details::details-content{content-visibility:visible;block-size:auto}}
+</style>{% block style %}{% endblock %}
+
+</head>
+<body>
+<main>
+{% block main %}{% endblock %}
+</main>
+<footer>
+{% block foot %}{% endblock %}
+</footer>
+</body>
+</html>

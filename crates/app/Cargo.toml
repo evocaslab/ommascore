@@ -19,6 +19,7 @@ path = "src/main.rs"
 
 [dependencies]
 ommascore_core.workspace = true
+ommascore_page.workspace = true
 serde_json.workspace = true
 
 [lints]

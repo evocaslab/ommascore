@@ -54,13 +54,14 @@ when it cannot decide (exit 2). Schema: [schema/verdict-report-1.schema.json](..
 
 ## Explain, SARIF, Markdown and badge
 
-The same verdict in other forms, with the same exit code (`verdict --format line|json|explain|markdown|sarif|badge`):
+The same verdict in other forms, with the same exit code (`verdict --format line|json|explain|markdown|sarif|badge|html`):
 
 ```bash
 cargo run -q -p ommascore -- explain results.jsonl                  # why, the records behind it, what would change it
 cargo run -q -p ommascore -- verdict --format markdown results.jsonl  # a pull request comment
 cargo run -q -p ommascore -- verdict --format sarif results.jsonl     # SARIF 2.1.0 of the failures, for code scanning
 cargo run -q -p ommascore -- verdict --format badge results.jsonl     # a shields.io endpoint, e.g. "accept 92"
+cargo run -q -p ommascore -- verdict --format html results.jsonl > report.html  # a page for a person
 ```
 
 `explain` is `verdict --format explain`; on a reject it ends with the minimal fix, the records to make pass for an
@@ -68,6 +69,12 @@ accept. The SARIF log holds one result per record behind each failed rule and th
 verdict in the run properties; an accept has no results, so read `properties.verdict`, never an empty list alone. The
 badge is grey when health is unknown, never green; under `--by subject` its `label` names the subject. They are pure
 functions of the report in `ommascore_core::render`. `--json` equals `--format json`; `diff` takes only a line or `--json`.
+
+### A page for a person
+
+`--format html` prints one file that opens offline, on a phone, in light and dark, with no script. It says first whether
+the subject is accepted, why, and which checks to fix. A check that did not run or could not tell stands under "No
+answer", never under "Passed". It takes one subject, so not with `--by`. How it is built: [crates/page](../crates/page/README.md).
 
 ## Conformance kit
 
