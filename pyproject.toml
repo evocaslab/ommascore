@@ -49,7 +49,7 @@ dev = [
     "typer>=0.29.5",
     "markdown-it-py>=4.4.0",
     # Code highlighting of the docs site (scripts/docs/site.py), typed by the stubs.
-    "pygments>=2.19",
+    "pygments>=2.21.1",
     "types-pygments>=2.21.0.20261216",
 ]
 
