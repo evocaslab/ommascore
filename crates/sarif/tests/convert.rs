@@ -300,3 +300,114 @@ fn an_unreadable_result_gives_no_listed_rule_a_pass() {
     let seen: Vec<_> = got.iter().map(|r| (r.check.as_str(), r.outcome)).collect();
     assert_eq!(seen, [("sarif.unreadable-result", Outcome::Error)]);
 }
+
+#[test]
+fn a_hierarchical_rule_id_takes_its_rules_level_severity_and_precision() {
+    let tool = json!({"driver": {"name": "t", "rules": [{
+        "id": "CA1000",
+        "defaultConfiguration": {"level": "note"},
+        "properties": {"security-severity": "7.5", "precision": "high"}
+    }]}});
+    for result in [
+        json!({"ruleId": "CA1000/1", "message": {"text": "m"}}),
+        json!({"ruleId": "CA1000/1", "ruleIndex": 0, "message": {"text": "m"}}),
+        json!({"ruleId": "CA1000/1/2", "message": {"text": "m"}}),
+    ] {
+        let want_check = result["ruleId"].as_str().unwrap();
+        let got = records(json!({"tool": tool, "results": [result]})).unwrap();
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].check, want_check);
+        assert_eq!(got[0].outcome, Outcome::Warn);
+        assert_eq!(got[0].weight, 75);
+        assert_eq!(got[0].confidence, 80);
+    }
+    let ext_tool = json!({
+        "driver": {"name": "t", "rules": [{
+            "id": "CA1000",
+            "defaultConfiguration": {"level": "error"}
+        }]},
+        "extensions": [{"name": "pack", "rules": [{
+            "id": "CA1000",
+            "defaultConfiguration": {"level": "note"},
+            "properties": {"security-severity": "7.5", "precision": "high"}
+        }]}]
+    });
+    let ext_run = json!({"tool": ext_tool, "results": [{
+        "ruleId": "CA1000/1",
+        "rule": {"index": 0, "toolComponent": {"index": 0}},
+        "message": {"text": "m"}
+    }]});
+    let got = records(ext_run).unwrap();
+    assert_eq!(got.len(), 1);
+    assert_eq!(got[0].check, "CA1000/1");
+    assert_eq!(got[0].outcome, Outcome::Warn);
+    assert_eq!(got[0].weight, 75);
+    assert_eq!(got[0].confidence, 80);
+}
+
+#[test]
+fn a_hierarchical_rule_id_gives_no_false_pass_for_its_rule() {
+    let tool = json!({"driver": {"name": "t", "rules": [
+        {"id": "CA1000", "defaultConfiguration": {"level": "error"}},
+        {"id": "CA2000"}
+    ]}});
+    for result in [
+        json!({"ruleId": "CA1000/1", "message": {"text": "m"}}),
+        json!({"ruleId": "CA1000/1", "ruleIndex": 0, "message": {"text": "m"}}),
+    ] {
+        let run = json!({"tool": tool, "results": [result]});
+        let got = convert(&log(run), &options(true)).unwrap();
+        let seen: Vec<_> = got.iter().map(|r| (r.check.as_str(), r.outcome)).collect();
+        let want = [("CA1000/1", Outcome::Fail), ("CA2000", Outcome::Pass)];
+        assert_eq!(seen, want);
+    }
+}
+
+#[test]
+fn an_exact_rule_id_with_a_slash_wins_over_its_prefix() {
+    let tool = json!({"driver": {"name": "t", "rules": [
+        {
+            "id": "a",
+            "defaultConfiguration": {"level": "note"},
+            "properties": {"security-severity": "2.0"}
+        },
+        {
+            "id": "a/b",
+            "defaultConfiguration": {"level": "error"},
+            "properties": {"security-severity": "9.0"}
+        }
+    ]}});
+    let run = json!({"tool": tool, "results": [{"ruleId": "a/b", "message": {"text": "m"}}]});
+    let got = convert(&log(run), &options(true)).unwrap();
+    assert_eq!(got.len(), 2);
+    assert_eq!(got[0].check, "a/b");
+    assert_eq!(got[0].outcome, Outcome::Fail);
+    assert_eq!(got[0].weight, 90);
+    assert_eq!(got[1].check, "a");
+    assert_eq!(got[1].outcome, Outcome::Pass);
+    assert_eq!(got[1].weight, 20);
+    let sub = json!({"tool": tool, "results": [{"ruleId": "a/b/c", "message": {"text": "m"}}]});
+    let got = records(sub).unwrap();
+    assert_eq!(got[0].check, "a/b/c");
+    assert_eq!(got[0].outcome, Outcome::Fail);
+    assert_eq!(got[0].weight, 90);
+}
+
+#[test]
+fn a_rule_id_that_matches_no_rule_gives_the_same_record_as_without_rules() {
+    let tool = json!({"driver": {"name": "t", "version": "1.2", "rules": [{
+        "id": "CA1000",
+        "defaultConfiguration": {"level": "note"},
+        "properties": {"security-severity": "7.5", "precision": "high"}
+    }]}});
+    for id in ["NOPE/1", "CA10000"] {
+        let result = json!({"ruleId": id, "message": {"text": "m"}});
+        let with_rules = records(json!({"tool": tool, "results": [result]})).unwrap();
+        let without_rules = records(json!({"results": [result]})).unwrap();
+        assert_eq!(with_rules, without_rules);
+        assert_eq!(with_rules[0].check, id);
+        assert_eq!(with_rules[0].outcome, Outcome::Fail);
+        assert_eq!(with_rules[0].weight, 55);
+        assert_eq!(with_rules[0].confidence, 70);
+    }
+}

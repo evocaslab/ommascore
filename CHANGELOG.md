@@ -23,6 +23,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 - The minimal fix (`explain`, Rust and Python) no longer says there is none when an unsure suppressed `fail` can stay as
   it is.
 - `ommascore-sarif`: a run with a result it could not read gets no pass for its listed rules.
+- `ommascore-sarif`: a result with a hierarchical `ruleId` (such as `CA1000/1`) finds its rule (`CA1000`) for level,
+  security severity and precision, and no longer gives that rule a pass under `--listed-rules-pass`.
 - `ommascore-import`: a JUnit failure with a blank `message` keeps the element's text as evidence.
 - **`ommascore-import`: a JUnit suite that reports an error outside its test cases is no longer read as all
   passed** (an `<error>` under `testsuite`, or `errors=` / `failures=` that no test case carries).

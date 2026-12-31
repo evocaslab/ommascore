@@ -189,7 +189,8 @@ impl<'a> Run<'a> {
             .flat_map(|component| list(&component["rules"]))
     }
 
-    /// The rule a result points at: by index in the driver or an extension, else by id.
+    /// The rule a result points at: by index in the driver or an extension, else by id. A hierarchical `ruleId`
+    /// (`CA1000/1`) tries the exact id first and then drops trailing `/component` parts.
     fn rule_of(&self, result: &Value) -> Option<&'a Value> {
         let tool = &self.json["tool"];
         let component = result["rule"]["toolComponent"]["index"]
@@ -203,15 +204,17 @@ impl<'a> Run<'a> {
         let id = result["ruleId"]
             .as_str()
             .or_else(|| result["rule"]["id"].as_str());
-        match id {
-            Some(id) => by_index
-                .filter(|rule| rule["id"].as_str() == Some(id))
+        let Some(id) = id else {
+            return by_index;
+        };
+        rule_id_prefixes(id).find_map(|candidate| {
+            by_index
+                .filter(|rule| rule["id"].as_str() == Some(candidate))
                 .or_else(|| {
                     self.all_rules()
-                        .find(|rule| rule["id"].as_str() == Some(id))
-                }),
-            None => by_index,
-        }
+                        .find(|rule| rule["id"].as_str() == Some(candidate))
+                })
+        })
     }
 
     /// One result. Anything that cannot be read gives an `error` record, never a guess.
@@ -311,10 +314,10 @@ impl<'a> Run<'a> {
         let hit: HashSet<&str> = results
             .iter()
             .filter_map(|r| {
-                r["ruleId"]
-                    .as_str()
+                self.rule_of(r)
+                    .and_then(|rule| rule["id"].as_str())
+                    .or_else(|| r["ruleId"].as_str())
                     .or_else(|| r["rule"]["id"].as_str())
-                    .or_else(|| self.rule_of(r).and_then(|rule| rule["id"].as_str()))
             })
             .collect();
         self.all_rules()
@@ -366,6 +369,16 @@ impl Level {
             Self::None => Outcome::Info,
         }
     }
+}
+
+/// A SARIF `ruleId` and its hierarchical parents, most specific first (`a/b/c`, `a/b`, `a`).
+fn rule_id_prefixes(id: &str) -> impl Iterator<Item = &str> {
+    std::iter::successors(Some(id), |current| {
+        current
+            .rsplit_once('/')
+            .map(|(prefix, _)| prefix)
+            .filter(|prefix| !prefix.is_empty())
+    })
 }
 
 /// The items of an array; anything else is empty.
