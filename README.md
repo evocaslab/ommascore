@@ -156,7 +156,8 @@ verdict: accept (policy strict@2; health 100; coverage 100 %; no required checks
   `ommascore` analyses nothing; it only judges records that other tools produce.
 - You cannot trust whoever writes the records: each record names its own weight and confidence.
 
-A fuller comparison, with sources and weaknesses: [why OmmaScore](docs/why-ommascore.md).
+Other tools and when to pick one instead: [WHY.md](WHY.md). Scoring systems, sources and weaknesses:
+[why OmmaScore](docs/why-ommascore.md).
 
 ## Install
 
