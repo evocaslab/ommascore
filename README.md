@@ -13,6 +13,11 @@ OmmaScore is a checking score: an open standard for quality assurance.
 
 <!-- dossier:readme-badges:end -->
 
+In practice: `ommascore` is a command that reads the results of your tests, linters and scanners and answers
+**accept** or **reject**, by the same rules on every machine. It is for people who run several checks and want one
+answer in which a check that did not run does not count as passed. [Try it](#quick-start); first see
+[when not to use it](#do-not-use-it-if).
+
 Status: beta. Releases are tagged `v0.x`, so a minor version may break the API; changes are listed in
 [CHANGELOG.md](CHANGELOG.md).
 
@@ -109,6 +114,49 @@ All records must have the same `subject`: health is one number per subject, so a
 pooled; `--by subject` judges each subject on its own. `--today`, `suppression.added` and `suppression.until` must be real
 `YYYY-MM-DD` dates, else the exit code is 2. A policy file with any looser `[accept]` or `[score]` setting than
 `strict@2` (the default) is marked "looser than default".
+
+## Try it on a linter's output
+
+`ommascore-sarif` turns a SARIF log, which many linters and scanners can write, into records. Here the linter is
+[ruff](https://docs.astral.sh/ruff/), run through [uv](https://docs.astral.sh/uv/), in a folder whose only file,
+`app.py`, has an unused `import os`:
+
+```bash
+uvx ruff@0.14.0 check --output-format sarif . > ruff.sarif
+ommascore-sarif --subject demo ruff.sarif > results.jsonl
+ommascore verdict results.jsonl
+```
+
+```text
+verdict: reject (policy strict@2; failed: no_fail_at - 1 active fail at weight >= 40 and confidence >= 0 [check F401]; min_health - health 0 >= 90; min_checker_health - 1 checker(s) below health 90: ruff 0; health 0; coverage 100 %)
+```
+
+The `ruff` command exits 1 because it found something; in a `set -e` script, allow that. `ommascore explain
+results.jsonl` lists the file and line of each finding and what would turn the answer to accept.
+
+**A run with no findings is rejected too.** A SARIF log with no results does not say that anything was checked, so
+`ommascore-sarif` writes one `unknown` record, and `strict@2` rejects it (coverage 0 %). Where you know the tool did
+check your files, write the pass yourself from its exit code:
+
+```bash
+uvx ruff@0.14.0 check . && echo '{"subject":"demo","check":"lint","outcome":"pass","weight":55,"confidence":100}' > results.jsonl
+ommascore verdict results.jsonl
+```
+
+```text
+verdict: accept (policy strict@2; health 100; coverage 100 %)
+```
+
+## Do not use it if
+
+- You have one tool and one question. Its exit code already answers it.
+- Failing the CI job when any tool fails is enough for you. That is the usual alternative, it needs nothing new, and it
+  is the better choice until you need weights, suppressions that expire or "did not run" told apart from "passed".
+- You want a server that analyses the code itself and keeps dashboards: look at SonarQube and its quality gates.
+  `ommascore` analyses nothing; it only judges records that other tools produce.
+- You cannot trust whoever writes the records: each record names its own weight and confidence.
+
+A fuller comparison, with sources and weaknesses: [why OmmaScore](docs/why-ommascore.md).
 
 ## Install
 
