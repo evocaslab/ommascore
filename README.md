@@ -128,7 +128,7 @@ ommascore verdict results.jsonl
 ```
 
 ```text
-verdict: reject (policy strict@2; failed: no_fail_at - 1 active fail at weight >= 40 and confidence >= 0 [check F401]; min_health - health 0 >= 90; min_checker_health - 1 checker(s) below health 90: ruff 0; health 0; coverage 100 %)
+verdict: reject (policy strict@2; failed: no_fail_at - 1 active fail at weight >= 40 and confidence >= 0 [check F401]; min_health - health 0 >= 90; min_checker_health - 1 checker(s) below health 90: ruff 0; health 0; coverage 100 %; no required checks listed)
 ```
 
 The `ruff` command exits 1 because it found something; in a `set -e` script, allow that. `ommascore explain
@@ -144,7 +144,7 @@ ommascore verdict results.jsonl
 ```
 
 ```text
-verdict: accept (policy strict@2; health 100; coverage 100 %)
+verdict: accept (policy strict@2; health 100; coverage 100 %; no required checks listed)
 ```
 
 ## Do not use it if
