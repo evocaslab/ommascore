@@ -54,4 +54,6 @@ Opened on 2026-12-31:
 - Allure Report 3: [Quality Gate](https://allurereport.org/docs/quality-gate/).
 - SonarQube: [Understanding quality gates](https://docs.sonarsource.com/sonarqube-server/quality-standards-administration/managing-quality-gates/introduction-to-quality-gates).
 
-Found by a search of GitHub repositories for "quality gate sarif". Other tools may exist.
+The candidates came from web research and from GitHub repository searches for "quality gate sarif", "quality-gate junit sarif", "sarif gate"
+and "test results quality gate cli". Only pages that were opened are
+listed. Other tools may exist.
