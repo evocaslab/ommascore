@@ -472,3 +472,26 @@ fn junit_blank_message_leaves_the_element_text_as_evidence() {
     let records = run(Format::Junit, xml);
     assert_eq!(records[0].evidence.as_deref(), Some("expected 200"));
 }
+
+#[test]
+fn junit_an_error_of_the_suite_is_not_a_clean_run() {
+    let case = r#"<testcase name="a"/>"#;
+    for xml in [
+        format!(r#"<testsuite name="s">{case}<error message="setup died"/></testsuite>"#),
+        format!(r#"<testsuite name="s" errors="1">{case}</testsuite>"#),
+        format!(r#"<testsuites failures="2"><testsuite name="s">{case}</testsuite></testsuites>"#),
+    ] {
+        let records = run(Format::Junit, &xml);
+        assert_eq!(
+            outcomes(&records),
+            [("a", Outcome::Pass), ("junit.suite-error", Outcome::Error)],
+            "{xml}"
+        );
+        assert!(!accepted(&records), "{xml}");
+    }
+    let counted_once = r#"<testsuite errors="0" failures="1"><testcase name="a"><failure/></testcase></testsuite>"#;
+    assert_eq!(
+        outcomes(&run(Format::Junit, counted_once)),
+        [("a", Outcome::Fail)]
+    );
+}

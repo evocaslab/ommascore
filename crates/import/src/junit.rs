@@ -1,4 +1,5 @@
 //! `JUnit` XML. Each `testcase` is one record: it passes only when it ran and has no `failure`, `error` or `skipped`.
+//! A suite that reports an error or a failure which no test case of it carries is one `error` record more.
 
 use ommascore_core::{CheckResult, Outcome};
 use roxmltree::{Document, Node};
@@ -26,7 +27,7 @@ pub fn convert(xml: &str, subject: &str, version_2: bool) -> Result<Vec<CheckRes
         clean_pass: false,
         version_2,
     };
-    let cases: Vec<CheckResult> = root
+    let mut cases: Vec<CheckResult> = root
         .descendants()
         .filter(|n| n.has_tag_name("testcase"))
         .map(|case| testcase(&maker, case))
@@ -38,7 +39,49 @@ pub fn convert(xml: &str, subject: &str, version_2: bool) -> Result<Vec<CheckRes
             "the report has no test cases, which does not say that anything was tested",
         )]);
     }
+    cases.extend(
+        root.descendants()
+            .filter(|n| n.has_tag_name("testsuite") || n.has_tag_name("testsuites"))
+            .filter(|suite| reports_more(*suite))
+            .map(|suite| suite_error(&maker, suite)),
+    );
     Ok(cases)
+}
+
+fn failed(node: Node<'_, '_>) -> bool {
+    node.has_tag_name("error") || node.has_tag_name("failure")
+}
+
+/// Whether the suite says something failed that none of its test cases says: a setup that died, say.
+fn reports_more(suite: Node<'_, '_>) -> bool {
+    if suite.children().any(failed) {
+        return true;
+    }
+    let counted = ["errors", "failures"].iter().any(|key| {
+        suite
+            .attribute(*key)
+            .and_then(|n| n.trim().parse::<u64>().ok())
+            .is_some_and(|n| n > 0)
+    });
+    counted
+        && !suite
+            .descendants()
+            .filter(|n| n.has_tag_name("testcase"))
+            .any(|case| case.children().any(failed))
+}
+
+fn suite_error(maker: &Maker<'_>, suite: Node<'_, '_>) -> CheckResult {
+    let name = suite.attribute("name").map_or("", str::trim);
+    let why = suite
+        .children()
+        .find(|n| failed(*n))
+        .and_then(|n| n.attribute("message").or_else(|| n.text()))
+        .map_or_else(String::new, one_line);
+    maker.about_run(
+        "junit.suite-error",
+        Outcome::Error,
+        &format!("suite `{name}` reports an error outside its test cases: {why}"),
+    )
 }
 
 fn testcase(maker: &Maker<'_>, case: Node<'_, '_>) -> CheckResult {

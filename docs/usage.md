@@ -3,6 +3,10 @@
 What comes after the [Quick start](../README.md#quick-start): the policy, the output forms, the importers,
 the bindings and the badge. The rules themselves are in the [specification](spec.md).
 
+The commands use the installed programs ([install](../README.md#install)). This page follows `main`, which can be ahead
+of the latest release: 0.4.0 has no `propose-required` command, no `--format html` and refuses an `[areas]` table. From a clone,
+`cargo run -q -p ommascore --` in place of `ommascore` runs the code of `main`.
+
 ## Name what must run
 
 A scanner that was dropped sends no record, so a policy file can name what must be there, in `[accept]`. This reads the
@@ -40,7 +44,7 @@ required_checkers = ["ruff", "gitleaks"]
 `verdict --json` prints one JSON object (`verdict-report/1`) instead of the line, with the same exit code:
 
 ```bash
-echo '{"subject":"r","check":"c","outcome":"fail","weight":80,"confidence":100}' | cargo run -q -p ommascore -- verdict --json
+echo '{"subject":"r","check":"c","outcome":"fail","weight":80,"confidence":100}' | ommascore verdict --json
 ```
 
 It holds `verdict` (`accept` or `reject`), `subject`, `today`, the `policy` (name, version, SHA-256, looser than
@@ -57,11 +61,11 @@ when it cannot decide (exit 2). Schema: [schema/verdict-report-1.schema.json](..
 The same verdict in other forms, with the same exit code (`verdict --format line|json|explain|markdown|sarif|badge|html`):
 
 ```bash
-cargo run -q -p ommascore -- explain results.jsonl                  # why, the records behind it, what would change it
-cargo run -q -p ommascore -- verdict --format markdown results.jsonl  # a pull request comment
-cargo run -q -p ommascore -- verdict --format sarif results.jsonl     # SARIF 2.1.0 of the failures, for code scanning
-cargo run -q -p ommascore -- verdict --format badge results.jsonl     # a shields.io endpoint, e.g. "accept 92"
-cargo run -q -p ommascore -- verdict --format html results.jsonl > report.html  # a page for a person
+ommascore explain results.jsonl                  # why, the records behind it, what would change it
+ommascore verdict --format markdown results.jsonl  # a pull request comment
+ommascore verdict --format sarif results.jsonl     # SARIF 2.1.0 of the failures, for code scanning
+ommascore verdict --format badge results.jsonl     # a shields.io endpoint, e.g. "accept 92"
+ommascore verdict --format html results.jsonl > report.html  # a page for a person
 ```
 
 `explain` is `verdict --format explain`; on a reject it ends with the minimal fix, the records to make pass for an
@@ -91,7 +95,7 @@ conformance/run.py --adapter "conformance/adapter_cli.py target/debug/ommascore"
 A record may name its `part` (a crate, a package, a directory, a service, a file):
 
 ```bash
-cargo run -q -p ommascore -- verdict --by part results.jsonl
+ommascore verdict --by part results.jsonl
 ```
 
 prints the verdict line, then the health and coverage of each part; with `--json` they are in `parts`. The verdict stays
@@ -115,7 +119,7 @@ extends = "strict@2"
 ```
 
 ```bash
-cargo run -q -p ommascore -- verdict --policy-file project.toml results.jsonl
+ommascore verdict --policy-file project.toml results.jsonl
 ```
 
 Records the table does not name are counted under "no area given". With `--json` the report has `areas` and
@@ -126,7 +130,7 @@ Records the table does not name are counted under "no area given". With `--json`
 Known debt should not block a pipeline, and anything new should. Keep the records of a good run as the baseline:
 
 ```bash
-cargo run -q -p ommascore -- diff baseline.jsonl results.jsonl
+ommascore diff baseline.jsonl results.jsonl
 ```
 
 It prints the new failures and warnings, how many old findings are fixed, and the health and coverage of both runs, and
@@ -151,7 +155,7 @@ Most code scanners write SARIF. `ommascore-sarif` turns such a log into records;
 nothing is never read as a pass:
 
 ```bash
-cargo run -q -p ommascore-sarif -- --subject r crates/sarif/tests/fixtures/ruff.sarif | cargo run -q -p ommascore -- verdict
+ommascore-sarif --subject r crates/sarif/tests/fixtures/ruff.sarif | ommascore verdict
 ```
 
 The mapping and the options: [crates/sarif/README.md](../crates/sarif/README.md).
@@ -162,7 +166,7 @@ The mapping and the options: [crates/sarif/README.md](../crates/sarif/README.md)
 --message-format=json`, `semgrep --json` and `cargo deny --format json check`:
 
 ```bash
-cargo run -q -p ommascore-import -- --format junit --subject r crates/import/tests/fixtures/junit.xml | cargo run -q -p ommascore -- verdict
+ommascore-import --format junit --subject r crates/import/tests/fixtures/junit.xml | ommascore verdict
 ```
 
 The mapping: [crates/import/README.md](../crates/import/README.md).
