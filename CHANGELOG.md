@@ -24,6 +24,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   it is.
 - `ommascore-sarif`: a run with a result it could not read gets no pass for its listed rules.
 - `ommascore-import`: a JUnit failure with a blank `message` keeps the element's text as evidence.
+- **`ommascore-import`: a JUnit suite that reports an error outside its test cases is no longer read as all
+  passed** (an `<error>` under `testsuite`, or `errors=` / `failures=` that no test case carries).
 - Path patterns with many `*` or `**` no longer take exponential time.
 - **`diff` verdict change: an old suppressed `unknown` or `error` no longer hides a new one.** When the old run's record
   was under an active suppression and the new run has it without one, it is now listed in `unchecked` and `diff`
