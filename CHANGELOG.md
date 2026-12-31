@@ -39,6 +39,8 @@ versions follow [Semantic Versioning](https://semver.org/).
   which broke the JSON and the Markdown; a badge names the subject in its `label`.
 - The Vue component shows `unknown`, not `% ()`, for a report without the suppressed numbers.
 - The "Try it" page: `isSuppressed` treats a `null` `until` as none, and a bad date as holding nothing.
+- `ommascore-import` and `ommascore-sarif`: `--subject` and `--format` now refuse a missing value or another `--`
+  option (exit 2, nothing on stdout, stderr names the option) instead of silently taking the next flag as the value.
 
 ### Added
 

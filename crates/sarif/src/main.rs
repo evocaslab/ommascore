@@ -69,7 +69,7 @@ fn records(
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
-            "--subject" => subject = it.next().cloned(),
+            "--subject" => subject = Some(option_value(&mut it, "--subject")?),
             "--listed-rules-pass" => listed_rules_pass = true,
             "--record" => {
                 version_2 = match it.next().map(String::as_str) {
@@ -109,6 +109,15 @@ fn records(
         .iter()
         .map(|r| serde_json::to_string(r).map_err(|e| format!("record: {e}")))
         .collect()
+}
+
+/// Next argument as an option's value; refuses a missing value or another `--` option.
+fn option_value(it: &mut std::slice::Iter<'_, String>, name: &str) -> Result<String, String> {
+    match it.next().map(String::as_str) {
+        Some(v) if !v.starts_with("--") => Ok(v.to_owned()),
+        Some(v) => Err(format!("{name} needs a value, not option {v}\n{USAGE}")),
+        None => Err(format!("{name} needs a value\n{USAGE}")),
+    }
 }
 
 #[cfg(test)]
@@ -158,6 +167,17 @@ mod tests {
             let (code, out, err) = go(&args, stdin);
             assert_eq!(code, 2, "{args:?}: {out} {err}");
             assert_eq!(out, "", "{args:?}");
+        }
+        for args in [
+            vec!["--subject", "--listed-rules-pass", "in.sarif"],
+            vec!["--subject", "--listed-rules-pass", "-"],
+            vec!["--subject"],
+            vec!["--listed-rules-pass", "--subject"],
+        ] {
+            let (code, out, err) = go(&args, LOG);
+            assert_eq!(code, 2, "{args:?}: {out} {err}");
+            assert_eq!(out, "", "{args:?}");
+            assert!(err.contains("--subject"), "{args:?}: {err}");
         }
     }
 
