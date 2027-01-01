@@ -9,7 +9,7 @@ scanners write, into [OmmaScore](https://github.com/evocaslab/ommascore) `check-
 ommascore-sarif --subject my-repo scan.sarif | ommascore verdict
 ```
 
-Until the crates are published, from a clone: `cargo run -q -p ommascore-sarif -- --subject my-repo scan.sarif`.
+Install: `cargo install --locked ommascore ommascore-sarif`. Or run it from a clone: `cargo run -q -p ommascore-sarif -- --subject my-repo scan.sarif`.
 
 `--subject` is required: a verdict is about one subject, and a log does not say which. Without a file name (or with
 `-`) the log is read from stdin. Exit codes: 0 converted; 2 not converted (not JSON, not SARIF 2.1.0, no runs, bad
