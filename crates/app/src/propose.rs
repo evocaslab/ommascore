@@ -609,6 +609,19 @@ mod tests {
     }
 
     #[test]
+    fn an_unreadable_workflow_is_an_error_not_a_shorter_proposal() {
+        let dir = std::env::temp_dir().join(format!("ommascore-propose-{}", std::process::id()));
+        let workflows = dir.join(".github/workflows");
+        std::fs::create_dir_all(&workflows).unwrap();
+        std::fs::write(workflows.join("a.yml"), "steps:\n  - run: cargo clippy\n").unwrap();
+        std::fs::write(workflows.join("b.yml"), [0xff, 0xfe]).unwrap();
+        let result = propose(&dir);
+        std::fs::remove_dir_all(&dir).unwrap();
+        let err = result.unwrap_err();
+        assert!(err.contains("cannot read .github/workflows/b.yml"), "{err}");
+    }
+
+    #[test]
     fn the_proposal_is_a_policy_file_that_parses() {
         let mut found = Found::default();
         found.checker("ruff", "f", "hook ruff");
