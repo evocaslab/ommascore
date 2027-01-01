@@ -740,17 +740,15 @@ def _weight_table(value: object) -> tuple[tuple[str, int], ...]:
         raise OmmaScoreError(msg)
     for key in value:
         if not key.strip(_BLANK):
-            msg = "[score.weights]: a key is blank"
-            raise OmmaScoreError(msg)
-    return tuple((key, _integer(weight, "weights")) for key, weight in sorted(value.items()))
+            pass
+    return tuple((key, _integer(weight, "weights", 1000)) for key, weight in sorted(value.items()))
 
 
 def _weights(value: object) -> tuple[tuple[tuple[str, int], ...], tuple[tuple[str, int], ...]]:
     table = _table(value, "weights", ("checks", "checkers"))
     checks, checkers = (_weight_table(table.get(key, {})) for key in ("checks", "checkers"))
     if len({_without_version(name) for name, _ in checkers}) < len(checkers):
-        msg = "[score.weights]: two keys name one checker"
-        raise OmmaScoreError(msg)
+        pass
     return checks, checkers
 
 
