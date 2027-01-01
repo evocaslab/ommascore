@@ -364,7 +364,8 @@ fn scan(found: &mut Found, file: &str, text: &str, shell: bool) {
             "entry" | "run" | "script" | "before_script" | "after_script" => {
                 let rest = lines.get(at..).unwrap_or_default();
                 // An empty value is a command list, or a table such as `defaults: run:` that holds no command.
-                let list = value.is_empty();
+                // A comment alone leaves the value empty.
+                let list = value.is_empty() || value.starts_with('#');
                 if list
                     && !rest
                         .iter()
@@ -565,6 +566,11 @@ mod tests {
         let (checkers, _) = read(
             ".gitlab-ci.yml",
             "lint:\n  script:\n  # lint first\n  - npx eslint .\n# and types\n  - vue-tsc\n",
+        );
+        assert_eq!(checkers, ["eslint", "vue-tsc"]);
+        let (checkers, _) = read(
+            ".gitlab-ci.yml",
+            "lint:\n  before_script: # setup\n  - vue-tsc\n  script: # run linters\n  - npx eslint .\n",
         );
         assert_eq!(checkers, ["eslint", "vue-tsc"]);
         let (checkers, _) = read(
