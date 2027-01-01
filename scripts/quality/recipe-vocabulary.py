@@ -81,7 +81,7 @@ def vocabulary_problems(root: Path) -> list[str]:
 def alias_warnings(root: Path, today: dt.date) -> list[str]:
     """Aliases whose `remove after` date has passed."""
     out: list[str] = []
-    for path in sorted(root.glob("just/*.just")):
+    for path in (root / "justfile", *sorted(root.glob("just/*.just"))):
         for number, line in enumerate(path.read_text().splitlines(), 1):
             match = _REMOVE_AFTER.search(line)
             if match and dt.date.fromisoformat(match.group(1)) < today:

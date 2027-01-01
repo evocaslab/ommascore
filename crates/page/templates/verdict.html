@@ -5,6 +5,9 @@
 <header class="hero {{ tone }}">
 <p class="quiet">{{ t.about }}: {{ part.foreign(subject) }}</p>
 <h1><span aria-hidden="true">{{ "✔" if report.verdict == "accept" else "✖" }}</span> {{ headline }}</h1>
+{% if report.policy.looser_than_default %}
+<p>{{ t.looser_than_default }}</p>
+{% endif %}
 {% if report.verdict == "accept" %}
 <p>{{ t.accepted_why }}</p>
 {% else %}

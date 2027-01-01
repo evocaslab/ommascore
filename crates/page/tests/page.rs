@@ -48,6 +48,11 @@ fn every_golden_report_gives_a_page_with_its_verdict() {
         let html = page(&results, &policy, today).unwrap();
         let accepted = verdict(&results, &policy, today).unwrap().accept;
         assert_eq!(!html.contains("Not accepted"), accepted, "{path:?}");
+        assert_eq!(
+            Some(html.contains("looser than default")),
+            case["report"]["policy"]["looser_than_default"].as_bool(),
+            "{path:?}"
+        );
         assert!(!passed(&html).contains("Did not run"), "{path:?}");
         assert!(!passed(&html).contains("Could not tell"), "{path:?}");
         assert_eq!(html, page(&results, &policy, today).unwrap(), "{path:?}");
