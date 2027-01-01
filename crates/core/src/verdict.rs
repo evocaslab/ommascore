@@ -5,6 +5,7 @@
 //! carries the policy name, version and the SHA-256 of the file text, so an old result can be re-judged and compared.
 //! A looser policy says so: "looser than default strict@2".
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use schemars::JsonSchema;
@@ -353,7 +354,8 @@ impl Policy {
             .any(|(own, base)| *own > base);
         cap_looser
             || holds_longer
-            || mine.weights != base.weights
+            || mine.weights.checks != base.weights.checks
+            || checker_weights(&mine.weights) != checker_weights(&base.weights)
             || mine.warn_credit_permille() > base.warn_credit_permille()
             || (base.confidence_weighting && !mine.confidence_weighting)
     }
@@ -506,6 +508,15 @@ fn sha256_hex(texts: &[&str]) -> String {
             s.push(hex_digit(b & 0x0f));
             s
         })
+}
+
+/// Compare checker weights by the same names used when scoring.
+fn checker_weights(weights: &Weights) -> BTreeMap<&str, u8> {
+    weights
+        .checkers
+        .iter()
+        .map(|(key, weight)| (without_version(key), *weight))
+        .collect()
 }
 
 /// Refuse a weight above 100, a blank key and two keys that name one checker.
@@ -1514,6 +1525,19 @@ mod tests {
                 "{to}"
             );
         }
+    }
+
+    #[test]
+    fn comparing_weights_ignores_only_the_checker_version() {
+        let weighted = |key: &str, weight: u8| {
+            let text = format!("{STRICT_2_TOML}\n[score.weights.checkers]\n\"{key}\" = {weight}");
+            Policy::parse(&text).unwrap()
+        };
+        let base = weighted("clippy 1.0", 50);
+        assert!(!weighted("clippy 2.0", 50).is_looser_than(&base));
+        assert!(!weighted("clippy", 50).is_looser_than(&base));
+        assert!(weighted("clippy 2.0", 60).is_looser_than(&base));
+        assert!(weighted("ruff", 50).is_looser_than(&base));
     }
 
     #[test]
