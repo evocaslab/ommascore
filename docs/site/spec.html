@@ -688,8 +688,8 @@ then every <code>unknown</code>, then <code>error</code> and suppressed <code>fa
 <code>confidence</code> first and, for equal <code>confidence</code>, the later record first. If the set is never
 accepted (a required checker or check sent nothing, no records), there is no fix. Not every subset is tried.</li>
 <li>Give records back one at a time, ordered by <code>impact</code> from the smallest, and of equal impact the later record first;
-a record stays given back when the set is still accepted. With <code>min_certainty</code>, giving one record back can free
-another, so repeat this step until a pass gives nothing back.</li>
+a record stays given back when the set is still accepted. Repeat this step until a pass gives nothing back.
+Giving a record back can change certainty or the suppressed share and free an earlier record.</li>
 </ol>
 <div class="code"><div class="code-bar"><span>Text</span><ui-copy data-target="#code-13"><button type="button" aria-label="Copy the Text code"><span data-when="idle">Copy</span><span data-when="copied" role="status">Copied</span><span data-when="failed" role="status">Not copied: select the text</span></button></ui-copy></div><pre tabindex="0"><code id="code-13">impact = max(weight, 1) * c * (1000 - credit)
 c      = confidence, or 100 for unknown and error and when confidence_weighting is false
@@ -1000,6 +1000,10 @@ file names its records, policy, day and numbers:</p>
 <tr>
 <td><code>fix/09-a-suppressed-unsure-fail.json</code></td>
 <td>an unsure suppressed <code>fail</code> is left as it is</td>
+</tr>
+<tr>
+<td><code>fix/10-suppressed-share-second-pass.json</code></td>
+<td>restoring an <code>unknown</code> lowers the suppressed share</td>
 </tr>
 <tr>
 <td><code>report/01-accept.json</code></td>

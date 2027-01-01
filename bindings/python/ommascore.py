@@ -1529,10 +1529,10 @@ def minimal_fix(records: Sequence[Record], policy: Policy, today: str) -> list[i
         if dropped is None:
             return None
         fixed = dropped
-    # Without `min_certainty` one pass is enough; with it, giving one record back can free another.
+    # Giving a record back can change certainty or the suppressed share and free an earlier record.
     while True:
         kept = _give_back(records, policy, today, fixed)
-        if minimum is None or kept == fixed:
+        if kept == fixed:
             return sorted(kept)
         fixed = kept
 

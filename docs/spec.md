@@ -499,8 +499,8 @@ without a suppression, weight and confidence kept; only `fail`, `warn`, `unknown
    `confidence` first and, for equal `confidence`, the later record first. If the set is never
    accepted (a required checker or check sent nothing, no records), there is no fix. Not every subset is tried.
 3. Give records back one at a time, ordered by `impact` from the smallest, and of equal impact the later record first;
-   a record stays given back when the set is still accepted. With `min_certainty`, giving one record back can free
-   another, so repeat this step until a pass gives nothing back.
+   a record stays given back when the set is still accepted. Repeat this step until a pass gives nothing back.
+   Giving a record back can change certainty or the suppressed share and free an earlier record.
 
 ```text
 impact = max(weight, 1) * c * (1000 - credit)
@@ -626,6 +626,7 @@ file names its records, policy, day and numbers:
 | `fix/07-only-the-error-is-fixed.json` | only the unsure `warn` is left out: the unsure `error` must be fixed |
 | `fix/08-the-warn-leaves-before-the-error.json` | a `warn` is left out before an `error` of lower confidence |
 | `fix/09-a-suppressed-unsure-fail.json` | an unsure suppressed `fail` is left as it is |
+| `fix/10-suppressed-share-second-pass.json` | restoring an `unknown` lowers the suppressed share |
 | `report/01-accept.json` | a whole accepting report |
 | `report/02-reject.json` | a whole rejecting report |
 | `report/03-unknown.json` | a report with unknown health |
