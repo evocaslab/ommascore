@@ -138,7 +138,7 @@ fn propose_required(args: &[String]) -> Result<String, String> {
 /// TEMPORARY, never to land: the write error is ignored so the new test is seen to fail.
 /// Print one text and return `code`; a stream that cannot be written to is "undecidable" (2).
 fn say(w: &mut dyn Write, text: &str, code: u8) -> u8 {
-    writeln!(w, "{text}").ok();
+    drop(writeln!(w, "{text}"));
     code
 }
 
