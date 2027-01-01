@@ -30,7 +30,7 @@ compatibility: Needs the ommascore command, 0.1.0 or newer, on PATH.
    text; then keep to the line.
 
 7. To judge only what changed, run `ommascore diff old.jsonl new.jsonl` (version 0.3.0 or newer): exit 0 nothing new,
-   1 a new failure or something no longer checked, 2 it could not decide. `verdict --by part` adds the health of each
+   1 a new failure or something no longer checked, 2 it could not decide. `verdict --by part` (line and `--json` only) adds the health of each
    `part`; `verdict --by subject` judges each subject of a mixed file. A policy file with `[areas.checks]` or
    `[areas.checkers]` (check or checker = area name) makes `verdict` list health per area and name the weakest; report
    those lines too. Do not invent areas the person did not ask for.

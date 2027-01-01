@@ -17,6 +17,7 @@ use ommascore_core::{
 };
 
 use ommascore_page::page;
+use serde_json::Value;
 
 use crate::input::{By, Format, Options, records};
 use crate::propose::propose;
@@ -26,7 +27,8 @@ const USAGE: &str = "usage:
                     [FILE|-]
       FILE holds one check-result/1 record per line (JSON lines), all of one subject; - or no FILE reads stdin.
       prints one line, or with --json one verdict-report/1 object with the records behind each failed rule;
-      --by part adds the health of each part; --by subject judges every subject of a mixed file, one line each;
+      --by part adds the health of each part (line and json only); --by subject judges every subject of a mixed
+      file, one line each (sarif: one log with a run per subject);
       exit 0 accept, 1 reject, 2 undecidable (nothing on stdout)
       a policy file with [areas] adds the health of each area and names the weakest one
   ommascore verdict --format line|json|explain|markdown|sarif|badge|html ...
@@ -183,7 +185,26 @@ fn verdict_command(
         all.text.push_str(&one.text);
         all.code = all.code.max(one.code);
     }
+    // One log per line is not a SARIF file.
+    if o.format == Format::Sarif {
+        all.text = one_sarif_log(&all.text).map_err(|e| format!("report: {e}"))?;
+    }
     Ok(all)
+}
+
+/// The SARIF logs of `logs` as one log, which holds the runs of all of them.
+fn one_sarif_log(logs: &str) -> serde_json::Result<String> {
+    let mut logs = serde_json::Deserializer::from_str(logs).into_iter::<Value>();
+    let mut all = logs.next().transpose()?.unwrap_or_default();
+    for log in logs {
+        let mut log = log?;
+        let more = log.get_mut("runs").and_then(Value::as_array_mut);
+        if let (Some(runs), Some(more)) = (all.get_mut("runs").and_then(Value::as_array_mut), more)
+        {
+            runs.append(more);
+        }
+    }
+    serde_json::to_string(&all)
 }
 
 /// The badge endpoint as JSON; under `--by subject` its label names the subject, or several badges look the same.

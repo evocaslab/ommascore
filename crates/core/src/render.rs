@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use crate::health::AreaHealth;
 use crate::record::CheckResult;
 use crate::report::{Decision, FailedRule, Report};
-use crate::verdict::NO_REQUIRED_LIST;
+use crate::verdict::{DEFAULT_POLICY, NO_REQUIRED_LIST};
 
 /// The SARIF version `sarif()` writes.
 pub const SARIF_VERSION: &str = "2.1.0";
@@ -41,7 +41,7 @@ macro_rules! putln {
 fn remedy(rule: &str) -> &'static str {
     match rule {
         "no_fail_at" => {
-            "Fix the failing records, or suppress each with a reason and an end date (at most 90 days)."
+            "Fix the failing records, or suppress each with a reason and an `added` date; the policy caps how long it holds (at most 90 days)."
         }
         "min_health" => {
             "Fix the heaviest failing checks first: health must reach the policy minimum."
@@ -167,6 +167,9 @@ fn headline(r: &Report) -> String {
         number(r.health),
         percent(r.coverage),
     );
+    if r.policy.looser_than_default {
+        put!(text, "; looser than default {DEFAULT_POLICY}");
+    }
     if let Some(cap) = &r.cap {
         put!(
             text,
@@ -299,7 +302,7 @@ pub fn markdown(r: &Report) -> String {
 
 /// A table cell: a pipe or a line break would break the table.
 fn cell(s: &str) -> String {
-    s.replace('|', "\\|").replace('\n', " ")
+    s.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
 
 /// The badge value: a shields.io endpoint (`schemaVersion` 1), e.g. `accept 92`.

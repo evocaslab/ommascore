@@ -182,9 +182,10 @@ A record may name its `part` (a crate, a package, a directory, a service, a file
 ommascore verdict --by part results.jsonl
 ```
 
-prints the verdict line, then the health and coverage of each part; with `--json` they are in `parts`. The verdict stays
-one for the whole subject. `verdict --by subject` takes a file with several subjects and judges each one (one line, or
-with `--json` one report per line); it exits 1 when any of them is rejected.
+prints the verdict line, then the health and coverage of each part; with `--json` they are in `parts`. The other formats
+show no parts and refuse `--by part` (exit 2). The verdict stays one for the whole subject. `verdict --by subject` takes a file with several subjects and judges each one (one line, or
+with `--json` one report per line; with `--format sarif` one log with a run per subject); it exits 1 when any of them is
+rejected.
 
 ## Health per area
 
