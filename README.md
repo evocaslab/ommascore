@@ -172,7 +172,7 @@ hand:
 gh attestation verify ommascore-v0.4.0-x86_64-unknown-linux-musl.tar.gz --repo evocaslab/ommascore
 ```
 
-With Rust instead: `cargo install --locked ommascore`.
+With Rust instead: `cargo install --locked ommascore ommascore-sarif ommascore-import`.
 
 ## In CI
 

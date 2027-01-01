@@ -28,6 +28,9 @@ versions follow [Semantic Versioning](https://semver.org/).
 - `ommascore-import`: a JUnit failure with a blank `message` keeps the element's text as evidence.
 - **`ommascore-import`: a JUnit suite that reports an error outside its test cases is no longer read as all
   passed** (an `<error>` under `testsuite`, or `errors=` / `failures=` that no test case carries).
+- `ommascore-import`: a JUnit suite that counts more errors and failures than its test cases carry gets a
+  `junit.suite-error`, also when it has no test case (before: `junit.no-tests`).
+- `ommascore propose-required`: a `#` comment in a `script:` or `run:` list no longer drops its commands.
 - Path patterns with many `*` or `**` no longer take exponential time.
 - **`diff` verdict change: an old suppressed `unknown` or `error` no longer hides a new one.** When the old run's record
   was under an active suppression and the new run has it without one, it is now listed in `unchecked` and `diff`

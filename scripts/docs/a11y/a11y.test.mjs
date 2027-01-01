@@ -114,9 +114,8 @@ test("the canary fails: axe does see faults", async () => {
 test("the logo moves only for a reader who has not asked for less motion, and stops", async () => {
   const logo = await readFile(join(SITE, "logo.svg"), "utf8");
   const gated = logo.match(/@media \(prefers-reduced-motion: no-preference\)\s*\{[\s\S]*?\n {4}\}/);
-  if (/animation:/.test(logo)) {
-    assert.ok(gated?.[0].includes("animation:"), "the animation is not behind the reduced-motion query");
-    assert.equal(logo.split("animation:").length, gated[0].split("animation:").length, "an animation outside it");
-    assert.ok(!/infinite/.test(logo), "the logo loops");
-  }
+  // CSS shorthand and longhands, transitions and SMIL elements: none may stand outside the query.
+  const motion = /(animation|transition)(-[a-z-]+)?\s*:|@keyframes|<(animate\w*|set)\b/i;
+  assert.doesNotMatch(logo.replace(gated?.[0] ?? "", ""), motion, "motion outside the reduced-motion query");
+  assert.doesNotMatch(logo, /infinite|indefinite/, "the logo loops");
 });
