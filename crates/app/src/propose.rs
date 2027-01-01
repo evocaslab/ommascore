@@ -451,8 +451,9 @@ fn sources(dir: &Path) -> Result<Vec<(String, String)>, String> {
             }
             names.sort();
             for name in names {
-                let text = read(&name)?;
-                out.push((name, text));
+                if let Ok(text) = read(&name) {
+                    out.push((name, text));
+                }
             }
         }
     }
