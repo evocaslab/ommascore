@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use crate::health::AreaHealth;
 use crate::record::CheckResult;
 use crate::report::{Decision, FailedRule, Report};
-use crate::verdict::NO_REQUIRED_LIST;
+use crate::verdict::{DEFAULT_POLICY, NO_REQUIRED_LIST};
 
 /// The SARIF version `sarif()` writes.
 pub const SARIF_VERSION: &str = "2.1.0";
@@ -41,7 +41,7 @@ macro_rules! putln {
 fn remedy(rule: &str) -> &'static str {
     match rule {
         "no_fail_at" => {
-            "Fix the failing records, or suppress each with a reason and an end date (at most 90 days)."
+            "Fix the failing records, or suppress each with a reason and an `added` date; the policy caps how long it holds (at most 90 days)."
         }
         "min_health" => {
             "Fix the heaviest failing checks first: health must reach the policy minimum."
@@ -167,6 +167,9 @@ fn headline(r: &Report) -> String {
         number(r.health),
         percent(r.coverage),
     );
+    if r.policy.looser_than_default {
+        put!(text, "; looser than default {DEFAULT_POLICY}");
+    }
     if let Some(cap) = &r.cap {
         put!(
             text,
@@ -299,7 +302,7 @@ pub fn markdown(r: &Report) -> String {
 
 /// A table cell: a pipe or a line break would break the table.
 fn cell(s: &str) -> String {
-    s.replace('|', "\\|").replace('\n', " ")
+    s.replace('|', "\\|").replace(['\n', '\r'], " ")
 }
 
 /// The badge value: a shields.io endpoint (`schemaVersion` 1), e.g. `accept 92`.
@@ -484,6 +487,30 @@ mod tests {
         assert!(t.contains("| `no_fail_at` | **no** |"), "{t}");
         assert!(t.contains("- d: fail"), "{t}");
         assert!(markdown(&accepted()).starts_with("### ✅ OmmaScore: accept"));
+    }
+
+    #[test]
+    fn the_no_fail_at_remedy_asks_for_the_added_date() {
+        let t = explain(&rejected());
+        assert!(t.contains("an `added` date"), "{t}");
+    }
+
+    #[test]
+    fn a_looser_policy_says_so_in_explain_and_markdown() {
+        let looser = "; looser than default strict@2";
+        let r = rejected();
+        for t in [explain(&r), markdown(&r)] {
+            assert!(t.contains(looser), "{t}");
+        }
+        let strict = report(&[], &Policy::strict(), "2026-12-06").unwrap();
+        for t in [explain(&strict), markdown(&strict)] {
+            assert!(!t.contains(looser), "{t}");
+        }
+    }
+
+    #[test]
+    fn a_table_cell_has_no_line_break_of_either_kind() {
+        assert_eq!(cell("a\r\nb\rc|d"), "a  b c\\|d");
     }
 
     #[test]

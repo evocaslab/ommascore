@@ -17,6 +17,7 @@ use ommascore_core::{
 };
 
 use ommascore_page::page;
+use serde_json::Value;
 
 use crate::input::{By, Format, Options, records};
 use crate::propose::propose;
@@ -26,7 +27,8 @@ const USAGE: &str = "usage:
                     [FILE|-]
       FILE holds one check-result/1 record per line (JSON lines), all of one subject; - or no FILE reads stdin.
       prints one line, or with --json one verdict-report/1 object with the records behind each failed rule;
-      --by part adds the health of each part; --by subject judges every subject of a mixed file, one line each;
+      --by part adds the health of each part (line and json only); --by subject judges every subject of a mixed
+      file, one line each (sarif: one log with a run per subject);
       exit 0 accept, 1 reject, 2 undecidable (nothing on stdout)
       a policy file with [areas] adds the health of each area and names the weakest one
   ommascore verdict --format line|json|explain|markdown|sarif|badge|html ...
@@ -183,7 +185,26 @@ fn verdict_command(
         all.text.push_str(&one.text);
         all.code = all.code.max(one.code);
     }
+    // One log per line is not a SARIF file.
+    if o.format == Format::Sarif {
+        all.text = one_sarif_log(&all.text).map_err(|e| format!("report: {e}"))?;
+    }
     Ok(all)
+}
+
+/// The SARIF logs of `logs` as one log, which holds the runs of all of them.
+fn one_sarif_log(logs: &str) -> serde_json::Result<String> {
+    let mut logs = serde_json::Deserializer::from_str(logs).into_iter::<Value>();
+    let mut all = logs.next().transpose()?.unwrap_or_default();
+    for log in logs {
+        let mut log = log?;
+        let more = log.get_mut("runs").and_then(Value::as_array_mut);
+        if let (Some(runs), Some(more)) = (all.get_mut("runs").and_then(Value::as_array_mut), more)
+        {
+            runs.append(more);
+        }
+    }
+    serde_json::to_string(&all)
 }
 
 /// The badge endpoint as JSON; under `--by subject` its label names the subject, or several badges look the same.
@@ -534,6 +555,46 @@ mod tests {
             .map(|l| serde_json::from_str::<serde_json::Value>(l).unwrap()["subject"].clone())
             .collect();
         assert_eq!(subjects, ["r", "q"]);
+    }
+
+    #[test]
+    fn by_subject_prints_one_sarif_log_with_a_run_per_subject() {
+        let other = FAIL.replace(r#""subject":"r""#, r#""subject":"q""#);
+        let args = ["verdict", "--by", "subject", "--format", "sarif"];
+        let (code, out, err) = go(
+            &[&args[..], &["--today", "2026-12-06"]].concat(),
+            &format!("{PASS}\n{other}"),
+        );
+        assert_eq!(code, 1, "{err}");
+        let log: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let subjects: Vec<&serde_json::Value> = log["runs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|run| &run["properties"]["subject"])
+            .collect();
+        assert_eq!(subjects, ["r", "q"], "{out}");
+    }
+
+    #[test]
+    fn by_part_is_refused_by_the_formats_that_drop_the_parts() {
+        for format in ["explain", "markdown", "sarif", "badge"] {
+            let (code, out, err) = go(&["verdict", "--format", format, "--by", "part"], PASS);
+            assert_eq!((code, out.as_str()), (2, ""), "{format}: {err}");
+            assert!(err.contains("--by part"), "{format}: {err}");
+        }
+    }
+
+    #[test]
+    fn propose_required_refuses_flags_and_extra_folders() {
+        for args in [
+            vec!["propose-required", "--json"],
+            vec!["propose-required", ".", "."],
+        ] {
+            let (code, out, err) = go(&args, "");
+            assert_eq!((code, out.as_str()), (2, ""), "{args:?}: {err}");
+            assert!(err.contains("propose-required takes one folder"), "{err}");
+        }
     }
 
     #[test]

@@ -115,6 +115,9 @@ impl Options {
             return Err("--format html is one page about one subject, without --by".to_owned());
         }
         let format = format.unwrap_or(if json { Format::Json } else { Format::Line });
+        if by == Some(By::Part) && !matches!(format, Format::Line | Format::Json) {
+            return Err("--by part is shown by --format line and json only".to_owned());
+        }
         Ok(Self {
             json: format == Format::Json,
             format,
