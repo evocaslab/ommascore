@@ -130,8 +130,7 @@ fn explain_rule(args: &[String]) -> Result<String, String> {
 fn propose_required(args: &[String]) -> Result<String, String> {
     match args {
         [] => propose(Path::new(".")),
-        [dir] if !dir.starts_with('-') => propose(Path::new(dir)),
-        _ => Err(format!("propose-required takes one folder\n{USAGE}")),
+        [dir, ..] => propose(Path::new(dir)),
     }
 }
 

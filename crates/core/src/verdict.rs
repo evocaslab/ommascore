@@ -243,12 +243,6 @@ impl Policy {
         {
             return Err(PolicyError::SuppressionDays(days));
         }
-        if f.accept
-            .no_fail_at
-            .is_some_and(|b| over(b.min_severity) || over(b.min_confidence))
-        {
-            return Err(PolicyError::Threshold("no_fail_at"));
-        }
         if f.score
             .critical_cap
             .is_some_and(|c| over(c.health_max) || over(c.min_severity) || over(c.min_confidence))
