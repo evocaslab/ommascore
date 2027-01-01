@@ -1,6 +1,8 @@
 """Checks on repo files no other gate stage reads: the workflows' hardening and leftovers of the template."""
 
 import re
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Final
 
@@ -123,3 +125,33 @@ def test_no_backlog_item_is_about_the_template_variants() -> None:
 def test_backup_manifest_points_at_no_other_repo() -> None:
     manifest = (_ROOT / "backup.yaml").read_text(encoding="utf-8")
     assert re.findall(r"[\w.-]+/[\w.-]+ `backup\.yaml`", manifest) == []
+
+
+@pytest.mark.parametrize("app", ["web", "bindings/vue"])
+def test_setup_check_requires_node_and_pnpm_for_a_vue_app(tmp_path: Path, app: str) -> None:
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for cmd in ("basename", "dirname", "grep", "head", "uname"):
+        found = shutil.which(cmd)
+        assert found is not None
+        (bin_dir / cmd).symlink_to(found)
+    git = bin_dir / "git"
+    _ = git.write_text('#!/bin/sh\nprintf "%s\\n" "$PWD"\n', encoding="utf-8")
+    git.chmod(0o755)
+    manifest = tmp_path / app / "package.json"
+    manifest.parent.mkdir(parents=True)
+    _ = manifest.write_text("{}", encoding="utf-8")
+    bash = shutil.which("bash")
+    assert bash is not None
+
+    result = subprocess.run(  # noqa: S603 - the repository's own script with local stand-ins
+        [bash, str(_ROOT / "scripts/setup/setup-check.sh")],
+        cwd=tmp_path,
+        env={"PATH": str(bin_dir)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 1, result.stderr
+    assert re.search(r"^MISS +node +", result.stdout, re.MULTILINE)
+    assert re.search(r"^MISS +pnpm +", result.stdout, re.MULTILINE)

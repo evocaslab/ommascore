@@ -5,6 +5,7 @@
   "no_subject": "nothing was named",
   "about": "Checked",
   "accepted_why": "Every rule of the policy holds.",
+  "looser_than_default": "This policy is looser than default.",
   "next": "Do this next",
   "next_none": "Nothing has to be done.",
   "next_open": "Nothing has to be done for this verdict. See why the checks below gave no answer: they are not passes.",

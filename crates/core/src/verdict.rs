@@ -1040,6 +1040,13 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_checker_cannot_have_weights_under_two_versions() {
+        let text =
+            format!("{STRICT_2_TOML}\n[score.weights.checkers]\n\"t 1.0\" = 50\n\"t 2.0\" = 90");
+        assert!(matches!(Policy::parse(&text), Err(PolicyError::Weights(_))));
+    }
+
     fn rec(outcome: Outcome, weight: u8, confidence: u8) -> CheckResult {
         CheckResult {
             schema: None,
