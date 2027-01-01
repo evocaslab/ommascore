@@ -150,13 +150,46 @@ fn lookup<'a>(table: &[(&str, &'a str)], key: &str) -> Option<&'a str> {
     table.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
 }
 
+/// The inner text of a YAML single- or double-quoted scalar, when only an optional comment follows.
+fn unquoted(value: &str) -> Option<&str> {
+    let (quote, rest) = if let Some(rest) = value.strip_prefix('"') {
+        ('"', rest)
+    } else {
+        ('\'', value.strip_prefix('\'')?)
+    };
+    let mut chars = rest.char_indices().peekable();
+    let mut escaped = false;
+    while let Some((index, ch)) = chars.next() {
+        if escaped {
+            escaped = false;
+            continue;
+        }
+        if quote == '"' && ch == '\\' {
+            escaped = true;
+            continue;
+        }
+        if ch == quote {
+            if quote == '\'' && chars.next_if(|&(_, next)| next == '\'').is_some() {
+                continue;
+            }
+            let after = rest.get(index + 1..)?;
+            let spaced = after.starts_with([' ', '\t']);
+            if after.is_empty() || (spaced && after.trim_start().starts_with('#')) {
+                return rest.get(..index);
+            }
+            break;
+        }
+    }
+    None
+}
+
 /// The value without a trailing comment and quotes.
 fn plain(value: &str) -> &str {
-    let value = value.split(" #").next().unwrap_or_default().trim();
-    ['"', '\'']
-        .iter()
-        .find_map(|q| value.strip_prefix(*q).and_then(|v| v.strip_suffix(*q)))
-        .unwrap_or(value)
+    let value = value.trim();
+    if let Some(inner) = unquoted(value) {
+        return inner;
+    }
+    value.split(" #").next().unwrap_or_default().trim()
 }
 
 fn indent(line: &str) -> usize {
@@ -539,6 +572,18 @@ mod tests {
             "#!/bin/sh\npnpm exec vue-tsc --noEmit\n",
         );
         assert_eq!(checkers, ["vue-tsc"]);
+    }
+
+    #[test]
+    fn a_quoted_command_with_a_hash_is_recognised() {
+        let text = "jobs:\n  lint:\n    steps:\n      \
+                    - run: \"ruff check # lint\"\n      \
+                    - run: 'basedpyright # types' # trailing comment\n      \
+                    - run: \"echo \\\"a # b\\\" && shellcheck scripts/a.sh\" # escaped\n      \
+                    - run: 'echo ''a # b'' && yamllint .' # doubled single quote\n";
+        let (checkers, unknown) = read(".github/workflows/ci.yml", text);
+        assert_eq!(checkers, ["basedpyright", "ruff", "shellcheck", "yamllint"]);
+        assert!(unknown.is_empty(), "{unknown:?}");
     }
 
     #[test]
