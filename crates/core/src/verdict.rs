@@ -1477,6 +1477,23 @@ mod tests {
     }
 
     #[test]
+    fn a_critical_cap_value_above_100_is_refused() {
+        let strict = include_str!("../policies/strict.toml");
+        for (from, to) in [
+            ("health_max = 49", "health_max = 101"),
+            ("min_severity = 90", "min_severity = 101"),
+            ("min_confidence = 70", "min_confidence = 101"),
+        ] {
+            assert!(strict.contains(from), "{from}");
+            assert_eq!(
+                Policy::parse(&strict.replace(from, to)),
+                Err(PolicyError::Threshold("critical_cap")),
+                "{to}"
+            );
+        }
+    }
+
+    #[test]
     fn dropping_a_requirement_or_a_weight_is_looser() {
         let weighted =
             STRICT_TOML.replace("[accept]", "[score.weights.checks]\n\"a\" = 90\n\n[accept]");
