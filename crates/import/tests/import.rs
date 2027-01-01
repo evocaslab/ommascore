@@ -110,6 +110,16 @@ fn clippy_fixture() {
 }
 
 #[test]
+fn clippy_warning_without_a_code_is_a_finding() {
+    let input = r#"{"reason":"compiler-message","message":{"level":"warning","code":null,"message":"unused flag"}}
+{"reason":"build-finished","success":true}
+"#;
+    let records = run(Format::ClippyJson, input);
+    assert_eq!(outcomes(&records), [("clippy.warning", Outcome::Fail)]);
+    assert_eq!(records[0].weight, 55);
+}
+
+#[test]
 fn clippy_clean_run_is_unknown_and_unfinished_is_error() {
     let clean =
         "{\"reason\":\"compiler-artifact\"}\n{\"reason\":\"build-finished\",\"success\":true}\n";

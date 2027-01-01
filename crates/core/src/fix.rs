@@ -159,12 +159,10 @@ pub fn minimal_fix(
             Reverse(i),
         )
     });
-    // Without `min_certainty`, fixing more never turns an accept into a reject and one pass is enough. With it, giving
-    // one record back can free another, so pass again until nothing moves.
+    // Giving a record back can change certainty or the suppressed share and free an earlier record.
     loop {
         order.retain(|&i| fixed.get(i) == Some(&true));
-        let given = give_back(results, policy, today, &order, &mut fixed)?;
-        if !given || min_certainty.is_none() {
+        if !give_back(results, policy, today, &order, &mut fixed)? {
             break;
         }
     }

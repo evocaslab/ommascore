@@ -52,7 +52,7 @@ did not finish, a tool error, a semgrep run whose `paths.scanned` is empty, or a
 | Format | check | outcome and weight | part |
 | --- | --- | --- | --- |
 | junit | `classname.name` (or `name`) | `failure` fail, `error` error, `skipped` unknown (did not run), `flakyFailure` / `flakyError` warn 25 (passed after a retry), else pass; weight 60, confidence 100 | `file` attribute |
-| clippy-json | the lint code (`clippy::needless_return`) | `error` fail 80, `warning` fail 55; a message with no code is `clippy.compile`, error; notes, help and "N warnings emitted" are skipped; confidence 90 | primary span `file:line` |
+| clippy-json | the lint code (`clippy::needless_return`) | With a code, `error` gives fail 80 and `warning` gives fail 55. Without a code, `error` gives `clippy.compile` (error 80) and `warning` gives `clippy.warning` (fail 55). Notes, help and "N warnings emitted" are skipped. Confidence 90 | primary span `file:line` |
 | semgrep-json | `check_id` | `ERROR`/`HIGH`/`CRITICAL` fail 80, `WARNING`/`MEDIUM` fail 55, `INFO`/`LOW` warn 25, `INVENTORY`/`EXPERIMENT` info 0; confidence from `metadata.confidence` (HIGH 80, MEDIUM 65, LOW 35, else 70) | `path:line` |
 | cargo-deny | diagnostic `code` (`vulnerability`, `banned`, ...) | `error` fail 80, `warning` warn 40, `note` info 0; `help` is skipped; confidence 90 | the first graph's crate, `name version` |
 

@@ -56,7 +56,7 @@ One entry per rule, kept in the code. The command line, the records and the rule
 | --- | --- |
 | The rule ran and found nothing | `pass` |
 | A finding | `fail`, or `warn` for advice |
-| A skipped finding | Keeps its outcome and carries `suppression` (`who`, `why`, `added`, `location`) |
+| A skipped finding | Keeps its outcome and carries `suppression` (`who`, `why`, `added`, `where`) |
 | Rule off, limited away from this path, or a tool left out by an option | `info`, with the reason in `evidence` |
 | The input could not be read, or a wanted tool is missing or failed | `error` or `unknown`, `confidence` 0 |
 

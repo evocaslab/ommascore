@@ -314,6 +314,7 @@ fn a_version_2_record_is_valid_by_its_own_schema_only() {
         json!({"fix": "do it"}),
         json!({"url": "https://example.com"}),
         json!({"suppression": {"where": "flag:skip"}}),
+        json!({"suppression": {"why": "w", "location": "file:policy.toml"}}),
         json!({"schema": "check-result/1"}),
         json!({"schema": "check-result/3"}),
         json!({"schema": "check-result/2", "finding": " "}),

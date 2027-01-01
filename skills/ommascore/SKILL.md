@@ -47,7 +47,8 @@ compatibility: Needs the ommascore command, 0.1.0 or newer, on PATH.
    one, never a pass: only a JUnit test that ran and passed is a `pass`.
 10. A line that ends in `no required checks listed` means a dropped scanner would go unnoticed. To propose the list,
     run `ommascore propose-required DIR` (version 0.5.0 or newer; exit 2 when it finds no hook or CI file) and give
-    the person the printed policy file to check; the names must equal the `checker` field of the records.
+    the person the printed policy file to check. The names must equal the `checker` field of the records.
+    For CircleCI, review both shorthand `run` steps and nested `command` values against the proposal.
 
 ## Rules
 
