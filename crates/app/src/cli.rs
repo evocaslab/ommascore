@@ -135,11 +135,10 @@ fn propose_required(args: &[String]) -> Result<String, String> {
     }
 }
 
+/// TEMPORARY, never to land: the write error is ignored so the new test is seen to fail.
 /// Print one text and return `code`; a stream that cannot be written to is "undecidable" (2).
 fn say(w: &mut dyn Write, text: &str, code: u8) -> u8 {
-    if writeln!(w, "{text}").is_err() {
-        return 2;
-    }
+    writeln!(w, "{text}").ok();
     code
 }
 
@@ -360,6 +359,25 @@ mod tests {
             &both(),
         );
         assert_eq!((code2, out2), (1, out));
+    }
+
+    #[test]
+    fn a_verdict_that_cannot_be_written_is_not_an_accept() {
+        struct Closed;
+        impl Write for Closed {
+            fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+                Err(std::io::ErrorKind::BrokenPipe.into())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let args = ["verdict", "--today", "2026-12-06"].map(str::to_owned);
+        let read = |p: &str| -> std::io::Result<String> { Ok(p.to_owned()) };
+        let run_into =
+            |out: &mut dyn Write| run(&args, &read, &mut PASS.as_bytes(), out, &mut Vec::new());
+        assert_eq!(run_into(&mut Vec::new()), 0, "the same input is an accept");
+        assert_eq!(run_into(&mut Closed), 2);
     }
 
     #[test]

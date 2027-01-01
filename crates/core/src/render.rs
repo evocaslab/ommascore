@@ -484,6 +484,15 @@ mod tests {
     }
 
     #[test]
+    fn unknown_coverage_has_no_percent_sign() {
+        let r = report(&[], &Policy::builtin("strict@1").unwrap(), "2026-12-06").unwrap();
+        for t in [explain(&r), markdown(&r)] {
+            assert!(t.contains("coverage unknown"), "{t}");
+            assert!(!t.contains("unknown %"), "{t}");
+        }
+    }
+
+    #[test]
     fn the_badge_is_a_shields_endpoint() {
         let b = badge(&accepted());
         assert_eq!(b.message, "accept 100");
