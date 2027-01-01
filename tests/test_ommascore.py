@@ -144,6 +144,23 @@ def test_an_unusable_areas_table_is_refused(areas: str) -> None:
         _ = Policy.parse(f"{text}{areas}\n")
 
 
+@pytest.mark.parametrize(
+    ("table", "entries", "refusal"),
+    [
+        ("checkers", '"tool 1.0" = 10\n"tool 2.0" = 20', "two keys name one checker"),
+        ("checkers", '"  " = 10', "a key is blank"),
+        ("checks", '"" = 10', "a key is blank"),
+        ("checks", '"a.b" = 101', "above 100"),
+        ("checkers", '"tool" = -1', "not a whole number"),
+        ("checkers", '"tool" = 1.5', "not a whole number"),
+    ],
+)
+def test_an_unusable_weights_table_is_refused(table: str, entries: str, refusal: str) -> None:
+    text = 'name = "p"\nversion = 1\nextends = "strict@2"\n'
+    with pytest.raises(OmmaScoreError, match=refusal):
+        _ = Policy.parse(f"{text}[score.weights.{table}]\n{entries}\n")
+
+
 def test_a_diff_against_an_empty_new_run_is_refused() -> None:
     with pytest.raises(OmmaScoreError, match="nothing was checked"):
         _ = compare([], [], Policy.builtin("strict@1"), TODAY)
