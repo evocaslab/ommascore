@@ -537,6 +537,46 @@ mod tests {
     }
 
     #[test]
+    fn by_subject_prints_one_sarif_log_with_a_run_per_subject() {
+        let other = FAIL.replace(r#""subject":"r""#, r#""subject":"q""#);
+        let args = ["verdict", "--by", "subject", "--format", "sarif"];
+        let (code, out, err) = go(
+            &[&args[..], &["--today", "2026-12-06"]].concat(),
+            &format!("{PASS}\n{other}"),
+        );
+        assert_eq!(code, 1, "{err}");
+        let log: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let subjects: Vec<&serde_json::Value> = log["runs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|run| &run["properties"]["subject"])
+            .collect();
+        assert_eq!(subjects, ["r", "q"], "{out}");
+    }
+
+    #[test]
+    fn by_part_is_refused_by_the_formats_that_drop_the_parts() {
+        for format in ["explain", "markdown", "sarif", "badge"] {
+            let (code, out, err) = go(&["verdict", "--format", format, "--by", "part"], PASS);
+            assert_eq!((code, out.as_str()), (2, ""), "{format}: {err}");
+            assert!(err.contains("--by part"), "{format}: {err}");
+        }
+    }
+
+    #[test]
+    fn propose_required_refuses_flags_and_extra_folders() {
+        for args in [
+            vec!["propose-required", "--json"],
+            vec!["propose-required", ".", "."],
+        ] {
+            let (code, out, err) = go(&args, "");
+            assert_eq!((code, out.as_str()), (2, ""), "{args:?}: {err}");
+            assert!(err.contains("propose-required takes one folder"), "{err}");
+        }
+    }
+
+    #[test]
     fn by_subject_does_not_accept_an_empty_file() {
         let whole = go(&["verdict", "--today", "2026-12-06"], "");
         let grouped = go(&["verdict", "--by", "subject", "--today", "2026-12-06"], "");

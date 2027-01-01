@@ -1477,6 +1477,22 @@ mod tests {
     }
 
     #[test]
+    fn a_no_fail_at_bound_above_100_is_refused() {
+        let strict = include_str!("../policies/strict.toml");
+        for (from, to) in [
+            ("min_severity = 40", "min_severity = 101"),
+            ("min_confidence = 0 }", "min_confidence = 101 }"),
+        ] {
+            assert!(strict.contains(from), "{from}");
+            assert_eq!(
+                Policy::parse(&strict.replace(from, to)),
+                Err(PolicyError::Threshold("no_fail_at")),
+                "{to}"
+            );
+        }
+    }
+
+    #[test]
     fn a_critical_cap_value_above_100_is_refused() {
         let strict = include_str!("../policies/strict.toml");
         for (from, to) in [

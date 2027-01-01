@@ -487,6 +487,30 @@ mod tests {
     }
 
     #[test]
+    fn the_no_fail_at_remedy_asks_for_the_added_date() {
+        let t = explain(&rejected());
+        assert!(t.contains("an `added` date"), "{t}");
+    }
+
+    #[test]
+    fn a_looser_policy_says_so_in_explain_and_markdown() {
+        let looser = "; looser than default strict@2";
+        let r = rejected();
+        for t in [explain(&r), markdown(&r)] {
+            assert!(t.contains(looser), "{t}");
+        }
+        let strict = report(&[], &Policy::strict(), "2026-12-06").unwrap();
+        for t in [explain(&strict), markdown(&strict)] {
+            assert!(!t.contains(looser), "{t}");
+        }
+    }
+
+    #[test]
+    fn a_table_cell_has_no_line_break_of_either_kind() {
+        assert_eq!(cell("a\r\nb\rc|d"), "a  b c\\|d");
+    }
+
+    #[test]
     fn unknown_coverage_has_no_percent_sign() {
         let r = report(&[], &Policy::builtin("strict@1").unwrap(), "2026-12-06").unwrap();
         for t in [explain(&r), markdown(&r)] {
