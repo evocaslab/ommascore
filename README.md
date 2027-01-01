@@ -59,6 +59,8 @@ verdict: reject (policy strict@2; failed: no_fail_at - 1 active fail at weight >
 - Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md), [decisions](docs/decisions/), [brand](docs/brand.md) ([source](brand/brand.yaml)), [docs site](docs/site/index.html), [all docs](docs/README.md).
 - Project: [CONTRIBUTING.md](CONTRIBUTING.md) (`just q-check`, how this is built), [AGENTS.md](AGENTS.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md).
 
+`just setup-check` reports missing Node and pnpm as required for the Vue binding under `bindings/vue`.
+
 ## Needs 🧰
 
 Generated from `needs.yaml` (`needs render`).

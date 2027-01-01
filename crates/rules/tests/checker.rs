@@ -451,6 +451,21 @@ fn skips_apply_by_comment_config_and_run_and_are_called_unused_otherwise() {
 }
 
 #[test]
+fn a_config_skip_for_a_judged_path_without_a_finding_is_unused() {
+    let config =
+        "[[skip]]\nrule = \"demo-trailing-space\"\npath = \"Dockerfile\"\nreason = \"old\"\n";
+    let policy = policy(config, Vec::new()).unwrap();
+    let mut usage = Usage::default();
+    let none: Vec<common::Finding> = Vec::new();
+    policy.judge("Dockerfile", none, &[], |id| id == TEXT_RULE, &mut usage);
+
+    let (config, run) = policy.problems(&usage);
+    let ids: Vec<_> = config.iter().map(|problem| problem.rule).collect();
+    assert_eq!(ids, ["skip-unused"]);
+    assert_eq!(run, []);
+}
+
+#[test]
 fn a_skip_of_a_rule_that_did_not_run_is_not_called_unused() {
     let run = vec![run_skip(TREE_RULE, Some("later"))];
     let policy = policy("", run).unwrap();

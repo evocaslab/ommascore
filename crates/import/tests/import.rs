@@ -98,6 +98,7 @@ fn clippy_fixture() {
         [
             ("clippy::needless_return", Outcome::Fail),
             ("clippy::if_same_then_else", Outcome::Fail),
+            ("clippy.compile", Outcome::Error),
             ("clippy.run", Outcome::Error),
         ]
     );

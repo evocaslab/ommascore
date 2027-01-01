@@ -6,6 +6,7 @@ only) and an adapter you write for your implementation.
 
 ## What you need
 
+- uv to run the Python scripts through their shebangs as shown below.
 - A copy of `golden/` (the base cases, `golden/*.json`) and `conformance/run.py`.
 - An **adapter**: any command that reads one case on stdin and prints one JSON object on stdout.
 
@@ -41,7 +42,7 @@ The reference adapter, `conformance/adapter_cli.py`, runs this repository's `omm
 copy:
 
 ```bash
-cargo build -p ommascore
+cargo build --locked -p ommascore
 conformance/run.py --adapter "conformance/adapter_cli.py target/debug/ommascore"
 ```
 

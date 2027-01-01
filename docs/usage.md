@@ -263,10 +263,11 @@ The mapping: [crates/import/README.md](../crates/import/README.md).
 health and the verdict only while the suppression holds:
 
 - it has a non-blank `why` and an `added` date that is not after `today`;
-- `today` is not after `until`, and not more than 90 days after `added` (a missing or later `until` is cut to that);
+- `today` is on or before the earlier of `until` (if present) and `added` plus the policy's duration cap. The
+  default policy, `strict@2`, caps critical findings at 7 days, high at 30, medium at 60, and low and info at 90;
 - its `state` is absent or `active`. A stored `active` never overrides the dates.
 
-Otherwise the record counts as its outcome, and a bad one fails the `suppressions` rule of `strict@1`.
+Otherwise the record counts as its outcome, and a bad one fails the `suppressions` rule of `strict@2`.
 
 ## Use as a dependency
 

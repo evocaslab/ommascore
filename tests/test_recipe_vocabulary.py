@@ -53,3 +53,4 @@ def test_alias_does_not_count_and_old_alias_warns(tmp_path: Path) -> None:
     result = _run(repo, "--offline")
     assert result.returncode == 1
     assert "missing core recipe `q-test`" in result.stderr
+    assert "warning: justfile:1: alias past its remove-after date 2020-01-01" in result.stderr

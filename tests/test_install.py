@@ -1,6 +1,6 @@
 """scripts/install.sh: it installs what the release lists, and nothing that does not match it.
 
-`curl` and `uname` are stand-ins on PATH, so nothing is downloaded and no `gh` is asked.
+`curl`, `uname` and `gh` are stand-ins on PATH, so the tests run offline.
 """
 
 import hashlib
@@ -37,7 +37,7 @@ def _stand_in(folder: Path, name: str, text: str) -> None:
     path.chmod(0o755)
 
 
-def _install(work: Path, *args: str, digest: str | None = None) -> tuple[int, str, Path]:
+def _install(work: Path, *args: str, digest: str | None = None, signed_in: bool = False) -> tuple[int, str, Path]:
     """Run the installer against a made-up release; give the exit code, what it said and the install folder."""
     fixture, stubs, dest = work / "release", work / "bin", work / "installed"
     fixture.mkdir()
@@ -68,8 +68,8 @@ def _install(work: Path, *args: str, digest: str | None = None) -> tuple[int, st
     )
     _stand_in(stubs, "curl", CURL)
     _stand_in(stubs, "uname", '#!/bin/sh\n[ "$1" = -s ] && echo Linux || echo x86_64\n')
-    # A `gh` that is not signed in: the installer then checks the SHA-256 only.
-    _stand_in(stubs, "gh", "#!/bin/sh\nexit 1\n")
+    gh = '#!/bin/sh\n[ "$1" = auth ] && [ "$2" = status ]\n' if signed_in else "#!/bin/sh\nexit 1\n"
+    _stand_in(stubs, "gh", gh)
     bash = shutil.which("bash")
     assert bash is not None
     run = subprocess.run(  # noqa: S603 - the repository's own script
@@ -105,4 +105,11 @@ def test_an_archive_that_does_not_match_the_release_is_not_installed(tmp_path: P
 def test_an_unknown_version_fails(tmp_path: Path) -> None:
     code, said, dest = _install(tmp_path, "v0.0.0")
     assert code == 1, said
+    assert not dest.exists()
+
+
+def test_failed_attestation_prevents_installation(tmp_path: Path) -> None:
+    code, said, dest = _install(tmp_path, signed_in=True)
+    assert code == 1, said
+    assert "did not verify: nothing installed" in said
     assert not dest.exists()
