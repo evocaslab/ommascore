@@ -181,6 +181,26 @@ fn cli_refuses_a_bad_policy_file() {
     assert_ne!(err, "");
 }
 
+#[test]
+fn cli_refuses_a_policy_and_a_policy_file_together() {
+    let args = ["verdict", "--policy", "strict@2", "--policy-file", "p.toml"];
+    let (code, out, err) = run(&args, PASS);
+    assert_eq!(code, 2, "{out}");
+    assert!(out.is_empty(), "{out}");
+    assert!(err.contains("--policy and --policy-file together"), "{err}");
+}
+
+#[test]
+fn cli_proposes_nothing_for_a_folder_without_hook_or_ci_files() -> Result<(), Failure> {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("no-hook-or-ci");
+    std::fs::create_dir_all(&dir)?;
+    let (code, out, err) = run(&["propose-required", &dir.display().to_string()], "");
+    assert_eq!(code, 2, "{out}");
+    assert!(out.is_empty(), "{out}");
+    assert!(err.contains("no hook or CI file"), "{err}");
+    Ok(())
+}
+
 /// `ommascore diff` of an old run (a file) and a new run (stdin); `name` keeps the files of the tests apart.
 fn diff(name: &str, old: &[&str], new: &[&str]) -> (i32, String) {
     let file = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-old.jsonl"));

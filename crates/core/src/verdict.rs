@@ -1025,6 +1025,21 @@ mod tests {
         assert!(!named.is_looser_than_default());
     }
 
+    #[test]
+    fn a_weight_over_100_or_with_a_blank_key_is_refused() {
+        let with = |weights: &str| Policy::parse(&format!("{STRICT_2_TOML}\n{weights}"));
+        for table in ["checks", "checkers"] {
+            let over = with(&format!("[score.weights.{table}]\n\"a\" = 101"));
+            assert!(
+                matches!(over, Err(PolicyError::Threshold("weights"))),
+                "{table}"
+            );
+            let blank = with(&format!("[score.weights.{table}]\n\" \" = 50"));
+            assert!(matches!(blank, Err(PolicyError::Weights(_))), "{table}");
+            assert!(with(&format!("[score.weights.{table}]\n\"a\" = 100")).is_ok());
+        }
+    }
+
     fn rec(outcome: Outcome, weight: u8, confidence: u8) -> CheckResult {
         CheckResult {
             schema: None,
