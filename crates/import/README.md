@@ -31,7 +31,7 @@ line goes to `location` and the part is the file, so `diff` keeps a finding when
 | all | not the format, or a line that is not JSON | refused, no records |
 | junit | no `testcase` | one `unknown`, check `junit.no-tests` |
 | junit | a test case without a name | `error`, check `junit.unreadable-testcase` |
-| junit | a suite reports an error or failure that no test case carries | `error`, check `junit.suite-error` |
+| junit | a suite reports more errors and failures than its test cases carry, also with no test case | `error`, check `junit.suite-error` |
 | clippy-json | no `build-finished` line | `error`, check `clippy.run` |
 | clippy-json | `build-finished` with `success: false` | `error`, check `clippy.run` |
 | clippy-json | no finding | one `unknown`, check `clippy.no-findings` |

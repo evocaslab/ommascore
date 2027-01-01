@@ -501,4 +501,15 @@ fn junit_an_error_of_the_suite_is_not_a_clean_run() {
         outcomes(&run(Format::Junit, counted_once)),
         [("a", Outcome::Fail)]
     );
+    // One failed case does not account for two counted problems.
+    let one_of_two = r#"<testsuite errors="1" failures="1"><testcase name="a"><failure/></testcase></testsuite>"#;
+    assert_eq!(
+        outcomes(&run(Format::Junit, one_of_two)),
+        [("a", Outcome::Fail), ("junit.suite-error", Outcome::Error)]
+    );
+    let no_case = r#"<testsuite errors="1"><error message="setup died"/></testsuite>"#;
+    assert_eq!(
+        outcomes(&run(Format::Junit, no_case)),
+        [("junit.suite-error", Outcome::Error)]
+    );
 }
