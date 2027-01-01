@@ -19,7 +19,7 @@ Status: beta. Releases are tagged `v0.x`, so a minor version may break the API; 
 
 ## Install 📦
 
-Linux or macOS, no Rust needed (downloads the latest release into `~/.local/bin`, checks SHA-256 and `gh` build provenance):
+Linux or macOS (Apple Silicon; Intel from 0.5.0), no Rust needed (downloads the latest release into `~/.local/bin`, checks SHA-256 and `gh` build provenance):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/evocaslab/ommascore/main/scripts/install.sh | bash
