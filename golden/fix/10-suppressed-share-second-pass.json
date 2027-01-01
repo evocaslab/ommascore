@@ -1,0 +1,13 @@
+{
+  "name": "restoring an unknown increases the total weight and brings the suppressed share down from 7 to 6 percent",
+  "policy_text": "name = \"share\"\nversion = 1\n\n[score]\nwarn_credit = 0.5\nconfidence_weighting = true\n\n[accept]\nmin_health = 90\nmin_coverage = 80\nmax_suppressed_share = 6\nrequired_members = \"all-ran\"\nsuppressions = \"unexpired\"\nunknown_health = \"reject\"\n",
+  "today": "2026-12-06",
+  "results": [
+    { "subject": "repo:x", "check": "a", "outcome": "pass", "weight": 100, "confidence": 100 },
+    { "subject": "repo:x", "check": "b", "outcome": "fail", "weight": 40, "confidence": 100 },
+    { "subject": "repo:x", "check": "c", "outcome": "fail", "weight": 10, "confidence": 100,
+      "suppression": { "why": "false positive", "added": "2026-12-01", "until": "2026-12-31" } },
+    { "subject": "repo:x", "check": "d", "outcome": "unknown", "weight": 20, "confidence": 10 }
+  ],
+  "fix": [1]
+}

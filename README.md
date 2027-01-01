@@ -51,6 +51,9 @@ verdict: reject (policy strict@2; failed: no_fail_at - 1 active fail at weight >
 
 `verdict` exits 0 (accept), 1 (reject) or 2 (undecidable). Commands (`explain`, `explain-rule`, `schema`, `--version`), `no required checks listed` and input rules: [docs/usage.md](docs/usage.md#commands-and-exit-codes).
 
+When you see `no required checks listed`, run `ommascore propose-required .` to draft a policy from hooks and CI
+steps, including CircleCI `run` steps with a nested `command`. Review the checker names before using the policy.
+
 ## Docs 📚
 
 - [Usage](docs/usage.md): CI [action](action.yml), SARIF/JUnit/clippy/semgrep/cargo-deny import, policies, `diff`, suppressions, Rust/Python/Vue bindings, AI agents ([`SKILL.md`](skills/ommascore/SKILL.md)), conformance kit, badge.

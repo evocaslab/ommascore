@@ -1,7 +1,7 @@
 //! `propose-required`: read a repository's hook and CI files and propose the `required_checkers` list of a policy.
 //!
 //! A line reader, not a YAML parser: it takes hook ids, `uses:` actions and the commands of `run:`, `entry:` and
-//! `script:`. Everything it does not know is printed, never dropped, so a person sees what to add by hand.
+//! `script:`, plus `command:` in `CircleCI`. Unknown commands are printed so a person sees what to add by hand.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -348,6 +348,12 @@ fn scan(found: &mut Found, file: &str, text: &str, shell: bool) {
         let Some((column, key, value)) = key_value(line) else {
             continue;
         };
+        // CircleCI's long form of a run step nests the shell text under command.
+        let key = if file == ".circleci/config.yml" && key == "command" {
+            "run"
+        } else {
+            key
+        };
         match key {
             "id" if file.starts_with(".pre-commit") => {
                 unknown_hook(found, file, &hook);
@@ -553,6 +559,16 @@ mod tests {
                 ".github/workflows/ci.yml: uses who/knows",
             ]
         );
+    }
+
+    #[test]
+    fn circleci_run_commands_include_blocks_and_unknown_tools() {
+        let text = "steps:\n  - run:\n      name: lint\n      command: ruff check .\n  \
+                    - run:\n      command: |\n        cargo clippy\n        just q-check\n";
+        let (checkers, unknown) = read(".circleci/config.yml", text);
+        assert_eq!(checkers, ["clippy", "ruff"]);
+        assert_eq!(unknown, [".circleci/config.yml: just q-check"]);
+        assert_eq!(read(".github/workflows/ci.yml", text), (vec![], vec![]));
     }
 
     #[test]
