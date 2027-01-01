@@ -1,0 +1,13 @@
+# Early checks of waiting branches on the maintainer's MacBook, read from main only by HQ's scripts/repos/mac_check.py
+# (format: HQ scripts/repos/mac_projects.py). Advice, never a landing's proof; no database, browser or docker tests.
+# The commands follow .pre-commit-config.yaml: change them together.
+sources: [crates]
+classes:
+  rust-clippy:
+    paths: '\.rs$|(^|/)Cargo\.(toml|lock)$|^\.cargo/|^rust-toolchain|^clippy\.toml$'
+    prepare: cargo fetch --locked
+    check: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+  rust-test:
+    paths: '\.rs$|(^|/)Cargo\.(toml|lock)$|^\.cargo/|^rust-toolchain|^clippy\.toml$'
+    prepare: cargo fetch --locked
+    check: cargo test --workspace --all-features --locked --lib --bins --no-fail-fast
