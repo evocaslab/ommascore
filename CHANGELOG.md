@@ -16,6 +16,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `explain` and `verdict --format markdown` print `coverage unknown` without a `%` sign when there is no coverage.
 - **Verdict change: `min_checker_health = 0` no longer rejects** a checker that has only `unknown` or `error` records,
   as the rules say of a floor of 0 (Rust, Python and the "Try it" page).
 - **A policy that drops a required check or checker, or a weight table, of its base is now reported as looser** (Rust

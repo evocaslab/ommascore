@@ -130,11 +130,14 @@ fn record_line(r: &CheckResult) -> String {
     )
 }
 
+/// `100 %`, or `unknown` without a sign.
+fn percent(value: Option<u8>) -> String {
+    value.map_or_else(|| "unknown".to_owned(), |v| format!("{v} %"))
+}
+
 /// `health 80; coverage 100 %; 2 record(s)`, unknown said as such.
 fn area_numbers(a: &AreaHealth) -> String {
-    let coverage = a
-        .coverage
-        .map_or_else(|| "unknown".to_owned(), |c| format!("{c} %"));
+    let coverage = percent(a.coverage);
     let partial = if a.partial { " partial" } else { "" };
     format!(
         "health {}; coverage {coverage}{partial}; {} record(s)",
@@ -157,12 +160,12 @@ pub fn area_line(a: &AreaHealth) -> String {
 fn headline(r: &Report) -> String {
     let subject = r.subject.as_deref().unwrap_or("(no records)");
     let mut text = format!(
-        "{subject}: {} by {}@{}; health {}, coverage {} %",
+        "{subject}: {} by {}@{}; health {}, coverage {}",
         verdict_word(r),
         r.policy.name,
         r.policy.version,
         number(r.health),
-        number(r.coverage),
+        percent(r.coverage),
     );
     if let Some(cap) = &r.cap {
         put!(
@@ -481,6 +484,15 @@ mod tests {
         assert!(t.contains("| `no_fail_at` | **no** |"), "{t}");
         assert!(t.contains("- d: fail"), "{t}");
         assert!(markdown(&accepted()).starts_with("### ✅ OmmaScore: accept"));
+    }
+
+    #[test]
+    fn unknown_coverage_has_no_percent_sign() {
+        let r = report(&[], &Policy::builtin("strict@1").unwrap(), "2026-12-06").unwrap();
+        for t in [explain(&r), markdown(&r)] {
+            assert!(t.contains("coverage unknown"), "{t}");
+            assert!(!t.contains("unknown %"), "{t}");
+        }
     }
 
     #[test]
