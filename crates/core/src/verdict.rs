@@ -249,12 +249,6 @@ impl Policy {
         {
             return Err(PolicyError::Threshold("no_fail_at"));
         }
-        if f.score
-            .critical_cap
-            .is_some_and(|c| over(c.health_max) || over(c.min_severity) || over(c.min_confidence))
-        {
-            return Err(PolicyError::Threshold("critical_cap"));
-        }
         Ok(Self {
             name: f.name,
             version: f.version,
