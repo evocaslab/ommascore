@@ -49,9 +49,7 @@ fn remedy(rule: &str) -> &'static str {
         "min_coverage" => {
             "Make the checks that did not run (unknown, error) run, so more of the weight is checked."
         }
-        "required_members" => {
-            "Add the required checks the policy names; a missing check is not a pass."
-        }
+        "required_members" => "Run missing required checks and resolve checker errors.",
         "suppressions" => {
             "Renew or remove the suppressions that are expired, past the cap or without a reason."
         }
@@ -76,7 +74,7 @@ fn remedy(rule: &str) -> &'static str {
 #[must_use]
 pub fn fix_hint(results: &[CheckResult], fix: Option<&[usize]>) -> String {
     let Some(fix) = fix else {
-        return "No fix of these records alone turns it to accept: something the policy asks for sent nothing."
+        return "No fix of these records alone turns it to accept. Check for missing required results, low certainty or suppressions."
             .to_owned();
     };
     let mut text = format!(
@@ -361,11 +359,13 @@ fn sarif_level(r: &CheckResult) -> &'static str {
 }
 
 fn logical(subject: Option<&str>, rec: Option<&CheckResult>) -> Value {
-    let name = rec
-        .and_then(|x| x.part.as_ref().map(|p| p.id.as_str()))
-        .or(subject)
-        .unwrap_or("(no records)");
-    json!([{ "name": name, "fullyQualifiedName": subject.unwrap_or(name) }])
+    let part = rec.and_then(|r| r.part.as_ref()).map(|p| p.id.as_str());
+    let name = part.or(subject).unwrap_or("(no records)");
+    let qualified = match (subject, part) {
+        (Some(subject), Some(id)) => format!("{subject}::{id}"),
+        _ => name.to_owned(),
+    };
+    json!([{ "name": name, "fullyQualifiedName": qualified }])
 }
 
 fn sarif_results(r: &Report, f: &FailedRule) -> Vec<Value> {
@@ -458,6 +458,32 @@ mod tests {
             "2026-12-06",
         )
         .unwrap()
+    }
+
+    #[test]
+    fn no_fix_hint_names_possible_causes() {
+        let hint = fix_hint(&[], None);
+        assert!(hint.contains("missing"));
+        assert!(hint.contains("low certainty"));
+        assert!(hint.contains("suppressions"));
+    }
+
+    #[test]
+    fn required_members_remedy_covers_missing_checks_and_checker_errors() {
+        let advice = remedy("required_members");
+        assert!(advice.contains("missing"));
+        assert!(advice.contains("checker errors"));
+    }
+
+    #[test]
+    fn logical_names_qualify_each_part_with_its_subject() {
+        let mut record = rec("a", "fail", 60);
+        for id in ["src/a.rs", "src/b.rs"] {
+            record.part = Some(serde_json::from_value(json!({"kind": "file", "id": id})).unwrap());
+            let locations = logical(Some("repo:x"), Some(&record));
+            assert_eq!(locations[0]["name"], id);
+            assert_eq!(locations[0]["fullyQualifiedName"], format!("repo:x::{id}"));
+        }
     }
 
     #[test]
