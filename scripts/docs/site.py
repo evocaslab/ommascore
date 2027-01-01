@@ -191,12 +191,16 @@ def slug(heading: str) -> str:
 
 
 def sections_of(source: str, names: Sequence[str]) -> str:
-    """The named `##` sections of a document, in that order; a missing one stops the build."""
+    """The named `##` sections of a document, in that order; a missing one stops the build.
+
+    A sign at the end of a heading (the README has them) is not part of its name: the site draws its own icons.
+    """
     text = (ROOT / source).read_text(encoding="utf-8")
     parts = dict[str, str]()
     for block in re.split(r"(?m)^(?=## )", text):
-        heading, _, _ = block.partition("\n")
-        parts[heading.removeprefix("## ").strip()] = block
+        heading, newline, rest = block.partition("\n")
+        name = re.sub(r"\s+[^\w\s().`'\"?!]+$", "", heading.removeprefix("## ").strip())
+        parts[name] = f"## {name}{newline}{rest}"
     missing = [name for name in names if name not in parts]
     if missing:
         message = f"{source} has no section: {', '.join(missing)}"

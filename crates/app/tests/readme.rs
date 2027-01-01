@@ -1,20 +1,19 @@
-//! The Quick start of the repository's README, run against the built `ommascore` binary with its default policy: every
-//! command works and every shown output is what the binary prints.
+//! The Quick start of the repository's README and the command list of `docs/usage.md`, run against the built `ommascore`
+//! binary with its default policy: every command works and every shown output is what the binary prints.
 
 use std::io::Write as _;
 use std::process::{Command, Stdio};
 
 const README: &str = include_str!("../../../README.md");
-/// How the Quick start calls the installed command.
+const USAGE: &str = include_str!("../../../docs/usage.md");
+/// How the documents call the installed command.
 const COMMAND: &str = "ommascore ";
 
 type Failure = Box<dyn std::error::Error>;
 
-/// The fenced blocks of the Quick start section, as `(language, text)`.
-fn blocks() -> Vec<(&'static str, String)> {
-    let section = README
-        .split_once("## Quick start")
-        .map_or("", |(_, rest)| rest);
+/// The fenced blocks of the section `heading` of `document`, as `(language, text)`.
+fn blocks(document: &'static str, heading: &str) -> Vec<(&'static str, String)> {
+    let section = document.split_once(heading).map_or("", |(_, rest)| rest);
     let section = section.split_once("\n## ").map_or(section, |(own, _)| own);
     section
         .split("```")
@@ -51,7 +50,7 @@ fn run(args: &[&str], stdin: &str) -> Result<(i32, String), Failure> {
 
 #[test]
 fn the_shown_verdicts_are_what_the_binary_prints() -> Result<(), Failure> {
-    let blocks = blocks();
+    let blocks = blocks(README, "## Quick start");
     let mut shown = 0_u32;
     for pair in blocks.windows(2) {
         let [("bash", command), ("text", output)] = pair else {
@@ -77,9 +76,9 @@ fn the_shown_verdicts_are_what_the_binary_prints() -> Result<(), Failure> {
 }
 
 #[test]
-fn every_other_command_of_the_quick_start_works() -> Result<(), Failure> {
+fn every_command_of_the_usage_list_works() -> Result<(), Failure> {
     let mut ran = 0_u32;
-    for line in blocks()
+    for line in blocks(USAGE, "## Commands and exit codes")
         .iter()
         .filter(|(language, _)| *language == "bash")
         .flat_map(|(_, text)| text.lines())

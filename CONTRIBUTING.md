@@ -34,6 +34,18 @@ publishing, uploads the crates to crates.io ([releasing](docs/RELEASING.md), wit
 
 Security reports: [SECURITY.md](SECURITY.md).
 
+New code goes into `crates/`; add an adapter crate per outside system. Lints are in the root `Cargo.toml`.
+
+The docs site is [docs/site/](docs/site/index.html): try records and see the verdict live, how a verdict is made, the
+specification. The `Pages` workflow publishes it on a merge to `main`. To open it from a clone:
+`python -m http.server -d docs/site` (any static file server works), then <http://localhost:8000/>.
+
+## How this is built
+
+Most of this code and documentation is written by AI coding agents (Claude Code and others) under the maintainer's
+direction. Changes pass the repository's automated checks before they land: tests, lints, secret and dependency scans.
+Not every line is reviewed by a person. The working rules are in [AGENTS.md](AGENTS.md).
+
 ## Licence of your contribution
 
 What you submit is licensed like the rest of the repository: code, schemas and golden cases `MIT OR Apache-2.0`,
