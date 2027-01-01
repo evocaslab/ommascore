@@ -1036,7 +1036,7 @@ mod tests {
             );
             let blank = with(&format!("[score.weights.{table}]\n\" \" = 50"));
             assert!(matches!(blank, Err(PolicyError::Weights(_))), "{table}");
-            assert!(with(&format!("[score.weights.{table}]\n\"a\" = 100")).is_ok());
+            with(&format!("[score.weights.{table}]\n\"a\" = 100")).unwrap();
         }
     }
 
