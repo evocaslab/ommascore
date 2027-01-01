@@ -7,6 +7,90 @@ The commands use the installed programs ([install](../README.md#install)). This 
 of the latest release: 0.4.0 has no `propose-required` command, no `--format html` and refuses an `[areas]` table. From a clone,
 `cargo run -q -p ommascore --` in place of `ommascore` runs the code of `main`.
 
+## Install options
+
+`scripts/install.sh` installs `ommascore`, `ommascore-sarif` and `ommascore-import` on Linux (x86_64, arm64) and macOS
+(Apple Silicon; Intel from 0.5.0) into `~/.local/bin`. Windows: take the archive from the
+[releases page](https://github.com/evocaslab/ommascore/releases). Pin a version with
+`... | bash -s -- v0.4.0`, and set `OMMASCORE_INSTALL_DIR` for another folder. Each archive has a signed build provenance
+attestation; the script checks it with `gh` when that is signed in, and says so when it checked the SHA-256 only. By
+hand:
+
+```bash
+gh attestation verify ommascore-v0.4.0-x86_64-unknown-linux-musl.tar.gz --repo evocaslab/ommascore
+```
+
+With Rust instead: `cargo install --locked ommascore`.
+
+## Commands and exit codes
+
+`no required checks listed` says that the policy names nothing that must run, so a scanner that was dropped would
+go unnoticed ([name them](#name-what-must-run); releases up to 0.4.0 do not print it yet). `explain` in place of `verdict` also says what would change the answer. Other commands:
+
+```bash
+ommascore explain-rule min_certainty  # one accept rule: why, examples, how to change it
+ommascore schema     # JSON Schema of one record
+ommascore schema verdict  # JSON Schema of the report `verdict --json` prints (or: schema diff)
+ommascore --version  # ommascore X.Y.Z (commit[-dirty])
+```
+
+`verdict` prints one line and exits 0 (accept), 1 (reject) or 2 (undecidable). It takes at most one input file.
+All records must have the same `subject`: health is one number per subject, so a mixed set is refused (exit 2), never
+pooled; `--by subject` judges each subject on its own. `--today`, `suppression.added` and `suppression.until` must be real
+`YYYY-MM-DD` dates, else the exit code is 2. A policy file with any looser `[accept]` or `[score]` setting than
+`strict@2` (the default) is marked "looser than default".
+
+## Try it on a linter's output
+
+`ommascore-sarif` turns a SARIF log, which many linters and scanners can write, into records. Here the linter is
+[ruff](https://docs.astral.sh/ruff/), run through [uv](https://docs.astral.sh/uv/), in a folder whose only file,
+`app.py`, has an unused `import os`:
+
+```bash
+uvx ruff@0.14.0 check --output-format sarif . > ruff.sarif
+ommascore-sarif --subject demo ruff.sarif > results.jsonl
+ommascore verdict results.jsonl
+```
+
+```text
+verdict: reject (policy strict@2; failed: no_fail_at - 1 active fail at weight >= 40 and confidence >= 0 [check F401]; min_health - health 0 >= 90; min_checker_health - 1 checker(s) below health 90: ruff 0; health 0; coverage 100 %; no required checks listed)
+```
+
+The `ruff` command exits 1 because it found something; in a `set -e` script, allow that. `ommascore explain
+results.jsonl` lists the file and line of each finding and what would turn the answer to accept.
+
+**A run with no findings is rejected too.** A SARIF log with no results does not say that anything was checked, so
+`ommascore-sarif` writes one `unknown` record, and `strict@2` rejects it (coverage 0 %). Where you know the tool did
+check your files, write the pass yourself from its exit code:
+
+```bash
+uvx ruff@0.14.0 check . && echo '{"subject":"demo","check":"lint","outcome":"pass","weight":55,"confidence":100}' > results.jsonl
+ommascore verdict results.jsonl
+```
+
+```text
+verdict: accept (policy strict@2; health 100; coverage 100 %; no required checks listed)
+```
+
+## In CI
+
+The [action](../action.yml) downloads the release binary (Linux x64 and arm64, macOS, Windows x64), checks its
+build provenance and judges a records file; no Rust toolchain. The job fails on reject and on undecidable:
+
+```yaml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: ./my-checker > results.jsonl
+      - uses: evocaslab/ommascore@<full commit SHA> # v0.4.0
+        with:
+          records: results.jsonl
+          # baseline: baseline.jsonl  # then only what is new rejects
+```
+
+Other inputs: `policy`, `policy-file`, `by`, `today`, `version`. Outputs: `verdict` (`accept`, `reject`,
+`undecidable`) and `exit-code`. The line also goes to the job summary, and `ommascore` and `ommascore-sarif` stay on
+`PATH` for later steps.
+
 ## Name what must run
 
 A scanner that was dropped sends no record, so a policy file can name what must be there, in `[accept]`. This reads the
@@ -250,6 +334,21 @@ A project that uses the record format, the severity bands or the verdict rules m
 ```markdown
 [![uses OmmaScore](https://raw.githubusercontent.com/evocaslab/ommascore/main/brand/badges/uses-ommascore.svg)](https://docs.evocaslab.com/ommascore/)
 ```
+
+## Crates and bindings
+
+This repository is the standard as a Rust library: the `check-result/1` record and its JSON Schema, health 0-100 with
+coverage and the critical-cap rule, and accept/reject verdicts from named, versioned policies (`strict@2`, `strict@1`,
+`standard@1`). Pure code, no IO, no clock (`today` is an argument). The golden cases in `golden/` are the contract
+every implementation must reproduce: the Rust crate and the [Python binding](#use-from-python). The
+[Vue binding](#show-a-report-in-vue) shows a report; it computes nothing.
+
+Crates: `crates/core` (`ommascore-core`, the library), `crates/app` (`ommascore`, a small CLI),
+[`crates/sarif`](../crates/sarif/README.md) (`ommascore-sarif`, SARIF 2.1.0 logs to records) and
+[`crates/import`](../crates/import/README.md) (`ommascore-import`, JUnit, clippy, semgrep and cargo-deny output to records).
+To write a checker: [`crates/rules`](../crates/rules/README.md) (`ommascore-rules`) has the rule
+catalogue, skips with reasons, records and fixes. For a page a person can read:
+[`crates/page`](../crates/page/README.md) (`ommascore-page`).
 
 ## Upgrading
 

@@ -1,5 +1,5 @@
 # The OmmaScore verdict as a CI step: download the release binary, check its build provenance, judge a records file.
-# The job fails on reject (1) and on undecidable (2). Pin the action by commit SHA. Usage: README.md, "In CI".
+# The job fails on reject (1) and on undecidable (2). Pin the action by commit SHA. Usage: docs/usage.md, "In CI".
 name: OmmaScore verdict
 description: Judge check-result/1 records and fail the job on reject. No Rust toolchain needed.
 

@@ -17,7 +17,7 @@ is 60, coverage is 63 %, and the default policy rejects it.
 
 Where the analogy breaks: the writer of a record picks its weight and confidence; a check dropped without any record is
 invisible to a lone `verdict` (only `diff` against an earlier run can notice); and one number hides where the problem is.
-The [README](../README.md#in-plain-words) tells the same story in full; the
+[WHY.md](../WHY.md#in-plain-words) tells the same story in full; the
 [why page](why-ommascore.md) weighs it against other systems.
 
 ## The steps

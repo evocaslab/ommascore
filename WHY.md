@@ -4,13 +4,41 @@ Several tests, linters and scanners leave you with different log formats and dif
 crashed or never ran can look like a check that found nothing. `ommascore` reads one record per check and gives one
 answer, `accept` or `reject`, with health and coverage, by a named and versioned policy.
 
+## In plain words
+
+OmmaScore turns the results of many separate checks into one honest answer: "good enough to accept, or not".
+
+Think of the checklist before a long car trip. Someone looks at the tyres, the oil and the lights, and for each item
+writes down "fine", "broken" or "did not look". Some items matter more than others: a flat tyre matters more than a
+dirty window. A "did not look" is never counted as "fine"; it only tells you how much of the car was really looked at.
+You then say: go if nothing important is broken and enough of the car was checked. Anyone who gets the same checklist
+on the same day must reach the same answer.
+
+A tiny example, with three checks: the tests passed (weight 60), the linter found a problem (weight 40), and the
+security scan did not run (weight 60). Health is the credit of the checks that ran: 60 of 100, because the passed
+checks bring 60 and the failed one brings none. Coverage is how much of the weight was really checked: 63 %, because
+the scan that did not run is not counted as a pass. The default policy rejects this: there is a failure, health is
+under 90 and coverage is under 80.
+
+Where the analogy breaks:
+
+- Whoever writes a record also picks its weight and confidence. OmmaScore does not know what really matters; it only
+  makes the arithmetic fair and the same everywhere.
+- A check that is dropped from the pipeline and writes no record at all leaves no trace in a single run. `diff`
+  against an earlier run rejects it (`missing_checks`); a lone `verdict` can only when the policy names what must run
+  (`required_checkers`), which no built-in policy can do for you.
+- One number hides where the problem is. The report names the failed rules and records; read them, not only the number.
+
+Why OmmaScore, its trade-offs, and comparison with other scoring systems: [docs/why-ommascore.md](docs/why-ommascore.md).
+
 ## When not to use it
 
 - You have one tool and one question. Its exit code already answers it.
-- Failing the CI job when any tool fails is enough for you.
-- You want a tool that analyses the code, runs your linters or comments on pull requests. `ommascore` only judges
-  records that other tools produce.
-- You cannot trust whoever writes the records. Each record names its own weight and confidence.
+- Failing the CI job when any tool fails is enough for you. That is the usual alternative, it needs nothing new, and it
+  is the better choice until you need weights, suppressions that expire or "did not run" told apart from "passed".
+- You want a tool or server that analyses the code, runs your linters, comments on pull requests or keeps dashboards:
+  look at SonarQube and its quality gates. `ommascore` analyses nothing; it only judges records that other tools produce.
+- You cannot trust whoever writes the records: each record names its own weight and confidence.
 
 ## Compared with
 

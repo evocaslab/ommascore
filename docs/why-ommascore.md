@@ -2,7 +2,7 @@
 
 This page is explanation, not reference: why the standard exists, where it is strong, where it is weak, and how it
 differs from other scoring systems. The rules themselves are in the [specification](spec.md); the short way through is
-[How a verdict is made](method.md). A plain-words version is in the [README](../README.md#in-plain-words).
+[How a verdict is made](method.md). A plain-words version is in [WHY.md](../WHY.md#in-plain-words).
 
 ## Why we need OmmaScore
 
