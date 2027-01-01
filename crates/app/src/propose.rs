@@ -568,6 +568,11 @@ mod tests {
         );
         assert_eq!(checkers, ["eslint", "vue-tsc"]);
         let (checkers, _) = read(
+            ".gitlab-ci.yml",
+            "lint:\n  before_script: # setup\n  - vue-tsc\n  script: # run linters\n  - npx eslint .\n",
+        );
+        assert_eq!(checkers, ["eslint", "vue-tsc"]);
+        let (checkers, _) = read(
             ".husky/pre-commit",
             "#!/bin/sh\npnpm exec vue-tsc --noEmit\n",
         );
