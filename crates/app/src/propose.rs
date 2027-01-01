@@ -186,6 +186,8 @@ fn block(lines: &[&str], column: usize, list: bool) -> (Vec<String>, usize) {
             l.trim().is_empty()
                 || at > column
                 || (list && at == column && l.trim().starts_with("- "))
+                // A comment may stand anywhere in a list, at any depth, and does not end it.
+                || (list && l.trim().starts_with('#'))
         })
         .collect();
     let mut out: Vec<String> = Vec::new();
@@ -333,7 +335,7 @@ fn scan(found: &mut Found, file: &str, text: &str, shell: bool) {
                 if list
                     && !rest
                         .iter()
-                        .find(|l| !l.trim().is_empty())
+                        .find(|l| !l.trim().is_empty() && !l.trim().starts_with('#'))
                         .is_some_and(|l| l.trim().starts_with("- "))
                 {
                     continue;
@@ -527,6 +529,11 @@ mod tests {
         );
         assert_eq!(checkers, ["eslint"]);
         assert_eq!(unknown, [".gitlab-ci.yml: make all"]);
+        let (checkers, _) = read(
+            ".gitlab-ci.yml",
+            "lint:\n  script:\n  # lint first\n  - npx eslint .\n# and types\n  - vue-tsc\n",
+        );
+        assert_eq!(checkers, ["eslint", "vue-tsc"]);
         let (checkers, _) = read(
             ".husky/pre-commit",
             "#!/bin/sh\npnpm exec vue-tsc --noEmit\n",

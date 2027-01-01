@@ -17,7 +17,7 @@ OmmaScore is a checking score: an open standard for quality assurance.
 
 Status: beta. Releases are tagged `v0.x`, so a minor version may break the API; changes are in [CHANGELOG.md](CHANGELOG.md). **[Try it in your browser](https://docs.evocaslab.com/ommascore/)**.
 
-## Install
+## Install 📦
 
 Linux or macOS, no Rust needed (downloads the latest release into `~/.local/bin`, checks SHA-256 and `gh` build provenance):
 
@@ -25,9 +25,9 @@ Linux or macOS, no Rust needed (downloads the latest release into `~/.local/bin`
 curl -fsSL https://raw.githubusercontent.com/evocaslab/ommascore/main/scripts/install.sh | bash
 ```
 
-With Rust: `cargo install --locked ommascore`. Windows archives, version pinning and manual provenance checks: [docs/usage.md](docs/usage.md#install-options).
+With Rust: `cargo install --locked ommascore ommascore-sarif ommascore-import`. Windows archives, version pinning and manual provenance checks: [docs/usage.md](docs/usage.md#install-options).
 
-## Quick start
+## Quick start 🚀
 
 A record says how one check of one subject went. A passing one (exit 0):
 
@@ -51,7 +51,7 @@ verdict: reject (policy strict@2; failed: no_fail_at - 1 active fail at weight >
 
 `verdict` exits 0 (accept), 1 (reject) or 2 (undecidable). Commands (`explain`, `explain-rule`, `schema`, `--version`), `no required checks listed` and input rules: [docs/usage.md](docs/usage.md#commands-and-exit-codes).
 
-## Docs
+## Docs 📚
 
 - [Usage](docs/usage.md): CI [action](action.yml), SARIF/JUnit/clippy/semgrep/cargo-deny import, policies, `diff`, suppressions, Rust/Python/Vue bindings, AI agents ([`SKILL.md`](skills/ommascore/SKILL.md)), conformance kit, badge.
 - [Specification](docs/spec.md) and [How a verdict is made](docs/method.md): `check-result/1`, health 0-100, policies (`strict@2`, `strict@1`, `standard@1`), golden cases ([`golden/`](golden/README.md)).
@@ -59,7 +59,7 @@ verdict: reject (policy strict@2; failed: no_fail_at - 1 active fail at weight >
 - Design: [ARCHITECTURE.md](ARCHITECTURE.md), [user stories](docs/user-stories.md), [decisions](docs/decisions/), [brand](docs/brand.md) ([source](brand/brand.yaml)), [docs site](docs/site/index.html), [all docs](docs/README.md).
 - Project: [CONTRIBUTING.md](CONTRIBUTING.md) (`just q-check`, how this is built), [AGENTS.md](AGENTS.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md).
 
-## Needs
+## Needs 🧰
 
 Generated from `needs.yaml` (`needs render`).
 
@@ -86,6 +86,6 @@ Generated from `needs.yaml` (`needs render`).
 | `crates.io` (network) | release | required | the release asks which crates are there, then uploads (docs/RELEASING.md) |
 <!-- needs:end -->
 
-## License
+## License 📄
 
 Dual licensed under [Apache-2.0](LICENSE-APACHE) or [MIT](LICENSE-MIT) (`MIT OR Apache-2.0`); documentation text is CC BY 4.0. Name: [TRADEMARKS.md](TRADEMARKS.md). Contributions follow the Apache-2.0 dual-license terms ([CONTRIBUTING.md](CONTRIBUTING.md)).

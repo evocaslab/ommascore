@@ -436,7 +436,14 @@ fn a_run_that_broke_or_looked_at_nothing_adds_no_pass_to_its_findings() {
         r#"{"results":[{"check_id":"x","extra":{"severity":"INFO"}}],"errors":[{"type":"t"}],"paths":{"scanned":["a"]}}"#,
         r#"{"results":[{"check_id":"x","extra":{"severity":"INFO"}}],"errors":[],"paths":{"scanned":[]}}"#,
     ] {
-        let records = clean(Format::SemgrepJson, input);
+        // Not through `clean`, which turns a refused input into no records.
+        let records = convert_with(Format::SemgrepJson, input, "repo", true).unwrap();
+        assert!(
+            records
+                .iter()
+                .any(|r| r.check == "x" && r.outcome == Outcome::Warn),
+            "{input}"
+        );
         assert!(
             records.iter().all(|r| r.outcome != Outcome::Pass),
             "{input}"
@@ -493,5 +500,16 @@ fn junit_an_error_of_the_suite_is_not_a_clean_run() {
     assert_eq!(
         outcomes(&run(Format::Junit, counted_once)),
         [("a", Outcome::Fail)]
+    );
+    // One failed case does not account for two counted problems.
+    let one_of_two = r#"<testsuite errors="1" failures="1"><testcase name="a"><failure/></testcase></testsuite>"#;
+    assert_eq!(
+        outcomes(&run(Format::Junit, one_of_two)),
+        [("a", Outcome::Fail), ("junit.suite-error", Outcome::Error)]
+    );
+    let no_case = r#"<testsuite errors="1"><error message="setup died"/></testsuite>"#;
+    assert_eq!(
+        outcomes(&run(Format::Junit, no_case)),
+        [("junit.suite-error", Outcome::Error)]
     );
 }

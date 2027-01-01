@@ -1,9 +1,9 @@
 # Using ommascore
 
-What comes after the [Quick start](../README.md#quick-start): the policy, the output forms, the importers,
+What comes after the [Quick start](../README.md#quick-start-): the policy, the output forms, the importers,
 the bindings and the badge. The rules themselves are in the [specification](spec.md).
 
-The commands use the installed programs ([install](../README.md#install)). This page follows `main`, which can be ahead
+The commands use the installed programs ([install](../README.md#install-)). This page follows `main`, which can be ahead
 of the latest release: 0.4.0 has no `propose-required` command, no `--format html` and refuses an `[areas]` table. From a clone,
 `cargo run -q -p ommascore --` in place of `ommascore` runs the code of `main`.
 
@@ -20,7 +20,7 @@ hand:
 gh attestation verify ommascore-v0.4.0-x86_64-unknown-linux-musl.tar.gz --repo evocaslab/ommascore
 ```
 
-With Rust instead: `cargo install --locked ommascore`.
+With Rust instead: `cargo install --locked ommascore ommascore-sarif ommascore-import`.
 
 ## Commands and exit codes
 

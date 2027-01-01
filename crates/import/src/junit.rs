@@ -32,19 +32,21 @@ pub fn convert(xml: &str, subject: &str, version_2: bool) -> Result<Vec<CheckRes
         .filter(|n| n.has_tag_name("testcase"))
         .map(|case| testcase(&maker, case))
         .collect();
-    if cases.is_empty() {
-        return Ok(vec![maker.about_run(
-            "junit.no-tests",
-            Outcome::Unknown,
-            "the report has no test cases, which does not say that anything was tested",
-        )]);
-    }
+    let no_cases = cases.is_empty();
     cases.extend(
         root.descendants()
             .filter(|n| n.has_tag_name("testsuite") || n.has_tag_name("testsuites"))
             .filter(|suite| reports_more(*suite))
             .map(|suite| suite_error(&maker, suite)),
     );
+    // A suite that died before its first test is an error, not merely a report with nothing in it.
+    if no_cases && cases.is_empty() {
+        cases.push(maker.about_run(
+            "junit.no-tests",
+            Outcome::Unknown,
+            "the report has no test cases, which does not say that anything was tested",
+        ));
+    }
     Ok(cases)
 }
 
@@ -57,17 +59,18 @@ fn reports_more(suite: Node<'_, '_>) -> bool {
     if suite.children().any(failed) {
         return true;
     }
-    let counted = ["errors", "failures"].iter().any(|key| {
-        suite
-            .attribute(*key)
-            .and_then(|n| n.trim().parse::<u64>().ok())
-            .is_some_and(|n| n > 0)
-    });
-    counted
-        && !suite
-            .descendants()
-            .filter(|n| n.has_tag_name("testcase"))
-            .any(|case| case.children().any(failed))
+    let counted = ["errors", "failures"]
+        .iter()
+        .filter_map(|key| suite.attribute(*key)?.trim().parse::<u64>().ok())
+        .fold(0, u64::saturating_add);
+    // Every `error` or `failure` of a case accounts for one of the counted.
+    let carried = suite
+        .descendants()
+        .filter(|n| n.has_tag_name("testcase"))
+        .flat_map(|case| case.children())
+        .filter(|n| failed(*n))
+        .count();
+    u64::try_from(carried).unwrap_or(u64::MAX) < counted
 }
 
 fn suite_error(maker: &Maker<'_>, suite: Node<'_, '_>) -> CheckResult {
