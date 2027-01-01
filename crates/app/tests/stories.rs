@@ -127,15 +127,20 @@ fn cli_leaves_out_a_record_while_its_suppression_holds() {
 #[test]
 fn cli_ignores_a_suppression_older_than_ninety_days() {
     let record = suppressed(r#""why":"known","added":"2026-08-01","until":"2027-01-01""#);
-    let (code, line) = judge(&[PASS, &record]);
-    assert_eq!(code, 1, "{line}");
+    // Under strict@1, as above: the default rejects this suppressed share whether or not the suppression expired.
+    let args = ["verdict", "--policy", "strict@1", "--today", TODAY];
+    let (code, out, err) = run(&args, &[PASS, &record].join("\n"));
+    assert_eq!(code, 1, "{out}{err}");
+    assert!(format!("{out}{err}").contains("no_fail_at"), "{out}{err}");
 }
 
 #[test]
 fn cli_ignores_a_suppression_without_a_reason() {
     let record = suppressed(r#""added":"2026-12-01","until":"2026-12-31""#);
-    let (code, line) = judge(&[PASS, &record]);
-    assert_eq!(code, 1, "{line}");
+    let args = ["verdict", "--policy", "strict@1", "--today", TODAY];
+    let (code, out, err) = run(&args, &[PASS, &record].join("\n"));
+    assert_eq!(code, 1, "{out}{err}");
+    assert!(format!("{out}{err}").contains("no_fail_at"), "{out}{err}");
 }
 
 #[test]

@@ -436,7 +436,14 @@ fn a_run_that_broke_or_looked_at_nothing_adds_no_pass_to_its_findings() {
         r#"{"results":[{"check_id":"x","extra":{"severity":"INFO"}}],"errors":[{"type":"t"}],"paths":{"scanned":["a"]}}"#,
         r#"{"results":[{"check_id":"x","extra":{"severity":"INFO"}}],"errors":[],"paths":{"scanned":[]}}"#,
     ] {
-        let records = clean(Format::SemgrepJson, input);
+        // Not through `clean`, which turns a refused input into no records.
+        let records = convert_with(Format::SemgrepJson, input, "repo", true).unwrap();
+        assert!(
+            records
+                .iter()
+                .any(|r| r.check == "x" && r.outcome == Outcome::Warn),
+            "{input}"
+        );
         assert!(
             records.iter().all(|r| r.outcome != Outcome::Pass),
             "{input}"
